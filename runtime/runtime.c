@@ -991,6 +991,7 @@ static int amba_value_has_type(AmbaValue v, const char *type, AmbaClass *cls) {
     if (strcmp(type, "objek") == 0) return v.kind == AMBA_OBJEK;
     if (strcmp(type, "janji") == 0) return v.kind == AMBA_JANJI;
     if (strcmp(type, "penunjuk") == 0) return v.kind == AMBA_PENUNJUK;
+    if (strcmp(type, "pinjaman") == 0) return v.kind == AMBA_PENUNJUK;
     return 0;
 }
 
@@ -1102,11 +1103,11 @@ static AmbaValue amba_cast(AmbaValue v, const char *type, AmbaClass *cls, int ch
         }
         amba_throw_text("nilai %s dudu janji", amba_kind_name(v));
     }
-    if (strcmp(type, "penunjuk") == 0) {
+    if (strcmp(type, "penunjuk") == 0 || strcmp(type, "pinjaman") == 0) {
         if (v.kind == AMBA_PENUNJUK) {
             return v;
         }
-        amba_throw_text("nilai %s dudu penunjuk", amba_kind_name(v));
+        amba_throw_text("nilai %s dudu %s", amba_kind_name(v), type);
     }
     amba_throw_text("tipe '%s' ora dingerteni", type);
 }

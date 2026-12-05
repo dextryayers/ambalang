@@ -50,6 +50,7 @@ pub enum BuiltinType {
     Kosong,
     Janji,
     Penunjuk,
+    Pinjaman,
 }
 
 impl BuiltinType {
@@ -64,6 +65,7 @@ impl BuiltinType {
             "kosong" => Some(BuiltinType::Kosong),
             "janji" => Some(BuiltinType::Janji),
             "penunjuk" => Some(BuiltinType::Penunjuk),
+            "pinjaman" => Some(BuiltinType::Pinjaman),
             _ => None,
         }
     }
@@ -79,6 +81,7 @@ impl BuiltinType {
             BuiltinType::Kosong => "kosong",
             BuiltinType::Janji => "janji",
             BuiltinType::Penunjuk => "penunjuk",
+            BuiltinType::Pinjaman => "pinjaman",
         }
     }
 }
