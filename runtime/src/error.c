@@ -2,11 +2,6 @@
  * Kesalahan dan try/catch
  * ------------------------------------------------------------ */
 
-typedef struct AmbaTryState {
-    jmp_buf jb;
-    struct AmbaTryState *prev;
-} AmbaTryState;
-
 static _Thread_local AmbaTryState *amba_try_top = NULL;
 static _Thread_local AmbaValue amba_pending_error;
 static _Thread_local int amba_pending_set = 0;

@@ -4,7 +4,7 @@ use crate::lang;
 use crate::program::{ClassKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
-const RUNTIME: &str = include_str!("../runtime/runtime.c");
+const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime_amalgam.c"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AccessCode {
