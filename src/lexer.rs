@@ -182,19 +182,6 @@ impl Lexer {
         while matches!(self.peek(), Some(c) if is_ident_continue(c)) {
             s.push(self.bump().unwrap());
         }
-        if (s == "lek" || s == "nek")
-            && self.peek() == Some('-')
-            && self.peek_at(1) == Some('o')
-            && self.peek_at(2) == Some('r')
-            && self.peek_at(3) == Some('a')
-            && !matches!(self.peek_at(4), Some(c) if is_ident_continue(c))
-        {
-            self.bump();
-            self.bump();
-            self.bump();
-            self.bump();
-            s.push_str("-ora");
-        }
         TokKind::Ident(s)
     }
 
@@ -510,4 +497,43 @@ fn is_ident_start(c: char) -> bool {
 
 fn is_ident_continue(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kinds(source: &str) -> Vec<TokKind> {
+        Lexer::new(source)
+            .tokenize()
+            .expect("tokenize")
+            .into_iter()
+            .map(|t| t.kind)
+            .collect()
+    }
+
+    #[test]
+    fn hyphen_is_always_subtraction() {
+        assert_eq!(
+            kinds("lek-ora"),
+            vec![
+                TokKind::Ident("lek".to_string()),
+                TokKind::Minus,
+                TokKind::Ident("ora".to_string()),
+                TokKind::Eof,
+            ]
+        );
+    }
+
+    #[test]
+    fn conditional_words_are_single_identifiers() {
+        assert_eq!(
+            kinds("lekora nekora"),
+            vec![
+                TokKind::Ident("lekora".to_string()),
+                TokKind::Ident("nekora".to_string()),
+                TokKind::Eof,
+            ]
+        );
+    }
 }

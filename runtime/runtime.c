@@ -80,6 +80,7 @@ struct AmbaPointer {
     AmbaValue *cell;
     void *raw;
     int owned;
+    int mutable;
 };
 
 struct AmbaPromise {
@@ -1319,22 +1320,23 @@ static AmbaValue amba_op_ne(AmbaValue a, AmbaValue b) {
     return amba_logika(!amba_equal(a, b));
 }
 
-static int amba_contains(AmbaValue container, AmbaValue needle) {
+static AmbaValue amba_contains(AmbaValue container, AmbaValue needle) {
     if (container.kind == AMBA_LARIK) {
         AmbaArray *a = (AmbaArray *)container.as.ptr;
         for (size_t i = 0; i < a->len; i++) {
             if (amba_equal(a->data[i], needle)) {
-                return 1;
+                return amba_logika(1);
             }
         }
-        return 0;
+        return amba_logika(0);
     }
     if (container.kind == AMBA_OBJEK) {
         if (needle.kind != AMBA_TEKS) {
-            return 0;
+            return amba_logika(0);
         }
         AmbaString *s = (AmbaString *)needle.as.ptr;
-        return amba_map_get((AmbaMap *)container.as.ptr, s->data, s->len) != NULL;
+        return amba_logika(
+            amba_map_get((AmbaMap *)container.as.ptr, s->data, s->len) != NULL);
     }
     if (container.kind == AMBA_TEKS) {
         if (needle.kind != AMBA_TEKS) {
@@ -1343,9 +1345,10 @@ static int amba_contains(AmbaValue container, AmbaValue needle) {
         AmbaString *hay = (AmbaString *)container.as.ptr;
         AmbaString *part = (AmbaString *)needle.as.ptr;
         if (part->len == 0) {
-            return 1;
+            return amba_logika(1);
         }
-        return memmem(hay->data, hay->len, part->data, part->len) != NULL;
+        return amba_logika(
+            memmem(hay->data, hay->len, part->data, part->len) != NULL);
     }
     amba_throw_text("operasi 'ing' butuh larik, teks, utawa objek");
 }
@@ -1441,7 +1444,7 @@ static AmbaValue amba_sleep(AmbaValue ms) {
  * Pointer dan memori mentah
  * ------------------------------------------------------------ */
 
-static AmbaValue amba_pointer_cell(AmbaValue *cell) {
+static AmbaValue amba_pointer_cell(AmbaValue *cell, int mutable) {
     AmbaPointer *p = (AmbaPointer *)malloc(sizeof(AmbaPointer));
     if (!p) {
         amba_throw_text("memori entek");
@@ -1449,6 +1452,7 @@ static AmbaValue amba_pointer_cell(AmbaValue *cell) {
     p->cell = cell;
     p->raw = NULL;
     p->owned = 0;
+    p->mutable = mutable != 0;
     return amba_penunjuk(p);
 }
 
@@ -1470,6 +1474,7 @@ static AmbaValue amba_alokasi(AmbaValue n) {
     p->cell = NULL;
     p->raw = raw;
     p->owned = 1;
+    p->mutable = 1;
     return amba_penunjuk(p);
 }
 
@@ -1491,6 +1496,9 @@ static AmbaValue amba_write_ptr(AmbaValue ptr, AmbaValue val) {
     AmbaPointer *p = (AmbaPointer *)ptr.as.ptr;
     if (p == NULL || p->cell == NULL) {
         amba_throw_text("penunjuk iki ora nunjuk menyang variabel");
+    }
+    if (!p->mutable) {
+        amba_throw_text("pinjaman iki ora kena ditulisi");
     }
     *p->cell = val;
     return val;

@@ -151,6 +151,7 @@ pub enum StmtKind {
     },
     Gas(Expr),
     Exit(Option<Expr>),
+    Baku(Vec<Stmt>),
     Expr(Expr),
 }
 
@@ -256,6 +257,10 @@ pub enum ExprKind {
     Promise(Box<Expr>),
     Address(Box<Expr>),
     Deref(Box<Expr>),
+    Borrow {
+        mutable: bool,
+        expr: Box<Expr>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

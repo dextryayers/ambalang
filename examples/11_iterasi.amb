@@ -1,0 +1,35 @@
+muwani xs = [10, 20, 30, 40];
+muwani total = 0;
+
+kanggo x ing xs {
+    total += x;
+}
+omong("total: " + total);
+
+kanggo i, x ing xs {
+    omong(i + ": " + x);
+}
+
+muwani o = {a: 1, b: 2};
+kanggo k ing o {
+    omong("kunci: " + k);
+}
+kanggo k, v ing o {
+    omong(k + " = " + v);
+}
+
+kanggo n ing 1..4 {
+    omong("range: " + n);
+}
+kanggo n ing 1..=3 {
+    omong("inklusif: " + n);
+}
+
+omong(xs[1..3]);
+omong(xs[..=1]);
+omong(xs[2..]);
+omong("ambalang"[1..4]);
+
+omong(2 ing xs);
+omong(99 ing xs);
+omong("mul" ing "ambalang");

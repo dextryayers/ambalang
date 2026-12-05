@@ -1,5 +1,6 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
+use crate::lang;
 use crate::lexer::{TokKind, Token};
 
 pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
@@ -91,8 +92,11 @@ impl Parser {
 
     fn decl_name(&mut self, what: &str, allow_anyar: bool) -> Result<(String, Span)> {
         let (name, span) = self.raw_ident(what)?;
-        if is_reserved(&name) && !(allow_anyar && name == "anyar") {
-            return Err(Diag::at(span, format!("'{}' iku tembung kunci, ora kena dadi {}", name, what)));
+        if lang::is_keyword(&name) && !(allow_anyar && name == "anyar") {
+            return Err(Diag::at(
+                span,
+                format!("'{}' iku tembung kunci, ora kena dadi {}", name, what),
+            ));
         }
         Ok((name, span))
     }
@@ -121,7 +125,7 @@ impl Parser {
                 }
                 let start = self.advance().span;
                 let (name, _) = self.raw_ident("jeneng paket")?;
-                if is_reserved(&name) {
+                if lang::is_keyword(&name) {
                     return Err(Diag::at(start, format!("'{}' ora kena dadi jeneng paket", name)));
                 }
                 if package.is_some() {
@@ -536,6 +540,15 @@ impl Parser {
                         span: start,
                     });
                 }
+                "baku" => {
+                    self.advance();
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Baku(body),
+                        span: start,
+                    });
+                }
                 "gawe" | "golongan" | "tipe" | "impor" | "paket" | "ekspor"
                 | "barengan" => {
                     return Err(Diag::at(
@@ -543,7 +556,7 @@ impl Parser {
                         format!("'{}' mung kena ing tingkat paling dhuwur", word),
                     ));
                 }
-                "tangkep" | "akhir" | "nalika" | "lek-ora" | "nek-ora" => {
+                "tangkep" | "akhir" | "nalika" | "lekora" | "nekora" => {
                     return Err(Diag::at(start, format!("'{}' ora kena ing kene", word)));
                 }
                 _ => {}
@@ -566,7 +579,7 @@ impl Parser {
         }
         if self.peek().span.line > start.line {
             if let Some(w) = self.peek().word() {
-                if is_stmt_start(w) {
+                if lang::starts_statement(w) {
                     return Ok(None);
                 }
             }
@@ -609,11 +622,11 @@ impl Parser {
         let mut branches = vec![(cond, then_branch)];
         let mut else_branch: Option<Box<Stmt>> = None;
         loop {
-            if self.eat_word("lek-ora") {
+            if self.eat_word("lekora") {
                 let cond = self.parse_expr()?;
                 let body = self.parse_block()?;
                 branches.push((cond, body));
-            } else if self.eat_word("nek-ora") {
+            } else if self.eat_word("nekora") {
                 let bstart = self.peek().span;
                 let body = self.parse_block()?;
                 else_branch = Some(Box::new(Stmt {
@@ -702,16 +715,16 @@ impl Parser {
                 arms.push(MatchArm { patterns, body });
                 continue;
             }
-            if self.eat_word("nek-ora") {
+            if self.eat_word("nekora") {
                 if default.is_some() {
-                    return Err(self.err_here("'nek-ora' ing cocok mung sepisan"));
+                    return Err(self.err_here("'nekora' ing cocok mung sepisan"));
                 }
                 default = Some(self.parse_block()?);
                 while self.eat(&TokKind::Semicolon) {}
                 self.expect(&TokKind::RBrace, "'}'")?;
                 break;
             }
-            return Err(self.err_here("butuh 'nalika' utawa 'nek-ora' ing cocok"));
+            return Err(self.err_here("butuh 'nalika' utawa 'nekora' ing cocok"));
         }
         self.eat(&TokKind::Semicolon);
         Ok(Stmt {
@@ -1059,6 +1072,18 @@ impl Parser {
     fn parse_unary(&mut self) -> Result<Expr> {
         let start = self.peek().span;
         if let Some(word) = self.peek().word().map(|s| s.to_string()) {
+            if word == "pinjam" {
+                self.advance();
+                let mutable = self.eat_word("muwani");
+                let inner = self.parse_unary()?;
+                return Ok(Expr {
+                    kind: ExprKind::Borrow {
+                        mutable,
+                        expr: Box::new(inner),
+                    },
+                    span: start,
+                });
+            }
             let prefix = match word.as_str() {
                 "alamat" | "referensi" | "opo" | "enteni" | "janji" => Some(word),
                 _ => None,
@@ -1312,15 +1337,7 @@ impl Parser {
                             })
                         }
                     }
-                    "omong" | "takon" | "raimu" | "dawa" | "dorong" | "buang"
-                    | "kunci" | "sabar" | "alokasi" | "bebas" | "tulis" => {
-                        self.advance();
-                        Ok(Expr {
-                            kind: ExprKind::Ident(word),
-                            span,
-                        })
-                    }
-                    _ if is_reserved(&word) => Err(Diag::at(
+                    _ if lang::is_keyword(&word) => Err(Diag::at(
                         span,
                         format!("'{}' ora kena dadi ekspresi ing kene", word),
                     )),
@@ -1392,98 +1409,4 @@ impl Parser {
     }
 }
 
-fn is_reserved(word: &str) -> bool {
-    matches!(
-        word,
-        "muwani"
-            | "saklek"
-            | "omong"
-            | "takon"
-            | "raimu"
-            | "nek"
-            | "lek-ora"
-            | "nek-ora"
-            | "muter"
-            | "kanggo"
-            | "ing"
-            | "nganti"
-            | "mandek"
-            | "skip"
-            | "gawe"
-            | "balek"
-            | "angka"
-            | "desimal"
-            | "teks"
-            | "logika"
-            | "larik"
-            | "objek"
-            | "kosong"
-            | "iyo"
-            | "ora"
-            | "coba"
-            | "tangkep"
-            | "akhir"
-            | "ambyar"
-            | "mumet"
-            | "impor"
-            | "ekspor"
-            | "paket"
-            | "golongan"
-            | "anyar"
-            | "iki"
-            | "warisan"
-            | "turunan"
-            | "pribadi"
-            | "umum"
-            | "terlindungi"
-            | "tipe"
-            | "opo"
-            | "minangka"
-            | "as"
-            | "enteni"
-            | "barengan"
-            | "janji"
-            | "alamat"
-            | "referensi"
-            | "alokasi"
-            | "bebas"
-            | "cocok"
-            | "nalika"
-            | "gas"
-            | "wis"
-            | "sabar"
-            | "dawa"
-            | "dorong"
-            | "buang"
-            | "kunci"
-            | "tulis"
-    )
-}
 
-fn is_stmt_start(word: &str) -> bool {
-    matches!(
-        word,
-        "muwani"
-            | "saklek"
-            | "nek"
-            | "muter"
-            | "kanggo"
-            | "nganti"
-            | "mandek"
-            | "skip"
-            | "balek"
-            | "coba"
-            | "ambyar"
-            | "mumet"
-            | "cocok"
-            | "gas"
-            | "wis"
-            | "gawe"
-            | "golongan"
-            | "tipe"
-            | "impor"
-            | "paket"
-            | "ekspor"
-            | "barengan"
-    )
-}

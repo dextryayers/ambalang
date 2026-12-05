@@ -1,5 +1,6 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
+use crate::lang;
 use crate::program::{ClassKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
@@ -1020,6 +1021,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 }
                 Ok(())
             }
+            StmtKind::Baku(body) => self.block(body),
             StmtKind::Expr(expr) => {
                 self.expr(expr)?;
                 Ok(())
@@ -1633,11 +1635,19 @@ impl<'g, 'p> FnGen<'g, 'p> {
             }
             ExprKind::Address(inner) => {
                 let p = self.lvalue_pointer(inner)?;
-                Ok(self.temp_value(&format!("amba_pointer_cell({})", p)))
+                Ok(self.temp_value(&format!("amba_pointer_cell({}, 1)", p)))
             }
             ExprKind::Deref(inner) => {
                 let v = self.expr(inner)?;
                 Ok(self.temp_value(&format!("amba_deref({})", v)))
+            }
+            ExprKind::Borrow { mutable, expr } => {
+                let p = self.lvalue_pointer(expr)?;
+                Ok(self.temp_value(&format!(
+                    "amba_pointer_cell({}, {})",
+                    p,
+                    if *mutable { 1 } else { 0 }
+                )))
             }
         }
     }
@@ -1786,21 +1796,32 @@ impl<'g, 'p> FnGen<'g, 'p> {
     fn call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> Result<String> {
         match &callee.kind {
             ExprKind::Ident(name) => {
-                if let Some(result) = self.builtin_call(name, args, span)? {
-                    return Ok(result);
+                if self.lookup_local(name).is_some() {
+                    return Err(self.err(span, format!("'{}' dudu fungsi", name)));
                 }
                 let sym = self
                     .g
                     .program
                     .lookup_symbol(self.module, name)
                     .map_err(|d| self.conv_err(span, d))?;
-                let Some(sym) = sym else {
-                    return Err(self.err(span, format!("fungsi '{}' ora ditemokake", name)));
-                };
-                match sym {
-                    Symbol::Function { .. } => self.direct_call(sym, args, span),
-                    _ => Err(self.err(span, format!("'{}' dudu fungsi", name))),
+                if let Some(sym) = sym {
+                    return match sym {
+                        Symbol::Function { .. } => self.direct_call(sym, args, span),
+                        _ => Err(self.err(span, format!("'{}' dudu fungsi", name))),
+                    };
                 }
+                if self.g.program.is_import_alias(self.module, name) {
+                    return Err(self.err(
+                        span,
+                        format!("'{}' iku paket; gunakake {}.jeneng", name, name),
+                    ));
+                }
+                if lang::is_builtin_function(name) {
+                    if let Some(result) = self.builtin_call(name, args, span)? {
+                        return Ok(result);
+                    }
+                }
+                Err(self.err(span, format!("fungsi '{}' ora ditemokake", name)))
             }
             ExprKind::Field { object, field } => {
                 if let ExprKind::Ident(ns) = &object.kind {
@@ -1875,21 +1896,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
         args: &[Expr],
         span: Span,
     ) -> Result<Option<String>> {
-        let known = matches!(
-            name,
-            "omong"
-                | "raimu"
-                | "takon"
-                | "dawa"
-                | "dorong"
-                | "buang"
-                | "kunci"
-                | "sabar"
-                | "alokasi"
-                | "bebas"
-                | "tulis"
-        );
-        if !known {
+        if !lang::is_builtin_function(name) {
             return Ok(None);
         }
         let mut argv = Vec::new();
@@ -2119,7 +2126,10 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     caller
                 )))
             }
-            _ => Err(self.err(expr.span, "alamat() butuh variabel, indeks, utawa field")),
+            _ => Err(self.err(
+                expr.span,
+                "'pinjam'/'alamat' butuh variabel, indeks, utawa field",
+            )),
         }
     }
 }
@@ -2138,7 +2148,8 @@ fn stmt_has_try(stmt: &Stmt) -> bool {
         }
         StmtKind::While { body, .. }
         | StmtKind::ForEach { body, .. }
-        | StmtKind::DoUntil { body, .. } => body.iter().any(stmt_has_try),
+        | StmtKind::DoUntil { body, .. }
+        | StmtKind::Baku(body) => body.iter().any(stmt_has_try),
         StmtKind::Match { arms, default, .. } => {
             arms.iter().any(|a| a.body.iter().any(stmt_has_try))
                 || default
