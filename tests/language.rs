@@ -144,6 +144,25 @@ fn wgsl_backend_emits_compute_entry() {
 }
 
 #[test]
+fn wgsl_golden_example_is_current() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let source = root.join("examples/12_wgsl.amb");
+    let golden = root.join("examples/12_wgsl.wgsl");
+    let out = Command::new(bin())
+        .arg("emit-wgsl")
+        .arg(&source)
+        .output()
+        .expect("emit-wgsl");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let actual = String::from_utf8_lossy(&out.stdout);
+    let expected = std::fs::read_to_string(&golden).expect("baca golden WGSL");
+    assert_eq!(
+        actual, expected,
+        "keluaran WGSL berubah; perbarui examples/12_wgsl.wgsl"
+    );
+}
+
+#[test]
 fn wgsl_backend_rejects_non_numeric() {
     let path = source_file("gawe salam(n: teks): teks {\n    balek n;\n}\n");
     let out = Command::new(bin())

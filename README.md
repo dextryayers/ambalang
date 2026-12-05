@@ -21,6 +21,12 @@ kontrol alur dasar, dan panggilan antarfungsi tersebut. Setiap fungsi terpilih
 menjadi satu entry point `@compute`; fitur di luar subset ditolak dengan
 diagnosis, bukan diterjemahkan diam-diam.
 
+Runtime C tinggal di `runtime/include/ambalang` (tipe dan header) dan
+`runtime/src` (modul implementasi). `build.rs` menyusun amalgamasi saat build,
+jadi `emit-c` tetap menghasilkan satu berkas C mandiri. Contoh WGSL hasil
+compiler ada di `examples/12_wgsl.wgsl`; shader mandiri ada di
+`shaders/compute` dan `shaders/graphics`.
+
 ## Prinsip bahasa
 
 - **Keyword minimal.** Hanya kata yang dibutuhkan grammar yang reserved.
