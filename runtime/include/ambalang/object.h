@@ -17,7 +17,8 @@ typedef struct {
 
 typedef struct {
     const char *name;
-    int arity;
+    int min_arity;
+    int max_arity; /* -1 berarti variadic */
     int access;
     AmbaMethodFn fn;
 } AmbaMethodMeta;

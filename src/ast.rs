@@ -71,6 +71,8 @@ pub struct Function {
 pub struct Param {
     pub name: String,
     pub type_ann: Option<String>,
+    pub default: Option<Expr>,
+    pub variadic: bool,
     pub span: Span,
 }
 

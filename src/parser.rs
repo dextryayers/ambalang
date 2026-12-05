@@ -269,11 +269,33 @@ impl Parser {
         if self.eat(&TokKind::RParen) {
             return Ok(params);
         }
+        let mut saw_default = false;
         loop {
+            let variadic = self.eat(&TokKind::Ellipsis);
             let (name, span) = self.decl_name("jeneng parameter", false)?;
             let type_ann = if self.eat(&TokKind::Colon) {
                 Some(self.parse_type_name()?)
             } else {
+                None
+            };
+            let default = if variadic {
+                if self.check(&TokKind::Assign) {
+                    return Err(Diag::at(
+                        span,
+                        "parameter variadic ora kena duwe nilai wiwitan",
+                    ));
+                }
+                None
+            } else if self.eat(&TokKind::Assign) {
+                saw_default = true;
+                Some(self.parse_expr()?)
+            } else {
+                if saw_default {
+                    return Err(Diag::at(
+                        span,
+                        "parameter tanpa nilai wiwitan ora kena sawise parameter default",
+                    ));
+                }
                 None
             };
             if params.iter().any(|p: &Param| p.name == name) {
@@ -282,8 +304,20 @@ impl Parser {
             params.push(Param {
                 name,
                 type_ann,
+                default,
+                variadic,
                 span,
             });
+            if variadic {
+                if self.eat(&TokKind::Comma) && !self.eat(&TokKind::RParen) {
+                    return Err(self.err_here("parameter variadic kudu dadi pungkasan"));
+                }
+                if !self.check(&TokKind::RParen) {
+                    return Err(self.err_here("parameter variadic kudu dadi pungkasan"));
+                }
+                self.eat(&TokKind::RParen);
+                break;
+            }
             if self.eat(&TokKind::Comma) {
                 if self.eat(&TokKind::RParen) {
                     break;

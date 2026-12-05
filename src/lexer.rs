@@ -19,6 +19,7 @@ pub enum TokKind {
     Dot,
     DotDot,
     DotDotEq,
+    Ellipsis,
     Assign,
     Plus,
     Minus,
@@ -371,7 +372,10 @@ impl Lexer {
             '.' => {
                 if self.peek() == Some('.') {
                     self.bump();
-                    if self.peek() == Some('=') {
+                    if self.peek() == Some('.') {
+                        self.bump();
+                        TokKind::Ellipsis
+                    } else if self.peek() == Some('=') {
                         self.bump();
                         TokKind::DotDotEq
                     } else {

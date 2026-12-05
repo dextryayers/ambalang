@@ -77,6 +77,15 @@ struct Sig {
     ret: Ty,
     ret_annotated: bool,
     is_async: bool,
+    min_args: usize,
+    variadic: Option<Ty>,
+}
+
+struct ParamCheck {
+    name: String,
+    ty: Ty,
+    span: Span,
+    default: Option<Expr>,
 }
 
 #[derive(Clone)]
@@ -203,12 +212,22 @@ impl<'a> Checker<'a> {
         is_async: bool,
     ) -> Result<Sig> {
         let mut ptys = Vec::new();
+        let mut min_args = 0;
+        let mut variadic = None;
         for p in params {
             let ty = match &p.type_ann {
                 Some(t) => self.resolve_annotation(module, t, p.span)?,
                 None => Ty::Unknown,
             };
-            ptys.push(ty);
+            if p.variadic {
+                variadic = Some(ty.clone());
+                ptys.push(Ty::Larik(Box::new(ty)));
+            } else {
+                if p.default.is_none() {
+                    min_args += 1;
+                }
+                ptys.push(ty);
+            }
         }
         let (ret, annotated) = match ret_ann {
             Some(t) => (self.resolve_annotation(module, t, span)?, true),
@@ -219,6 +238,8 @@ impl<'a> Checker<'a> {
             ret,
             ret_annotated: annotated,
             is_async,
+            min_args,
+            variadic,
         })
     }
 
@@ -394,11 +415,16 @@ impl<'a> Checker<'a> {
                 .get(&(mid, idx))
                 .cloned()
                 .ok_or_else(|| Diag::new("tanda tangan fungsi ora ditemokake"))?;
-            let params: Vec<(String, Ty, Span)> = func
+            let params: Vec<ParamCheck> = func
                 .params
                 .iter()
                 .zip(sig.params.iter())
-                .map(|(p, t)| (p.name.clone(), t.clone(), p.span))
+                .map(|(p, t)| ParamCheck {
+                    name: p.name.clone(),
+                    ty: t.clone(),
+                    span: p.span,
+                    default: p.default.clone(),
+                })
                 .collect();
             let inferred = self.check_body(
                 mid,
@@ -445,11 +471,16 @@ impl<'a> Checker<'a> {
                 .and_then(|c| c.methods.get(&method.name))
                 .cloned()
                 .ok_or_else(|| Diag::new("tanda tangan metode ora ditemokake"))?;
-            let params: Vec<(String, Ty, Span)> = method
+            let params: Vec<ParamCheck> = method
                 .params
                 .iter()
                 .zip(sig.params.iter())
-                .map(|(p, t)| (p.name.clone(), t.clone(), p.span))
+                .map(|(p, t)| ParamCheck {
+                    name: p.name.clone(),
+                    ty: t.clone(),
+                    span: p.span,
+                    default: p.default.clone(),
+                })
                 .collect();
             let is_ctor = method.name == "anyar";
             let inferred = self.check_body(
@@ -479,7 +510,7 @@ impl<'a> Checker<'a> {
         &mut self,
         module: usize,
         self_class: Option<ClassKey>,
-        params: &[(String, Ty, Span)],
+        params: &[ParamCheck],
         body: &[Stmt],
         ret_ty: Ty,
         ret_annotated: bool,
@@ -502,8 +533,17 @@ impl<'a> Checker<'a> {
         self.module = module;
 
         let old_scopes = std::mem::replace(&mut self.scopes, vec![Scope::new()]);
-        for (name, ty, span) in params {
-            self.declare(name, ty.clone(), false, *span)?;
+        for p in params {
+            if let Some(default) = &p.default {
+                let ty = self.check_expr(default)?;
+                self.check_assignable(
+                    &ty,
+                    &p.ty,
+                    default.span,
+                    &format!("nilai wiwitan parameter '{}'", p.name),
+                )?;
+            }
+            self.declare(&p.name, p.ty.clone(), false, p.span)?;
         }
         let mut result: Result<()> = Ok(());
         for stmt in body {
@@ -732,9 +772,35 @@ impl<'a> Checker<'a> {
         arg_tys: &[Ty],
         span: Span,
     ) -> Result<Ty> {
-        self.check_arity(label, args.len(), sig.params.len(), span)?;
+        let fixed = sig.params.len() - usize::from(sig.variadic.is_some());
+        if args.len() < sig.min_args {
+            return Err(self.err(
+                span,
+                format!(
+                    "'{}' butuh paling sethithik {} argumen, diwenehi {}",
+                    label,
+                    sig.min_args,
+                    args.len()
+                ),
+            ));
+        }
+        if sig.variadic.is_none() && args.len() > fixed {
+            return Err(self.err(
+                span,
+                format!(
+                    "'{}' butuh paling akeh {} argumen, diwenehi {}",
+                    label,
+                    fixed,
+                    args.len()
+                ),
+            ));
+        }
         for (i, (arg, ty)) in args.iter().zip(arg_tys.iter()).enumerate() {
-            let want = &sig.params[i];
+            let want = if i < fixed {
+                &sig.params[i]
+            } else {
+                sig.variadic.as_ref().expect("variadic")
+            };
             if ty.is_pinjaman() && !want.is_pinjaman() && !matches!(&arg.kind, ExprKind::Borrow { .. }) {
                 return Err(self.err(
                     arg.span,

@@ -1,7 +1,7 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::lang;
-use crate::program::{ClassKey, Program, ResolvedType, Symbol};
+use crate::program::{BuiltinType, ClassKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
 const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime_amalgam.c"));
@@ -19,6 +19,19 @@ fn access_code(a: Access) -> AccessCode {
         Access::Private => AccessCode::Private,
         Access::Protected => AccessCode::Protected,
     }
+}
+
+fn arity_bounds(params: &[Param]) -> (usize, i64) {
+    let mut min = 0;
+    let mut variadic = false;
+    for p in params {
+        if p.variadic {
+            variadic = true;
+        } else if p.default.is_none() {
+            min += 1;
+        }
+    }
+    (min, if variadic { -1 } else { params.len() as i64 })
 }
 
 #[derive(Clone)]
@@ -59,7 +72,8 @@ struct MethodInfo {
     name: String,
     func_id: usize,
     access: Access,
-    arity: usize,
+    min_arity: usize,
+    max_arity: i64,
 }
 
 struct ClassInfo {
@@ -80,7 +94,8 @@ struct FuncInfo {
     item: usize,
     method_of: Option<usize>,
     method_index: Option<usize>,
-    arity: usize,
+    min_arity: usize,
+    max_arity: i64,
     is_async: bool,
     is_method: bool,
     label: String,
@@ -158,6 +173,7 @@ impl<'a> Gen<'a> {
                     } else {
                         None
                     };
+                    let (min_arity, max_arity) = arity_bounds(&f.params);
                     g.functions.push(FuncInfo {
                         id,
                         c_name,
@@ -166,7 +182,8 @@ impl<'a> Gen<'a> {
                         item: idx,
                         method_of: None,
                         method_index: None,
-                        arity: f.params.len(),
+                        min_arity,
+                        max_arity,
                         is_async: f.is_async,
                         is_method: false,
                         label: f.name.clone(),
@@ -189,6 +206,7 @@ impl<'a> Gen<'a> {
             for (mi, method) in methods.iter().enumerate() {
                 let id = g.functions.len();
                 let c_name = format!("amba_f{}", id);
+                let (min_arity, max_arity) = arity_bounds(&method.params);
                 g.functions.push(FuncInfo {
                     id,
                     c_name,
@@ -197,7 +215,8 @@ impl<'a> Gen<'a> {
                     item: key.item,
                     method_of: Some(cid),
                     method_index: Some(mi),
-                    arity: method.params.len(),
+                    min_arity,
+                    max_arity,
                     is_async: false,
                     is_method: true,
                     label: format!("{}.{}", class_name, method.name),
@@ -207,7 +226,8 @@ impl<'a> Gen<'a> {
                     name: method.name.clone(),
                     func_id: id,
                     access: method.access,
-                    arity: method.params.len(),
+                    min_arity,
+                    max_arity,
                 });
             }
         }
@@ -438,9 +458,10 @@ impl<'a> Gen<'a> {
                 for method in &class.methods {
                     let func = &self.functions[method.func_id];
                     out.push_str(&format!(
-                        "    {{ {}, {}, {}, {} }},\n",
+                        "    {{ {}, {}, {}, {}, {} }},\n",
                         c_string(&method.name),
-                        method.arity,
+                        method.min_arity,
+                        method.max_arity,
                         access_code(method.access) as u8,
                         func.c_name
                     ));
@@ -578,7 +599,8 @@ impl<'a> Gen<'a> {
         let c_name = info.c_name.clone();
         let body_name = info.body_name.clone();
         let label = info.label.clone();
-        let arity = info.arity;
+        let min_arity = info.min_arity;
+        let max_arity = info.max_arity;
         let is_method = info.is_method;
         let span = info.span;
 
@@ -602,24 +624,52 @@ impl<'a> Gen<'a> {
             f.ret_span = span;
         }
         f.line(format!(
-            "amba_check_arity({}, argc, {});",
+            "amba_check_arity_range({}, argc, {}, {});",
             c_string(&label),
-            arity
+            min_arity,
+            max_arity
         ));
         f.scopes.push(HashMap::new());
         for (i, param) in func.params.iter().enumerate() {
-            let ty = if let Some(ann) = &param.type_ann {
+            let ty = if param.variadic {
+                Some(f.larik_type_ref())
+            } else if let Some(ann) = &param.type_ann {
                 Some(f.type_ref(ann, param.span)?)
             } else {
                 None
             };
             let cname = f.g.next_temp();
-            f.line(format!(
-                "{}AmbaValue {} = argv[{}];",
-                if has_try { "volatile " } else { "" },
-                cname,
-                i
-            ));
+            if param.variadic {
+                f.line(format!("AmbaValue {} = amba_new_array();", cname));
+                let idx = f.g.next_temp();
+                f.line(format!(
+                    "for (int {} = {}; {} < argc; {}++) {{",
+                    idx, i, idx, idx
+                ));
+                f.line(format!("    amba_push({}, argv[{}]);", cname, idx));
+                f.line("}");
+            } else if let Some(default) = &param.default {
+                f.line(format!(
+                    "{}AmbaValue {};",
+                    if has_try { "volatile " } else { "" },
+                    cname
+                ));
+                f.line(format!("if (argc > {}) {{", i));
+                f.line(format!("    {} = argv[{}];", cname, i));
+                f.line("} else {");
+                f.indent += 1;
+                let value = f.expr(default)?;
+                f.line(format!("{} = {};", cname, value));
+                f.indent -= 1;
+                f.line("}");
+            } else {
+                f.line(format!(
+                    "{}AmbaValue {} = argv[{}];",
+                    if has_try { "volatile " } else { "" },
+                    cname,
+                    i
+                ));
+            }
             if let Some(ty) = &ty {
                 f.emit_type_check(
                     &cname,
@@ -654,9 +704,10 @@ impl<'a> Gen<'a> {
                 c_name
             ));
             out.push_str(&format!(
-                "    amba_check_arity({}, argc, {});\n    return amba_async_start({}, argc, argv);\n}}\n",
+                "    amba_check_arity_range({}, argc, {}, {});\n    return amba_async_start({}, argc, argv);\n}}\n",
                 c_string(&label),
-                arity,
+                min_arity,
+                max_arity,
                 body_name
             ));
         } else if is_method {
@@ -788,6 +839,13 @@ impl<'g, 'p> FnGen<'g, 'p> {
 
     fn type_ref(&self, name: &str, span: Span) -> Result<TypeRef> {
         self.g.resolve_type(self.module, name, span)
+    }
+
+    fn larik_type_ref(&self) -> TypeRef {
+        TypeRef {
+            resolved: ResolvedType::Builtin(BuiltinType::Larik),
+            display: "larik".to_string(),
+        }
     }
 
     fn default_for_type(&self, ty: &TypeRef) -> String {
@@ -1871,13 +1929,23 @@ impl<'g, 'p> FnGen<'g, 'p> {
             .function(sym)
             .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?
             .clone();
-        if func.params.len() != args.len() {
+        let (min_arity, max_arity) = arity_bounds(&func.params);
+        if args.len() < min_arity
+            || (max_arity >= 0 && args.len() > max_arity as usize)
+        {
+            let need = if max_arity < 0 {
+                format!("paling sethithik {}", min_arity)
+            } else if min_arity == max_arity as usize {
+                min_arity.to_string()
+            } else {
+                format!("{}..{}", min_arity, max_arity)
+            };
             return Err(self.err(
                 span,
                 format!(
                     "fungsi '{}' butuh {} argumen, diwenehi {}",
                     func.name,
-                    func.params.len(),
+                    need,
                     args.len()
                 ),
             ));
