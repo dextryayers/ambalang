@@ -440,6 +440,29 @@ impl Parser {
                         span: start,
                     });
                 }
+                "kanggo" => {
+                    self.advance();
+                    let (first, _) = self.decl_name("jeneng variabel puteran", false)?;
+                    let (key, value) = if self.eat(&TokKind::Comma) {
+                        let (second, _) = self.decl_name("jeneng variabel puteran", false)?;
+                        (Some(first), second)
+                    } else {
+                        (None, first)
+                    };
+                    self.expect_word("ing")?;
+                    let iterable = self.parse_expr()?;
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::ForEach {
+                            key,
+                            value,
+                            iterable,
+                            body,
+                        },
+                        span: start,
+                    });
+                }
                 "nganti" => {
                     self.advance();
                     let cond = self.parse_expr()?;
@@ -746,7 +769,7 @@ impl Parser {
     }
 
     fn parse_assign(&mut self) -> Result<Expr> {
-        let left = self.parse_or()?;
+        let left = self.parse_pipe()?;
         let op = match self.peek_kind() {
             TokKind::Assign => Some(AssignOp::Assign),
             TokKind::PlusEq => Some(AssignOp::Add),
@@ -776,6 +799,51 @@ impl Parser {
             });
         }
         Ok(left)
+    }
+
+    fn parse_pipe(&mut self) -> Result<Expr> {
+        let mut value = self.parse_range()?;
+        while self.eat(&TokKind::PipeGt) {
+            let target = self.parse_range()?;
+            let span = value.span;
+            value = match target.kind {
+                ExprKind::Call { callee, mut args } => {
+                    args.insert(0, value);
+                    Expr {
+                        kind: ExprKind::Call { callee, args },
+                        span,
+                    }
+                }
+                _ => Expr {
+                    kind: ExprKind::Call {
+                        callee: Box::new(target),
+                        args: vec![value],
+                    },
+                    span,
+                },
+            };
+        }
+        Ok(value)
+    }
+
+    fn parse_range(&mut self) -> Result<Expr> {
+        let start = self.parse_or()?;
+        let inclusive = match self.peek_kind() {
+            TokKind::DotDot => false,
+            TokKind::DotDotEq => true,
+            _ => return Ok(start),
+        };
+        self.advance();
+        let end = self.parse_or()?;
+        let span = start.span;
+        Ok(Expr {
+            kind: ExprKind::Range {
+                start: Box::new(start),
+                end: Box::new(end),
+                inclusive,
+            },
+            span,
+        })
     }
 
     fn parse_or(&mut self) -> Result<Expr> {
@@ -889,14 +957,21 @@ impl Parser {
     fn parse_comparison(&mut self) -> Result<Expr> {
         let mut left = self.parse_shift()?;
         loop {
-            let op = match self.peek_kind() {
-                TokKind::Lt => BinOp::Lt,
-                TokKind::Le => BinOp::Le,
-                TokKind::Gt => BinOp::Gt,
-                TokKind::Ge => BinOp::Ge,
-                _ => break,
+            let op = if self.check_word("ing") {
+                self.advance();
+                BinOp::In
+            } else {
+                match self.peek_kind() {
+                    TokKind::Lt => BinOp::Lt,
+                    TokKind::Le => BinOp::Le,
+                    TokKind::Gt => BinOp::Gt,
+                    TokKind::Ge => BinOp::Ge,
+                    _ => break,
+                }
             };
-            self.advance();
+            if !matches!(op, BinOp::In) {
+                self.advance();
+            }
             let right = self.parse_shift()?;
             let span = left.span;
             left = Expr {
@@ -1052,16 +1127,44 @@ impl Parser {
                 continue;
             }
             if self.eat(&TokKind::LBracket) {
-                let index = self.parse_expr()?;
-                self.expect(&TokKind::RBracket, "']'")?;
                 let span = expr.span;
-                expr = Expr {
-                    kind: ExprKind::Index {
-                        object: Box::new(expr),
-                        index: Box::new(index),
-                    },
-                    span,
+                let start = if matches!(self.peek_kind(), TokKind::DotDot | TokKind::DotDotEq) {
+                    None
+                } else {
+                    Some(self.parse_or()?)
                 };
+                let inclusive = match self.peek_kind() {
+                    TokKind::DotDot => Some(false),
+                    TokKind::DotDotEq => Some(true),
+                    _ => None,
+                };
+                if let Some(inclusive) = inclusive {
+                    self.advance();
+                    let end = if self.check(&TokKind::RBracket) {
+                        None
+                    } else {
+                        Some(self.parse_or()?)
+                    };
+                    self.expect(&TokKind::RBracket, "']'")?;
+                    expr = Expr {
+                        kind: ExprKind::Slice {
+                            object: Box::new(expr),
+                            start: start.map(Box::new),
+                            end: end.map(Box::new),
+                            inclusive,
+                        },
+                        span,
+                    };
+                } else {
+                    self.expect(&TokKind::RBracket, "']'")?;
+                    expr = Expr {
+                        kind: ExprKind::Index {
+                            object: Box::new(expr),
+                            index: Box::new(start.expect("indeks")),
+                        },
+                        span,
+                    };
+                }
                 continue;
             }
             if self.eat(&TokKind::Dot) {
@@ -1301,6 +1404,8 @@ fn is_reserved(word: &str) -> bool {
             | "lek-ora"
             | "nek-ora"
             | "muter"
+            | "kanggo"
+            | "ing"
             | "nganti"
             | "mandek"
             | "skip"
@@ -1362,6 +1467,7 @@ fn is_stmt_start(word: &str) -> bool {
             | "saklek"
             | "nek"
             | "muter"
+            | "kanggo"
             | "nganti"
             | "mandek"
             | "skip"

@@ -124,6 +124,12 @@ pub enum StmtKind {
         cond: Expr,
         body: Vec<Stmt>,
     },
+    ForEach {
+        key: Option<String>,
+        value: String,
+        iterable: Expr,
+        body: Vec<Stmt>,
+    },
     DoUntil {
         cond: Expr,
         body: Vec<Stmt>,
@@ -213,6 +219,17 @@ pub enum ExprKind {
         object: Box<Expr>,
         index: Box<Expr>,
     },
+    Slice {
+        object: Box<Expr>,
+        start: Option<Box<Expr>>,
+        end: Option<Box<Expr>>,
+        inclusive: bool,
+    },
+    Range {
+        start: Box<Expr>,
+        end: Box<Expr>,
+        inclusive: bool,
+    },
     Field {
         object: Box<Expr>,
         field: String,
@@ -268,6 +285,7 @@ pub enum BinOp {
     BitXor,
     Shl,
     Shr,
+    In,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -820,6 +820,126 @@ static AmbaValue amba_keys(AmbaValue obj) {
     return amba_larik(out);
 }
 
+static long long amba_iter_len(AmbaValue v) {
+    if (v.kind == AMBA_LARIK) {
+        return (long long)((AmbaArray *)v.as.ptr)->len;
+    }
+    if (v.kind == AMBA_TEKS) {
+        return (long long)((AmbaString *)v.as.ptr)->len;
+    }
+    if (v.kind == AMBA_OBJEK) {
+        return (long long)((AmbaMap *)v.as.ptr)->len;
+    }
+    amba_throw_text("kanggo ... ing butuh larik, teks, utawa objek");
+}
+
+static AmbaValue amba_iter_key(AmbaValue v, long long i) {
+    if (v.kind == AMBA_LARIK || v.kind == AMBA_TEKS) {
+        return amba_int(i);
+    }
+    if (v.kind == AMBA_OBJEK) {
+        AmbaMap *m = (AmbaMap *)v.as.ptr;
+        if (i < 0 || (size_t)i >= m->len) {
+            amba_throw_text("indeks iterasi metu saka wates");
+        }
+        return amba_buf_to_text(m->entries[i].key, m->entries[i].klen);
+    }
+    amba_throw_text("iterasi kunci ora didhukung");
+}
+
+static AmbaValue amba_iter_value(AmbaValue v, long long i) {
+    if (v.kind == AMBA_LARIK) {
+        AmbaArray *a = (AmbaArray *)v.as.ptr;
+        if (i < 0 || (size_t)i >= a->len) {
+            amba_throw_text("indeks iterasi metu saka wates");
+        }
+        return a->data[i];
+    }
+    if (v.kind == AMBA_TEKS) {
+        AmbaString *s = (AmbaString *)v.as.ptr;
+        if (i < 0 || (size_t)i >= s->len) {
+            amba_throw_text("indeks iterasi metu saka wates");
+        }
+        return amba_buf_to_text(s->data + i, 1);
+    }
+    if (v.kind == AMBA_OBJEK) {
+        return amba_iter_key(v, i);
+    }
+    amba_throw_text("iterasi nilai ora didhukung");
+}
+
+static AmbaValue amba_iter_pair(AmbaValue v, long long i) {
+    if (v.kind == AMBA_OBJEK) {
+        AmbaMap *m = (AmbaMap *)v.as.ptr;
+        if (i < 0 || (size_t)i >= m->len) {
+            amba_throw_text("indeks iterasi metu saka wates");
+        }
+        return m->entries[i].value;
+    }
+    return amba_iter_value(v, i);
+}
+
+static AmbaValue amba_range(AmbaValue start, AmbaValue end, int inclusive) {
+    if (start.kind != AMBA_ANGKA || end.kind != AMBA_ANGKA) {
+        amba_throw_text("range .. butuh angka");
+    }
+    long long a = start.as.i;
+    long long b = end.as.i + (inclusive ? 1 : 0);
+    AmbaArray *out = amba_arr_new();
+    for (long long i = a; i < b; i++) {
+        amba_arr_push_raw(out, amba_int(i));
+    }
+    return amba_larik(out);
+}
+
+static int64_t amba_slice_bound(AmbaValue v, int64_t len, int64_t dflt) {
+    int64_t n = v.kind == AMBA_KOSONG ? dflt : amba_as_index(v, "wates slice");
+    if (n < 0) {
+        n += len;
+    }
+    if (n < 0) {
+        n = 0;
+    }
+    if (n > len) {
+        n = len;
+    }
+    return n;
+}
+
+static AmbaValue amba_slice(AmbaValue obj, AmbaValue start, AmbaValue end, int inclusive) {
+    if (obj.kind == AMBA_LARIK) {
+        AmbaArray *a = (AmbaArray *)obj.as.ptr;
+        int64_t len = (int64_t)a->len;
+        int64_t from = amba_slice_bound(start, len, 0);
+        int64_t to = amba_slice_bound(end, len, len);
+        if (inclusive && to < len) {
+            to++;
+        }
+        if (to < from) {
+            to = from;
+        }
+        AmbaArray *out = amba_arr_new();
+        for (int64_t i = from; i < to; i++) {
+            amba_arr_push_raw(out, a->data[i]);
+        }
+        return amba_larik(out);
+    }
+    if (obj.kind == AMBA_TEKS) {
+        AmbaString *s = (AmbaString *)obj.as.ptr;
+        int64_t len = (int64_t)s->len;
+        int64_t from = amba_slice_bound(start, len, 0);
+        int64_t to = amba_slice_bound(end, len, len);
+        if (inclusive && to < len) {
+            to++;
+        }
+        if (to < from) {
+            to = from;
+        }
+        return amba_buf_to_text(s->data + from, (size_t)(to - from));
+    }
+    amba_throw_text("slice butuh larik utawa teks");
+}
+
 /* ------------------------------------------------------------
  * Konversi dan pemeriksaan tipe
  * ------------------------------------------------------------ */
@@ -1197,6 +1317,37 @@ static AmbaValue amba_op_eq(AmbaValue a, AmbaValue b) {
 
 static AmbaValue amba_op_ne(AmbaValue a, AmbaValue b) {
     return amba_logika(!amba_equal(a, b));
+}
+
+static int amba_contains(AmbaValue container, AmbaValue needle) {
+    if (container.kind == AMBA_LARIK) {
+        AmbaArray *a = (AmbaArray *)container.as.ptr;
+        for (size_t i = 0; i < a->len; i++) {
+            if (amba_equal(a->data[i], needle)) {
+                return 1;
+            }
+        }
+        return 0;
+    }
+    if (container.kind == AMBA_OBJEK) {
+        if (needle.kind != AMBA_TEKS) {
+            return 0;
+        }
+        AmbaString *s = (AmbaString *)needle.as.ptr;
+        return amba_map_get((AmbaMap *)container.as.ptr, s->data, s->len) != NULL;
+    }
+    if (container.kind == AMBA_TEKS) {
+        if (needle.kind != AMBA_TEKS) {
+            amba_throw_text("operasi 'ing' ing teks butuh teks");
+        }
+        AmbaString *hay = (AmbaString *)container.as.ptr;
+        AmbaString *part = (AmbaString *)needle.as.ptr;
+        if (part->len == 0) {
+            return 1;
+        }
+        return memmem(hay->data, hay->len, part->data, part->len) != NULL;
+    }
+    amba_throw_text("operasi 'ing' butuh larik, teks, utawa objek");
 }
 
 static AmbaValue amba_op_lt(AmbaValue a, AmbaValue b) {

@@ -17,6 +17,8 @@ pub enum TokKind {
     Colon,
     Semicolon,
     Dot,
+    DotDot,
+    DotDotEq,
     Assign,
     Plus,
     Minus,
@@ -40,6 +42,7 @@ pub enum TokKind {
     Bang,
     Amp,
     Pipe,
+    PipeGt,
     Caret,
     Tilde,
     Shl,
@@ -378,7 +381,19 @@ impl Lexer {
             ',' => TokKind::Comma,
             ':' => TokKind::Colon,
             ';' => TokKind::Semicolon,
-            '.' => TokKind::Dot,
+            '.' => {
+                if self.peek() == Some('.') {
+                    self.bump();
+                    if self.peek() == Some('=') {
+                        self.bump();
+                        TokKind::DotDotEq
+                    } else {
+                        TokKind::DotDot
+                    }
+                } else {
+                    TokKind::Dot
+                }
+            }
             '+' => {
                 if self.peek() == Some('=') {
                     self.bump();
@@ -472,6 +487,9 @@ impl Lexer {
                 if self.peek() == Some('|') {
                     self.bump();
                     TokKind::OrOr
+                } else if self.peek() == Some('>') {
+                    self.bump();
+                    TokKind::PipeGt
                 } else {
                     TokKind::Pipe
                 }

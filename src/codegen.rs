@@ -974,6 +974,12 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 Ok(())
             }
             StmtKind::While { cond, body } => self.while_loop(cond, body),
+            StmtKind::ForEach {
+                key,
+                value,
+                iterable,
+                body,
+            } => self.for_each(key.as_deref(), value, iterable, body, stmt.span),
             StmtKind::DoUntil { cond, body } => self.do_until(cond, body),
             StmtKind::Break => self.break_stmt(stmt.span),
             StmtKind::Continue => self.continue_stmt(stmt.span),
@@ -1113,6 +1119,60 @@ impl<'g, 'p> FnGen<'g, 'p> {
         self.loop_stack.pop();
         self.line(format!("{}: ;", cont_label));
         self.line(format!("goto {};", cond_label));
+        self.line(format!("{}: ;", break_label));
+        Ok(())
+    }
+
+    fn for_each(
+        &mut self,
+        key: Option<&str>,
+        value: &str,
+        iterable: &Expr,
+        body: &[Stmt],
+        span: Span,
+    ) -> Result<()> {
+        let iterable = self.expr(iterable)?;
+        let iterable = self.temp_value(&iterable);
+        let len = self.g.next_temp();
+        let index = self.g.next_temp();
+        let cont_label = self.g.next_label();
+        let break_label = self.g.next_label();
+        self.line(format!(
+            "long long {} = amba_iter_len({});",
+            len, iterable
+        ));
+        self.line(format!(
+            "for (long long {} = 0; {} < {}; {}++) {{",
+            index, index, len, index
+        ));
+        self.indent += 1;
+        self.scopes.push(HashMap::new());
+        self.loop_stack
+            .push((break_label.clone(), cont_label.clone()));
+        if let Some(key) = key {
+            let key_value = self.temp_value(&format!(
+                "amba_iter_key({}, {})",
+                iterable, index
+            ));
+            self.declare_existing(key, key_value, false, None, span)?;
+            let value_value = self.temp_value(&format!(
+                "amba_iter_pair({}, {})",
+                iterable, index
+            ));
+            self.declare_existing(value, value_value, false, None, span)?;
+        } else {
+            let value_value = self.temp_value(&format!(
+                "amba_iter_value({}, {})",
+                iterable, index
+            ));
+            self.declare_existing(value, value_value, false, None, span)?;
+        }
+        self.stmts(body)?;
+        self.loop_stack.pop();
+        self.scopes.pop();
+        self.line(format!("{}: ;", cont_label));
+        self.indent -= 1;
+        self.line("}");
         self.line(format!("{}: ;", break_label));
         Ok(())
     }
@@ -1447,6 +1507,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     BinOp::BitXor => format!("amba_op_bxor({}, {})", l, r),
                     BinOp::Shl => format!("amba_op_shl({}, {})", l, r),
                     BinOp::Shr => format!("amba_op_shr({}, {})", l, r),
+                    BinOp::In => format!("amba_contains({}, {})", r, l),
                 };
                 Ok(self.temp_value(&call))
             }
@@ -1486,6 +1547,43 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 let o = self.expr(object)?;
                 let i = self.expr(index)?;
                 Ok(self.temp_value(&format!("amba_index_get({}, {})", o, i)))
+            }
+            ExprKind::Slice {
+                object,
+                start,
+                end,
+                inclusive,
+            } => {
+                let object = self.expr(object)?;
+                let start = match start {
+                    Some(start) => self.expr(start)?,
+                    None => "amba_null()".to_string(),
+                };
+                let end = match end {
+                    Some(end) => self.expr(end)?,
+                    None => "amba_null()".to_string(),
+                };
+                Ok(self.temp_value(&format!(
+                    "amba_slice({}, {}, {}, {})",
+                    object,
+                    start,
+                    end,
+                    if *inclusive { 1 } else { 0 }
+                )))
+            }
+            ExprKind::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                let start = self.expr(start)?;
+                let end = self.expr(end)?;
+                Ok(self.temp_value(&format!(
+                    "amba_range({}, {}, {})",
+                    start,
+                    end,
+                    if *inclusive { 1 } else { 0 }
+                )))
             }
             ExprKind::Field { object, field } => self.field_value(object, field, span),
             ExprKind::New { class, args } => self.new_expr(class, args, span),
@@ -2038,9 +2136,9 @@ fn stmt_has_try(stmt: &Stmt) -> bool {
             then_branch.iter().any(stmt_has_try)
                 || else_branch.as_ref().map(|s| stmt_has_try(s)).unwrap_or(false)
         }
-        StmtKind::While { body, .. } | StmtKind::DoUntil { body, .. } => {
-            body.iter().any(stmt_has_try)
-        }
+        StmtKind::While { body, .. }
+        | StmtKind::ForEach { body, .. }
+        | StmtKind::DoUntil { body, .. } => body.iter().any(stmt_has_try),
         StmtKind::Match { arms, default, .. } => {
             arms.iter().any(|a| a.body.iter().any(stmt_has_try))
                 || default
