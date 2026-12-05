@@ -54,6 +54,7 @@ rules, module loader, type checker, and borrow checker.
 | Typing | Static checking with inference and gradual `Unknown` |
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
+| Standard library | 28 embedded Ambalang modules under `std/` |
 | Object model | Classes, inheritance, constructors, access modifiers |
 | Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
 | Concurrency | Promise values backed by pthreads |
@@ -574,6 +575,8 @@ intended for low-level or FFI-like work.
 Built-ins are ordinary names, not reserved keywords. User declarations shadow
 them.
 
+### Core and I/O
+
 | Built-in | Description |
 | --- | --- |
 | `omong(...)` | Print values to stdout with a newline. |
@@ -590,6 +593,141 @@ them.
 
 `tulis` on a raw pointer requires `baku`; on a safe borrow it requires
 `pinjam muwani`.
+
+### Text
+
+| Built-in | Description |
+| --- | --- |
+| `gedhe(text)` | Uppercase ASCII text. |
+| `cilik(text)` | Lowercase ASCII text. |
+| `trim(text)` | Remove leading and trailing whitespace. |
+| `pecah(text, separator)` | Split text into an array of text. |
+| `gabung(array, separator)` | Join array values into text. |
+| `ganti(text, from, to)` | Replace every occurrence. |
+| `golek(text, part)` | Byte index of `part`, or `-1`. |
+| `wiwiti(text, prefix)` | Whether `text` starts with `prefix`. |
+| `pungkasan(text, suffix)` | Whether `text` ends with `suffix`. |
+| `angka_dari(text)` | Parse text as an integer. |
+| `desimal_dari(text)` | Parse text as a decimal. |
+
+### Numeric
+
+| Built-in | Description |
+| --- | --- |
+| `akar(x)` | Square root. |
+| `mutlak(x)` | Absolute value. |
+| `lantai(x)` | Floor as an integer. |
+| `langit(x)` | Ceiling as an integer. |
+| `bulat(x)` | Round to the nearest integer. |
+| `min(a, b)` | Smaller numeric value. |
+| `maks(a, b)` | Larger numeric value. |
+| `sin(x)`, `cos(x)`, `tan(x)` | Trigonometric functions. |
+| `log(x)` | Natural logarithm. |
+| `exp(x)` | Exponential. |
+
+### Collections
+
+| Built-in | Description |
+| --- | --- |
+| `urut(array)` | Sort an array in place and return it. |
+| `balik(array)` | Reverse an array in place and return it. |
+| `indeks(array, value)` | Index of a value, or `-1`. |
+| `ana_kunci(object, key)` | Whether an object or instance has a key. |
+| `jupuk(object, key)` | Value for a key, or `kosong`. |
+| `buang_kunci(object, key)` | Remove a key; returns whether it existed. |
+
+### Files, Environment, and Process
+
+| Built-in | Description |
+| --- | --- |
+| `waca_berkas(path)` | Read a file as text. |
+| `tulis_berkas(path, text)` | Write text to a file. |
+| `ana_berkas(path)` | Whether a file exists. |
+| `busak_berkas(path)` | Delete a file; returns success. |
+| `argumen()` | Program arguments, excluding the executable name. |
+| `env(name)` | Environment variable value, or `kosong`. |
+| `set_env(name, value)` | Set an environment variable. |
+| `direktori_kerja()` | Current working directory. |
+| `ganti_direktori(path)` | Change the working directory. |
+
+### Time and Randomness
+
+| Built-in | Description |
+| --- | --- |
+| `wektu()` | Unix time in seconds. |
+| `wektu_mili()` | Unix time in milliseconds. |
+| `acak()` | Random decimal in `[0, 1)`. |
+| `acak_rentang(min, max)` | Random integer in `[min, max)`. |
+
+## Standard Library
+
+The standard library is written in Ambalang and embedded into the compiler.
+Imports under `std/` resolve even when the working directory is somewhere else:
+
+```amb
+impor "std/json.amb" minangka json;
+impor "std/math/basic.amb" minangka mt;
+
+omong(json.stringify({skor: mt.gcd(12, 18)}));
+omong(json.parse("{\"a\":1}").a);
+```
+
+Modules declare unique package names such as `std_json`, so importers should
+choose their own short alias with `minangka`.
+
+### Core
+
+| Module | Contents |
+| --- | --- |
+| `std/core/types.amb` | Type predicates (`iku_angka`, `iku_teks`, ...), constants. |
+| `std/core/conversion.amb` | Safe and checked conversions between primitive types. |
+| `std/core/option.amb` | `Opsi` values with `saka` and `kosong_opsi`. |
+| `std/core/result.amb` | `Asil` values with `sukses` and `gagal`. |
+
+### Text and Data
+
+| Module | Contents |
+| --- | --- |
+| `std/text.amb` | Capitalization, title case, repeat, padding, slicing, reversal, truncation. |
+| `std/hash.amb` | DJB2, FNV-1a, hexadecimal formatting. |
+| `std/base64.amb` | Base64 encoding and decoding over raw bytes. |
+| `std/csv.amb` | Quoted CSV parsing and serialization. |
+| `std/json.amb` | Recursive JSON parser and serializer. |
+
+### Mathematics
+
+| Module | Contents |
+| --- | --- |
+| `std/math/basic.amb` | Constants, GCD/LCM, factorial, Fibonacci, primality, mean, median, mode, range. |
+| `std/math/random.amb` | Choice, shuffle, sampling, dice, weighted choice. |
+| `std/math/vector.amb` | Vector addition, subtraction, scaling, dot product, length, cross product. |
+| `std/math/matrix.amb` | Transpose, multiply, identity, addition, scaling. |
+
+### Collections
+
+| Module | Contents |
+| --- | --- |
+| `std/collections/array.amb` | Sum, mean, unique, zip, enumerate, chunk, flatten, frequency, grouping. |
+| `std/collections/map.amb` | Entries, values, merge, pick, omit, invert. |
+| `std/collections/set.amb` | `Himpunan` class with union, intersection, and difference. |
+| `std/collections/stack.amb` | `Tumpukan` class. |
+| `std/collections/queue.amb` | `Antrian` class. |
+| `std/iter.amb` | Ranges with steps, enumerate, zip, cycle, accumulate, pairing. |
+
+### I/O and System
+
+| Module | Contents |
+| --- | --- |
+| `std/io/console.amb` | Input, output, error output, line drawing. |
+| `std/io/file.amb` | Read, write, line-based files, append, delete. |
+| `std/io/path.amb` | Join, basename, dirname, extension, absolute check. |
+| `std/system/environment.amb` | Environment variables, arguments, working directory. |
+| `std/datetime.amb` | Epoch conversion, ISO formatting, current date/time. |
+| `std/uuid.amb` | UUID v4 and short IDs. |
+| `std/log.amb` | Leveled logging. |
+| `std/test.amb` | Assertions and a test summary. |
+
+`examples/14_std.amb` exercises the library end to end.
 
 ## Architecture
 
@@ -619,7 +757,10 @@ flowchart LR
 - `src/types.rs` performs type checking and inference.
 - `src/borrow.rs` checks reference aliasing and lifetimes.
 - `src/lang.rs` owns the keyword, built-in, and type-name vocabulary.
-- `src/error.rs` formats diagnostics.
+- `src/pustaka.rs` embeds the `std/` modules and resolves virtual standard
+  library paths.
+- `src/error.rs` formats diagnostics, including source snippets when the
+  source is available.
 
 ### C Backend
 
@@ -662,6 +803,12 @@ runtime/src/
   pointer.c    raw pointers and borrow mutability
   async.c      promises and pthread-backed async
   object.c     classes, instances, fields, methods
+  numeric.c    numeric built-ins
+  text.c       text built-ins
+  collection.c collection built-ins
+  file.c       file I/O built-ins
+  env.c        arguments, environment, working directory
+  system.c     time and randomness
 ```
 
 `build.rs` expands local header includes and concatenates the headers and C
@@ -682,9 +829,11 @@ This keeps the repository modular while preserving a single-file C output.
 - A return on every path.
 - Integer and float literals, booleans.
 - Local variables with initializers.
-- `nek`, `muter`, `mandek`, `skip`, and `balek`.
+- `nek`, `muter`, `kanggo` over integer ranges, `mandek`, `skip`, and `balek`.
 - Assignments, including compound assignments.
 - Arithmetic, comparison, logical, and bitwise operators.
+- Numeric built-ins: `akar`, `mutlak`, `lantai`, `langit`, `bulat`, `min`,
+  `maks`, `sin`, `cos`, `tan`, `log`, and `exp`.
 - Direct calls to other supported functions.
 - Casts to `angka` and `desimal`.
 
@@ -732,7 +881,42 @@ ambalang/
 │   ├── borrow.rs
 │   ├── codegen.rs
 │   ├── wgsl.rs
+│   ├── pustaka.rs
 │   └── error.rs
+├── std/
+│   ├── core/
+│   │   ├── types.amb
+│   │   ├── conversion.amb
+│   │   ├── option.amb
+│   │   └── result.amb
+│   ├── collections/
+│   │   ├── array.amb
+│   │   ├── map.amb
+│   │   ├── set.amb
+│   │   ├── stack.amb
+│   │   └── queue.amb
+│   ├── math/
+│   │   ├── basic.amb
+│   │   ├── random.amb
+│   │   ├── vector.amb
+│   │   └── matrix.amb
+│   ├── io/
+│   │   ├── console.amb
+│   │   ├── file.amb
+│   │   └── path.amb
+│   ├── system/
+│   │   └── environment.amb
+│   ├── text.amb
+│   ├── iter.amb
+│   ├── hash.amb
+│   ├── base64.amb
+│   ├── csv.amb
+│   ├── json.amb
+│   ├── datetime.amb
+│   ├── uuid.amb
+│   ├── sort.amb
+│   ├── log.amb
+│   └── test.amb
 ├── runtime/
 │   ├── include/ambalang/
 │   │   ├── runtime.h
@@ -753,12 +937,20 @@ ambalang/
 │       ├── io.c
 │       ├── pointer.c
 │       ├── async.c
-│       └── object.c
+│       ├── object.c
+│       ├── numeric.c
+│       ├── text.c
+│       ├── collection.c
+│       ├── file.c
+│       ├── env.c
+│       └── system.c
 ├── examples/
 │   ├── 01_halo.amb
 │   ├── ...
 │   ├── 12_wgsl.amb
 │   ├── 12_wgsl.wgsl
+│   ├── 13_pustaka.amb
+│   ├── 14_std.amb
 │   └── pustaka/math.amb
 ├── shaders/
 │   ├── compute/
@@ -787,6 +979,8 @@ ambalang/
 | `examples/10_tipe.amb` | Type aliases, casts, checked casts, and type-of. |
 | `examples/11_iterasi.amb` | For-each over arrays, objects, ranges, and slices. |
 | `examples/12_wgsl.amb` | Numeric functions suitable for WGSL generation. |
+| `examples/13_pustaka.amb` | Text, math, collection, time, and random built-ins. |
+| `examples/14_std.amb` | The embedded `std/` library across core, text, math, collections, I/O, encoding, and system modules. |
 
 Run all examples:
 
@@ -861,8 +1055,8 @@ Ambalang deliberately chooses a few conservative positions:
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
-- No package manager, language server, formatter, debugger, or substantial
-  standard library.
+- The embedded standard library is still small and evolving; there is no
+  package manager, language server, formatter, or debugger.
 - `check` invokes the C compiler after the front end.
 - Async uses pthreads and promises, not a full asynchronous scheduler.
 

@@ -31,6 +31,21 @@ fn run(source: &str) -> (bool, String, String) {
     )
 }
 
+fn run_with_args(source: &str, args: &[&str]) -> (bool, String, String) {
+    let path = source_file(source);
+    let mut cmd = Command::new(bin());
+    cmd.arg("run").arg(&path).arg("--");
+    for arg in args {
+        cmd.arg(arg);
+    }
+    let out = cmd.output().expect("jalankan ambalang");
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
 fn ok(source: &str) -> String {
     let (success, stdout, stderr) = run(source);
     assert!(success, "program gagal:\n{stderr}");
@@ -173,4 +188,169 @@ fn wgsl_backend_rejects_non_numeric() {
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("WGSL"), "{err}");
+}
+
+#[test]
+fn standard_library_text_math_and_collections() {
+    let out = ok(
+        r#"omong(gedhe("amba"));
+omong(cilik("AMBA"));
+omong(trim("  x  "));
+omong(pecah("a,b,c", ","));
+omong(gabung(["a", "b"], "-"));
+omong(ganti("a-b-a", "a", "x"));
+omong(golek("ambalang", "lang"));
+omong(wiwiti("ambalang", "amba"));
+omong(pungkasan("ambalang", "lang"));
+omong(angka_dari("42") + 1);
+omong(desimal_dari("2.5") + 0.5);
+omong(akar(9.0));
+omong(mutlak(-7));
+omong(lantai(3.9));
+omong(langit(3.1));
+omong(bulat(3.6));
+omong(min(3, 7));
+omong(maks(3.0, 7));
+omong(sin(0.0));
+omong(cos(0.0));
+omong(log(1.0));
+omong(exp(0.0));
+muwani xs = [3, 1, 2];
+omong(urut(xs));
+omong(balik(xs));
+omong(indeks(xs, 2));
+muwani o = {a: 1, b: 2};
+omong(ana_kunci(o, "a"));
+omong(jupuk(o, "b"));
+omong(buang_kunci(o, "a"));
+omong(o);
+"#,
+    );
+    assert_eq!(
+        out,
+        "AMBA\namba\nx\n[a, b, c]\na-b\nx-b-x\n4\niyo\niyo\n43\n3.0\n3.0\n7\n3\n4\n4\n3\n7.0\n0.0\n1.0\n0.0\n1.0\n[1, 2, 3]\n[3, 2, 1]\n1\niyo\n2\niyo\n{b: 2}\n"
+    );
+}
+
+#[test]
+fn time_and_random_are_usable() {
+    let out = ok(
+        "muwani r = acak();\nomong(r >= 0.0 && r < 1.0);\nmuwani q = acak_rentang(1, 10);\nomong(q >= 1 && q < 10);\nomong(wektu() > 0);\nomong(wektu_mili() > 0);\n",
+    );
+    assert_eq!(out, "iyo\niyo\niyo\niyo\n");
+}
+
+#[test]
+fn environment_and_arguments() {
+    let out = ok(
+        "omong(set_env(\"AMBALANG_TEST_ENV\", \"yes\"));\nomong(env(\"AMBALANG_TEST_ENV\"));\nomong(dawa(direktori_kerja()) > 0);\n",
+    );
+    assert_eq!(out, "iyo\nyes\niyo\n");
+}
+
+#[test]
+fn file_io_uses_program_arguments() {
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let data = std::env::temp_dir().join(format!(
+        "ambalang-data-{}-{}.txt",
+        std::process::id(),
+        n
+    ));
+    let data_s = data.to_string_lossy().to_string();
+    let source = "muwani path = argumen()[0];\ntulis_berkas(path, \"isi saka ambalang\");\nomong(ana_berkas(path));\nomong(waca_berkas(path));\nomong(busak_berkas(path));\nomong(ana_berkas(path));\n";
+    let (success, stdout, stderr) = run_with_args(source, &[&data_s]);
+    assert!(success, "program gagal:\n{stderr}");
+    assert_eq!(stdout, "iyo\nisi saka ambalang\niyo\nora\n");
+    assert!(!data.exists());
+}
+
+#[test]
+fn embedded_stdlib_resolves_without_filesystem() {
+    let out = ok(
+        r#"impor "std/math/basic.amb" minangka m;
+impor "std/collections/array.amb" minangka a;
+impor "std/base64.amb" minangka b;
+impor "std/json.amb" minangka j;
+omong(m.gcd(12, 18));
+omong(a.unik([1, 2, 1]));
+omong(b.decode(b.encode("ambalang")));
+omong(j.stringify(j.parse("{\"x\":1}")));
+"#,
+    );
+    assert_eq!(out, "6\n[1, 2]\nambalang\n{\"x\":1}\n");
+}
+
+#[test]
+fn stdlib_option_result_and_classes() {
+    let out = ok(
+        r#"impor "std/core/option.amb" minangka opt;
+impor "std/core/result.amb" minangka res;
+impor "std/collections/set.amb" minangka set;
+muwani o = opt.saka(5);
+omong(o.ana());
+omong(o.jupuk(0));
+muwani k = opt.kosong_opsi();
+omong(k.ana());
+omong(k.jupuk(9));
+muwani r = res.gagal("rusak");
+omong(r.iso());
+omong(r.kesalahan());
+omong(r.jupuk(7));
+muwani s = anyar set.Himpunan();
+s.tambah("a");
+omong(s.ana("a"));
+omong(s.ukuran());
+"#,
+    );
+    assert_eq!(out, "iyo\n5\nora\n9\nora\nrusak\n7\niyo\n1\n");
+}
+
+#[test]
+fn stdlib_test_module_counts_assertions() {
+    let out = ok(
+        r#"impor "std/test.amb" minangka tst;
+tst.padha(1 + 1, 2, "penjumlahan");
+tst.bener(iyo, "bener");
+tst.salah(ora, "salah");
+omong(tst.ringkesan());
+"#,
+    );
+    assert_eq!(out, "lulus=3 gagal=0\n0\n");
+}
+
+#[test]
+fn stdlib_example_runs() {
+    let source = std::fs::read_to_string(format!(
+        "{}/examples/14_std.amb",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .expect("baca contoh std");
+    let out = ok(&source);
+    assert!(out.contains("-- rampung"), "{out}");
+    assert!(out.contains("[[1, 3], [2, 4]]"), "{out}");
+    assert!(out.contains("1970-01-01 00:00:00"), "{out}");
+}
+
+#[test]
+fn diagnostics_include_source_snippet() {
+    let err = fail("muwani umur = 20;\numur = \"a\";\n");
+    assert!(err.contains("|"), "{err}");
+    assert!(err.contains("^"), "{err}");
+}
+
+#[test]
+fn wgsl_supports_math_builtins_and_range_loops() {
+    let path = source_file(
+        "gawe hitung(x: desimal): desimal {\n    muwani total = 0.0;\n    kanggo i ing 0..3 {\n        total += akar(x) + sin(x);\n    }\n    balek total;\n}\n",
+    );
+    let out = Command::new(bin())
+        .arg("emit-wgsl")
+        .arg(&path)
+        .output()
+        .expect("emit-wgsl");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let wgsl = String::from_utf8_lossy(&out.stdout);
+    assert!(wgsl.contains("for (var v_i: i32"), "{wgsl}");
+    assert!(wgsl.contains("sqrt("), "{wgsl}");
+    assert!(wgsl.contains("sin("), "{wgsl}");
 }

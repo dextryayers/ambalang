@@ -93,6 +93,9 @@ pub fn is_builtin_function(word: &str) -> bool {
             | "pungkasan"
             | "angka_dari"
             | "desimal_dari"
+            | "kode_karakter"
+            | "karakter_dari"
+            | "byte_dari"
             // numerik
             | "akar"
             | "mutlak"

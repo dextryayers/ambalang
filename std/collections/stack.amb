@@ -1,0 +1,36 @@
+paket std_stack;
+
+ekspor golongan Tumpukan {
+    pribadi muwani data: larik = [];
+
+    umum gawe anyar() {
+    }
+
+    umum gawe tambah(x) {
+        dorong(iki.data, x);
+        balek iki;
+    }
+
+    umum gawe copot() {
+        balek buang(iki.data);
+    }
+
+    umum gawe pucuk() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        balek iki.data[dawa(iki.data) - 1];
+    }
+
+    umum gawe sepi(): logika {
+        balek dawa(iki.data) == 0;
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.data);
+    }
+
+    umum gawe kabeh(): larik {
+        balek iki.data;
+    }
+}

@@ -1,0 +1,77 @@
+paket std_matrix;
+
+ekspor gawe transpose(m) {
+    muwani hasil = [];
+    nek dawa(m) == 0 {
+        balek hasil;
+    }
+    muwani kolom = dawa(m[0]);
+    kanggo j ing 0..kolom {
+        muwani baris = [];
+        kanggo i ing 0..dawa(m) {
+            dorong(baris, m[i][j]);
+        }
+        dorong(hasil, baris);
+    }
+    balek hasil;
+}
+
+ekspor gawe kali(a, b) {
+    muwani hasil = [];
+    nek dawa(a) == 0 || dawa(b) == 0 {
+        balek hasil;
+    }
+    muwani kolom_b = dawa(b[0]);
+    kanggo i ing 0..dawa(a) {
+        muwani baris = [];
+        kanggo j ing 0..kolom_b {
+            muwani total = 0;
+            kanggo k ing 0..dawa(b) {
+                total += a[i][k] * b[k][j];
+            }
+            dorong(baris, total);
+        }
+        dorong(hasil, baris);
+    }
+    balek hasil;
+}
+
+ekspor gawe identitas(n: angka) {
+    muwani hasil = [];
+    kanggo i ing 0..n {
+        muwani baris = [];
+        kanggo j ing 0..n {
+            nek i == j {
+                dorong(baris, 1);
+            } nekora {
+                dorong(baris, 0);
+            }
+        }
+        dorong(hasil, baris);
+    }
+    balek hasil;
+}
+
+ekspor gawe tambah(a, b) {
+    muwani hasil = [];
+    kanggo i ing 0..dawa(a) {
+        muwani baris = [];
+        kanggo j ing 0..dawa(a[i]) {
+            dorong(baris, a[i][j] + b[i][j]);
+        }
+        dorong(hasil, baris);
+    }
+    balek hasil;
+}
+
+ekspor gawe skala(m, k) {
+    muwani hasil = [];
+    kanggo baris ing m {
+        muwani anyar_list = [];
+        kanggo x ing baris {
+            dorong(anyar_list, x * k);
+        }
+        dorong(hasil, anyar_list);
+    }
+    balek hasil;
+}

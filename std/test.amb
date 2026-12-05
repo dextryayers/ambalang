@@ -1,0 +1,36 @@
+paket std_test;
+
+muwani lulus = 0;
+muwani gagal = 0;
+
+ekspor gawe padha(nyata, dikarepake, pesen: teks) {
+    nek nyata == dikarepake {
+        lulus += 1;
+    } nekora {
+        gagal += 1;
+        raimu("GAGAL: " + pesen + " (dikarepake " + (dikarepake as teks) + ", nyata " + (nyata as teks) + ")");
+    }
+}
+
+ekspor gawe bener(x: logika, pesen: teks) {
+    nek x {
+        lulus += 1;
+    } nekora {
+        gagal += 1;
+        raimu("GAGAL: " + pesen);
+    }
+}
+
+ekspor gawe salah(x: logika, pesen: teks) {
+    bener(!x, pesen);
+}
+
+ekspor gawe ringkesan(): angka {
+    omong("lulus=" + (lulus as teks) + " gagal=" + (gagal as teks));
+    balek gagal;
+}
+
+ekspor gawe reset() {
+    lulus = 0;
+    gagal = 0;
+}

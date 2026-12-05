@@ -1,0 +1,60 @@
+paket std_set;
+
+ekspor golongan Himpunan {
+    pribadi muwani isi: objek = {};
+
+    umum gawe anyar() {
+    }
+
+    umum gawe tambah(x) {
+        iki.isi[x as teks] = iyo;
+        balek iki;
+    }
+
+    umum gawe buang(x): logika {
+        balek buang_kunci(iki.isi, x as teks);
+    }
+
+    umum gawe ana(x): logika {
+        balek ana_kunci(iki.isi, x as teks);
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.isi);
+    }
+
+    umum gawe item(): larik {
+        balek kunci(iki.isi);
+    }
+
+    umum gawe sepi(): logika {
+        balek dawa(iki.isi) == 0;
+    }
+
+    umum gawe gabung(lain) {
+        kanggo x ing lain.item() {
+            iki.tambah(x);
+        }
+        balek iki;
+    }
+
+    umum gawe irisan(lain) {
+        muwani hasil = anyar Himpunan();
+        kanggo x ing lain.item() {
+            nek iki.ana(x) {
+                hasil.tambah(x);
+            }
+        }
+        balek hasil;
+    }
+
+    umum gawe beda(lain) {
+        muwani hasil = anyar Himpunan();
+        kanggo x ing iki.item() {
+            nek !lain.ana(x) {
+                hasil.tambah(x);
+            }
+        }
+        balek hasil;
+    }
+}

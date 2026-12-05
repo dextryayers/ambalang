@@ -1,0 +1,33 @@
+paket std_conversion;
+
+ekspor gawe menyang_teks(x): teks {
+    balek x as teks;
+}
+
+ekspor gawe menyang_angka(x): angka {
+    balek x as angka;
+}
+
+ekspor gawe menyang_desimal(x): desimal {
+    balek x as desimal;
+}
+
+ekspor gawe menyang_logika(x): logika {
+    balek x as logika;
+}
+
+ekspor gawe angka_aman(x, wiwitan: angka): angka {
+    coba {
+        balek x as angka;
+    } tangkep e {
+        balek wiwitan;
+    }
+}
+
+ekspor gawe desimal_aman(x, wiwitan: desimal): desimal {
+    coba {
+        balek x as desimal;
+    } tangkep e {
+        balek wiwitan;
+    }
+}

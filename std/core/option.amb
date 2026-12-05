@@ -1,0 +1,44 @@
+paket std_option;
+
+ekspor golongan Opsi {
+    pribadi muwani nilai;
+    pribadi muwani ana_nilai: logika;
+
+    umum gawe anyar(nilai, ana_nilai: logika) {
+        iki.nilai = nilai;
+        iki.ana_nilai = ana_nilai;
+    }
+
+    umum gawe ana(): logika {
+        balek iki.ana_nilai;
+    }
+
+    umum gawe jupuk(wiwitan) {
+        nek iki.ana_nilai {
+            balek iki.nilai;
+        }
+        balek wiwitan;
+    }
+
+    umum gawe paksa() {
+        nek !iki.ana_nilai {
+            ambyar("opsi kosong");
+        }
+        balek iki.nilai;
+    }
+
+    umum gawe utawa(lain) {
+        nek iki.ana_nilai {
+            balek iki.nilai;
+        }
+        balek lain;
+    }
+}
+
+ekspor gawe saka(nilai) {
+    balek anyar Opsi(nilai, iyo);
+}
+
+ekspor gawe kosong_opsi() {
+    balek anyar Opsi(kosong, ora);
+}

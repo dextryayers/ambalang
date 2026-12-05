@@ -1,0 +1,41 @@
+paket std_log;
+
+ekspor saklek DIAM = 0;
+ekspor saklek GALAT = 1;
+ekspor saklek WASPADA = 2;
+ekspor saklek INFO = 3;
+ekspor saklek DEBUG = 4;
+
+muwani level = INFO;
+
+ekspor gawe set_level(n: angka) {
+    level = n;
+}
+
+ekspor gawe aktif(): angka {
+    balek level;
+}
+
+ekspor gawe galat(p: teks) {
+    nek level >= GALAT {
+        raimu("[GALAT] " + p);
+    }
+}
+
+ekspor gawe waspada(p: teks) {
+    nek level >= WASPADA {
+        raimu("[WASPADA] " + p);
+    }
+}
+
+ekspor gawe info(p: teks) {
+    nek level >= INFO {
+        omong("[INFO] " + p);
+    }
+}
+
+ekspor gawe debug(p: teks) {
+    nek level >= DEBUG {
+        omong("[DEBUG] " + p);
+    }
+}

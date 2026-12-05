@@ -1,0 +1,69 @@
+paket std_path;
+
+gawe slash_akhir(p: teks): angka {
+    muwani i = dawa(p) - 1;
+    muter i >= 0 {
+        nek p[i] == "/" {
+            balek i;
+        }
+        i -= 1;
+    }
+    balek -1;
+}
+
+gawe titik_akhir(p: teks): angka {
+    muwani i = dawa(p) - 1;
+    muter i >= 0 {
+        nek p[i] == "." {
+            balek i;
+        }
+        nek p[i] == "/" {
+            balek -1;
+        }
+        i -= 1;
+    }
+    balek -1;
+}
+
+ekspor gawe gabung(a: teks, b: teks): teks {
+    nek dawa(a) == 0 {
+        balek b;
+    }
+    nek pungkasan(a, "/") {
+        balek a + b;
+    }
+    balek a + "/" + b;
+}
+
+ekspor gawe jeneng(p: teks): teks {
+    muwani i = slash_akhir(p);
+    balek p[i + 1..];
+}
+
+ekspor gawe direktori(p: teks): teks {
+    muwani i = slash_akhir(p);
+    nek i <= 0 {
+        balek ".";
+    }
+    balek p[0..i];
+}
+
+ekspor gawe ekstensi(p: teks): teks {
+    muwani titik = titik_akhir(p);
+    nek titik < 0 {
+        balek "";
+    }
+    balek p[titik + 1..];
+}
+
+ekspor gawe tanpa_ekstensi(p: teks): teks {
+    muwani titik = titik_akhir(p);
+    nek titik < 0 {
+        balek p;
+    }
+    balek p[0..titik];
+}
+
+ekspor gawe absolut(p: teks): logika {
+    balek wiwiti(p, "/");
+}

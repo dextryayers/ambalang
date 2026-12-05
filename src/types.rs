@@ -2036,6 +2036,16 @@ impl<'a> Checker<'a> {
                 self.require_text(&tys[0], args[0].span, name)?;
                 Ty::Desimal
             }
+            "kode_karakter" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Angka
+            }
+            "karakter_dari" | "byte_dari" => {
+                arity(1, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                Ty::Teks
+            }
             // Numerik
             "akar" => {
                 arity(1, self)?;

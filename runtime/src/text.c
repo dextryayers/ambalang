@@ -159,3 +159,46 @@ static AmbaValue amba_text_desimal_dari(AmbaValue v) {
     AmbaString *s = amba_text_arg(v, "desimal_dari");
     return amba_des(amba_text_to_double(s, "desimal_dari"));
 }
+
+static AmbaValue amba_text_kode_karakter(AmbaValue v) {
+    AmbaString *s = amba_text_arg(v, "kode_karakter");
+    if (s->len == 0) {
+        return amba_int(0);
+    }
+    return amba_int((unsigned char)s->data[0]);
+}
+
+static AmbaValue amba_text_karakter_dari(AmbaValue v) {
+    long long cp = amba_integer(v, "karakter_dari");
+    if (cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        amba_throw_text("kode unicode ora valid: %lld", cp);
+    }
+    char buf[4];
+    size_t n = 0;
+    unsigned long c = (unsigned long)cp;
+    if (c <= 0x7F) {
+        buf[n++] = (char)c;
+    } else if (c <= 0x7FF) {
+        buf[n++] = (char)(0xC0 | (c >> 6));
+        buf[n++] = (char)(0x80 | (c & 0x3F));
+    } else if (c <= 0xFFFF) {
+        buf[n++] = (char)(0xE0 | (c >> 12));
+        buf[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+        buf[n++] = (char)(0x80 | (c & 0x3F));
+    } else {
+        buf[n++] = (char)(0xF0 | (c >> 18));
+        buf[n++] = (char)(0x80 | ((c >> 12) & 0x3F));
+        buf[n++] = (char)(0x80 | ((c >> 6) & 0x3F));
+        buf[n++] = (char)(0x80 | (c & 0x3F));
+    }
+    return amba_buf_to_text(buf, n);
+}
+
+static AmbaValue amba_text_byte_dari(AmbaValue v) {
+    long long b = amba_integer(v, "byte_dari");
+    if (b < 0 || b > 255) {
+        amba_throw_text("byte kudu 0..255");
+    }
+    char c = (char)(unsigned char)b;
+    return amba_buf_to_text(&c, 1);
+}

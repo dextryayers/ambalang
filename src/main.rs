@@ -6,6 +6,7 @@ mod lang;
 mod lexer;
 mod parser;
 mod program;
+mod pustaka;
 mod types;
 mod wgsl;
 

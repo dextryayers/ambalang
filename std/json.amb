@@ -1,0 +1,337 @@
+paket std_json;
+
+golongan Parser {
+    pribadi muwani teks: teks;
+    pribadi muwani pos: angka = 0;
+
+    umum gawe anyar(t: teks) {
+        iki.teks = t;
+    }
+
+    pribadi gawe mburi(): logika {
+        balek iki.pos >= dawa(iki.teks);
+    }
+
+    pribadi gawe saiki(): teks {
+        nek iki.mburi() {
+            balek "";
+        }
+        balek iki.teks[iki.pos];
+    }
+
+    pribadi gawe loncat() {
+        iki.pos += 1;
+    }
+
+    pribadi gawe spasi() {
+        muter !iki.mburi() {
+            muwani c = iki.saiki();
+            nek c == " " || c == "\n" || c == "\r" || c == "\t" {
+                iki.loncat();
+            } nekora {
+                mandek;
+            }
+        }
+    }
+
+    pribadi gawe kudu(kata: teks) {
+        nek iki.pos + dawa(kata) > dawa(iki.teks) {
+            ambyar("JSON ora valid: butuh " + kata);
+        }
+        nek iki.teks[iki.pos..iki.pos + dawa(kata)] != kata {
+            ambyar("JSON ora valid: butuh " + kata);
+        }
+        iki.pos += dawa(kata);
+    }
+
+    pribadi gawe hex_digit(c: teks): angka {
+        nek c >= "0" && c <= "9" {
+            balek kode_karakter(c) - 48;
+        }
+        nek c >= "a" && c <= "f" {
+            balek kode_karakter(c) - 87;
+        }
+        nek c >= "A" && c <= "F" {
+            balek kode_karakter(c) - 55;
+        }
+        ambyar("digit hex JSON ora valid: " + c);
+    }
+
+    pribadi gawe hex4(): angka {
+        muwani hasil = 0;
+        kanggo i ing 0..4 {
+            nek iki.mburi() {
+                ambyar("escape unicode JSON ora rampung");
+            }
+            hasil = hasil * 16 + iki.hex_digit(iki.saiki());
+            iki.loncat();
+        }
+        balek hasil;
+    }
+
+    pribadi gawe teks_json(): teks {
+        iki.loncat();
+        muwani hasil = "";
+        muter iyo {
+            nek iki.mburi() {
+                ambyar("teks JSON ora ditutup");
+            }
+            muwani c = iki.saiki();
+            iki.loncat();
+            nek c == "\"" {
+                mandek;
+            }
+            nek c == "\\" {
+                nek iki.mburi() {
+                    ambyar("escape JSON ora rampung");
+                }
+                muwani e = iki.saiki();
+                iki.loncat();
+                nek e == "n" {
+                    hasil += "\n";
+                } lekora e == "r" {
+                    hasil += "\r";
+                } lekora e == "t" {
+                    hasil += "\t";
+                } lekora e == "b" {
+                    hasil += byte_dari(8);
+                } lekora e == "f" {
+                    hasil += byte_dari(12);
+                } lekora e == "\"" {
+                    hasil += "\"";
+                } lekora e == "\\" {
+                    hasil += "\\";
+                } lekora e == "/" {
+                    hasil += "/";
+                } lekora e == "u" {
+                    muwani kode = iki.hex4();
+                    nek kode >= 55296 && kode <= 56319 {
+                        nek iki.pos + 6 <= dawa(iki.teks) && iki.teks[iki.pos] == "\\" && iki.teks[iki.pos + 1] == "u" {
+                            iki.pos += 2;
+                            muwani rendah = iki.hex4();
+                            nek rendah >= 56320 && rendah <= 57343 {
+                                kode = 65536 + ((kode - 55296) << 10) + (rendah - 56320);
+                            }
+                        }
+                    }
+                    hasil += karakter_dari(kode);
+                } nekora {
+                    ambyar("escape JSON ora dingerteni: \\" + e);
+                }
+            } nekora {
+                hasil += c;
+            }
+        }
+        balek hasil;
+    }
+
+    pribadi gawe angka_json() {
+        muwani mulai = iki.pos;
+        nek iki.saiki() == "-" {
+            iki.loncat();
+        }
+        muter !iki.mburi() && iki.saiki() >= "0" && iki.saiki() <= "9" {
+            iki.loncat();
+        }
+        nek !iki.mburi() && iki.saiki() == "." {
+            iki.loncat();
+            muter !iki.mburi() && iki.saiki() >= "0" && iki.saiki() <= "9" {
+                iki.loncat();
+            }
+        }
+        nek !iki.mburi() && (iki.saiki() == "e" || iki.saiki() == "E") {
+            iki.loncat();
+            nek !iki.mburi() && (iki.saiki() == "+" || iki.saiki() == "-") {
+                iki.loncat();
+            }
+            muter !iki.mburi() && iki.saiki() >= "0" && iki.saiki() <= "9" {
+                iki.loncat();
+            }
+        }
+        muwani mentah = iki.teks[mulai..iki.pos];
+        nek golek(mentah, ".") >= 0 || golek(mentah, "e") >= 0 || golek(mentah, "E") >= 0 {
+            balek mentah as desimal;
+        }
+        balek mentah as angka;
+    }
+
+    pribadi gawe larik_json() {
+        iki.loncat();
+        muwani hasil = [];
+        iki.spasi();
+        nek iki.saiki() == "]" {
+            iki.loncat();
+            balek hasil;
+        }
+        muter iyo {
+            iki.spasi();
+            dorong(hasil, iki.nilai_json());
+            iki.spasi();
+            nek iki.mburi() {
+                ambyar("larik JSON ora ditutup");
+            }
+            muwani c = iki.saiki();
+            iki.loncat();
+            nek c == "]" {
+                mandek;
+            }
+            nek c != "," {
+                ambyar("JSON ora valid: butuh ',' utawa ']'");
+            }
+        }
+        balek hasil;
+    }
+
+    pribadi gawe objek_json() {
+        iki.loncat();
+        muwani hasil = {};
+        iki.spasi();
+        nek iki.saiki() == "}" {
+            iki.loncat();
+            balek hasil;
+        }
+        muter iyo {
+            iki.spasi();
+            nek iki.saiki() != "\"" {
+                ambyar("kunci objek JSON kudu teks");
+            }
+            muwani k = iki.teks_json();
+            iki.spasi();
+            nek iki.saiki() != ":" {
+                ambyar("JSON ora valid: butuh ':'");
+            }
+            iki.loncat();
+            iki.spasi();
+            hasil[k] = iki.nilai_json();
+            iki.spasi();
+            nek iki.mburi() {
+                ambyar("objek JSON ora ditutup");
+            }
+            muwani c = iki.saiki();
+            iki.loncat();
+            nek c == "}" {
+                mandek;
+            }
+            nek c != "," {
+                ambyar("JSON ora valid: butuh ',' utawa '}'");
+            }
+        }
+        balek hasil;
+    }
+
+    pribadi gawe nilai_json() {
+        iki.spasi();
+        muwani c = iki.saiki();
+        nek c == "{" {
+            balek iki.objek_json();
+        }
+        nek c == "[" {
+            balek iki.larik_json();
+        }
+        nek c == "\"" {
+            balek iki.teks_json();
+        }
+        nek c == "t" {
+            iki.kudu("true");
+            balek iyo;
+        }
+        nek c == "f" {
+            iki.kudu("false");
+            balek ora;
+        }
+        nek c == "n" {
+            iki.kudu("null");
+            balek kosong;
+        }
+        nek c == "-" || (c >= "0" && c <= "9") {
+            balek iki.angka_json();
+        }
+        ambyar("JSON ora valid ing posisi " + (iki.pos as teks));
+    }
+
+    umum gawe parse() {
+        iki.spasi();
+        muwani v = iki.nilai_json();
+        iki.spasi();
+        nek !iki.mburi() {
+            ambyar("JSON duwe sisa ing posisi " + (iki.pos as teks));
+        }
+        balek v;
+    }
+}
+
+ekspor gawe parse(x: teks) {
+    muwani p = anyar Parser(x);
+    balek p.parse();
+}
+
+saklek HEX = "0123456789abcdef";
+
+gawe hex4(n: angka): teks {
+    muwani hasil = "";
+    muwani nilai = n;
+    muwani i = 0;
+    muter i < 4 {
+        hasil = HEX[nilai & 15] + hasil;
+        nilai = nilai >> 4;
+        i += 1;
+    }
+    balek hasil;
+}
+
+gawe kutip(x: teks): teks {
+    muwani hasil = "\"";
+    kanggo c ing x {
+        muwani k = kode_karakter(c);
+        nek c == "\"" {
+            hasil += "\\\"";
+        } lekora c == "\\" {
+            hasil += "\\\\";
+        } lekora c == "\n" {
+            hasil += "\\n";
+        } lekora c == "\r" {
+            hasil += "\\r";
+        } lekora c == "\t" {
+            hasil += "\\t";
+        } lekora k < 32 {
+            hasil += "\\u" + hex4(k);
+        } nekora {
+            hasil += c;
+        }
+    }
+    balek hasil + "\"";
+}
+
+ekspor gawe stringify(v): teks {
+    nek v == kosong {
+        balek "null";
+    }
+    muwani j = opo v;
+    nek j == "logika" {
+        nek v {
+            balek "true";
+        }
+        balek "false";
+    }
+    nek j == "angka" || j == "desimal" {
+        balek v as teks;
+    }
+    nek j == "teks" {
+        balek kutip(v as teks);
+    }
+    nek j == "larik" {
+        muwani bagian = [];
+        kanggo x ing v {
+            dorong(bagian, stringify(x));
+        }
+        balek "[" + gabung(bagian, ",") + "]";
+    }
+    nek j == "objek" {
+        muwani bagian = [];
+        kanggo k ing v {
+            dorong(bagian, kutip(k) + ":" + stringify(v[k]));
+        }
+        balek "{" + gabung(bagian, ",") + "}";
+    }
+    balek kutip(v as teks);
+}

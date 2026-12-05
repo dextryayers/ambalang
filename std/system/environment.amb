@@ -1,0 +1,41 @@
+paket std_environment;
+
+ekspor gawe jupuk(kunci: teks) {
+    balek env(kunci);
+}
+
+ekspor gawe jupuk_utawa(kunci: teks, wiwitan: teks): teks {
+    muwani v = env(kunci);
+    nek v == kosong {
+        balek wiwitan;
+    }
+    balek v as teks;
+}
+
+ekspor gawe ana(kunci: teks): logika {
+    balek env(kunci) != kosong;
+}
+
+ekspor gawe setel(kunci: teks, nilai: teks): logika {
+    balek set_env(kunci, nilai);
+}
+
+ekspor gawe argumen_pertama(wiwitan: teks): teks {
+    muwani a = argumen();
+    nek dawa(a) == 0 {
+        balek wiwitan;
+    }
+    balek a[0];
+}
+
+ekspor gawe kabeh_argumen(): larik {
+    balek argumen();
+}
+
+ekspor gawe direktori(): teks {
+    balek direktori_kerja();
+}
+
+ekspor gawe pindah(path: teks): logika {
+    balek ganti_direktori(path);
+}

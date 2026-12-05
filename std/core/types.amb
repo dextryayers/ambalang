@@ -1,0 +1,44 @@
+paket std_core;
+
+ekspor saklek PI = 3.141592653589793;
+ekspor saklek E = 2.718281828459045;
+
+ekspor gawe jinis(x): teks {
+    balek opo x;
+}
+
+ekspor gawe iku_angka(x): logika {
+    balek opo x == "angka";
+}
+
+ekspor gawe iku_desimal(x): logika {
+    balek opo x == "desimal";
+}
+
+ekspor gawe iku_teks(x): logika {
+    balek opo x == "teks";
+}
+
+ekspor gawe iku_logika(x): logika {
+    balek opo x == "logika";
+}
+
+ekspor gawe iku_larik(x): logika {
+    balek opo x == "larik";
+}
+
+ekspor gawe iku_objek(x): logika {
+    balek opo x == "objek";
+}
+
+ekspor gawe iku_kosong(x): logika {
+    balek x == kosong;
+}
+
+ekspor gawe padha(a, b): logika {
+    balek a == b;
+}
+
+ekspor gawe identitas(x) {
+    balek x;
+}

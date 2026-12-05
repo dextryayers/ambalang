@@ -1,0 +1,97 @@
+paket std_sort;
+
+ekspor gawe urut_angka(xs) {
+    balek urut(xs);
+}
+
+ekspor gawe bisect_kiri(xs, x): angka {
+    muwani low = 0;
+    muwani high = dawa(xs);
+    muter low < high {
+        muwani mid = (low + high) / 2;
+        nek xs[mid] < x {
+            low = mid + 1;
+        } nekora {
+            high = mid;
+        }
+    }
+    balek low;
+}
+
+ekspor gawe bisect_kanan(xs, x): angka {
+    muwani low = 0;
+    muwani high = dawa(xs);
+    muter low < high {
+        muwani mid = (low + high) / 2;
+        nek x < xs[mid] {
+            high = mid;
+        } nekora {
+            low = mid + 1;
+        }
+    }
+    balek low;
+}
+
+ekspor gawe gabung_urut(a, b) {
+    muwani hasil = [];
+    muwani i = 0;
+    muwani j = 0;
+    muter i < dawa(a) && j < dawa(b) {
+        nek a[i] <= b[j] {
+            dorong(hasil, a[i]);
+            i += 1;
+        } nekora {
+            dorong(hasil, b[j]);
+            j += 1;
+        }
+    }
+    muter i < dawa(a) {
+        dorong(hasil, a[i]);
+        i += 1;
+    }
+    muter j < dawa(b) {
+        dorong(hasil, b[j]);
+        j += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe gelembung(xs) {
+    muwani n = dawa(xs);
+    muwani i = 0;
+    muter i < n {
+        muwani j = 0;
+        muter j + 1 < n - i {
+            nek xs[j] > xs[j + 1] {
+                muwani t = xs[j];
+                xs[j] = xs[j + 1];
+                xs[j + 1] = t;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    balek xs;
+}
+
+ekspor gawe pilih(xs) {
+    muwani n = dawa(xs);
+    muwani i = 0;
+    muter i < n {
+        muwani k = i;
+        muwani j = i + 1;
+        muter j < n {
+            nek xs[j] < xs[k] {
+                k = j;
+            }
+            j += 1;
+        }
+        nek k != i {
+            muwani t = xs[i];
+            xs[i] = xs[k];
+            xs[k] = t;
+        }
+        i += 1;
+    }
+    balek xs;
+}

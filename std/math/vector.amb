@@ -1,0 +1,63 @@
+paket std_vector;
+
+ekspor gawe tambah(a, b): larik {
+    muwani hasil = [];
+    muwani n = min(dawa(a), dawa(b));
+    kanggo i ing 0..n {
+        dorong(hasil, a[i] + b[i]);
+    }
+    balek hasil;
+}
+
+ekspor gawe kurang(a, b): larik {
+    muwani hasil = [];
+    muwani n = min(dawa(a), dawa(b));
+    kanggo i ing 0..n {
+        dorong(hasil, a[i] - b[i]);
+    }
+    balek hasil;
+}
+
+ekspor gawe skala(v, k): larik {
+    muwani hasil = [];
+    kanggo x ing v {
+        dorong(hasil, x * k);
+    }
+    balek hasil;
+}
+
+ekspor gawe dot(a, b) {
+    muwani total = 0;
+    muwani n = min(dawa(a), dawa(b));
+    kanggo i ing 0..n {
+        total += a[i] * b[i];
+    }
+    balek total;
+}
+
+ekspor gawe panjang(v): desimal {
+    balek akar(dot(v, v));
+}
+
+ekspor gawe normalisasi(v): larik {
+    muwani p = panjang(v);
+    nek p == 0.0 {
+        balek v;
+    }
+    balek skala(v, 1.0 / p);
+}
+
+ekspor gawe jarak(a, b): desimal {
+    balek panjang(kurang(a, b));
+}
+
+ekspor gawe silang(a, b): larik {
+    nek dawa(a) != 3 || dawa(b) != 3 {
+        ambyar("silang butuh vektor 3 dimensi");
+    }
+    balek [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+    ];
+}

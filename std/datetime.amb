@@ -1,0 +1,69 @@
+paket std_datetime;
+
+saklek DINA = 86400;
+
+gawe div_lantai(a: angka, b: angka): angka {
+    muwani q = a / b;
+    nek a % b != 0 && ((a < 0) != (b < 0)) {
+        q -= 1;
+    }
+    balek q;
+}
+
+gawe pad2(n: angka): teks {
+    muwani nilai = n;
+    nek nilai < 0 {
+        nilai = -nilai;
+    }
+    nek nilai < 10 {
+        balek "0" + (nilai as teks);
+    }
+    balek nilai as teks;
+}
+
+ekspor gawe komponen(detik: angka) {
+    muwani d = div_lantai(detik, DINA);
+    muwani sisa = detik - d * DINA;
+    muwani z = d + 719468;
+    muwani era = div_lantai(z, 146097);
+    muwani doe = z - era * 146097;
+    muwani yoe = div_lantai(doe - div_lantai(doe, 1460) + div_lantai(doe, 36524) - div_lantai(doe, 146096), 365);
+    muwani y = yoe + era * 400;
+    muwani doy = doe - (365 * yoe + div_lantai(yoe, 4) - div_lantai(yoe, 100));
+    muwani mp = div_lantai(5 * doy + 2, 153);
+    muwani dina = doy - div_lantai(153 * mp + 2, 5) + 1;
+    muwani sasi = mp + 3;
+    nek mp >= 10 {
+        sasi = mp - 9;
+    }
+    nek sasi <= 2 {
+        y += 1;
+    }
+    balek {
+        taun: y,
+        sasi: sasi,
+        dina: dina,
+        jam: div_lantai(sisa, 3600),
+        menit: div_lantai(sisa % 3600, 60),
+        detik: sisa % 60
+    };
+}
+
+ekspor gawe format_iso(detik: angka): teks {
+    muwani k = komponen(detik);
+    balek (k.taun as teks) + "-" + pad2(k.sasi) + "-" + pad2(k.dina) + " " +
+          pad2(k.jam) + ":" + pad2(k.menit) + ":" + pad2(k.detik);
+}
+
+ekspor gawe format_tanggal(detik: angka): teks {
+    muwani k = komponen(detik);
+    balek (k.taun as teks) + "-" + pad2(k.sasi) + "-" + pad2(k.dina);
+}
+
+ekspor gawe saiki_iso(): teks {
+    balek format_iso(wektu());
+}
+
+ekspor gawe saiki_tanggal(): teks {
+    balek format_tanggal(wektu());
+}

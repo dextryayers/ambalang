@@ -1,0 +1,30 @@
+paket std_uuid;
+
+saklek HEX = "0123456789abcdef";
+
+gawe hex2(n: angka): teks {
+    balek HEX[n / 16] + HEX[n % 16];
+}
+
+ekspor gawe v4(): teks {
+    muwani b = [];
+    kanggo i ing 0..16 {
+        dorong(b, acak_rentang(0, 256));
+    }
+    b[6] = (b[6] & 15) | 64;
+    b[8] = (b[8] & 63) | 128;
+    muwani h = [];
+    kanggo x ing b {
+        dorong(h, hex2(x));
+    }
+    balek h[0] + h[1] + h[2] + h[3] + "-" +
+          h[4] + h[5] + "-" +
+          h[6] + h[7] + "-" +
+          h[8] + h[9] + "-" +
+          h[10] + h[11] + h[12] + h[13] + h[14] + h[15];
+}
+
+ekspor gawe ringkes(): teks {
+    muwani u = v4();
+    balek u[0..8];
+}

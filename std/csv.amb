@@ -1,0 +1,65 @@
+paket std_csv;
+
+ekspor gawe parse(x: teks): larik {
+    muwani baris = [];
+    muwani kolom = [];
+    muwani field = "";
+    muwani dalam_kutip = ora;
+    muwani i = 0;
+    muter i < dawa(x) {
+        muwani c = x[i];
+        nek dalam_kutip {
+            nek c == "\"" {
+                nek i + 1 < dawa(x) && x[i + 1] == "\"" {
+                    field += "\"";
+                    i += 1;
+                } nekora {
+                    dalam_kutip = ora;
+                }
+            } nekora {
+                field += c;
+            }
+        } nekora {
+            nek c == "\"" {
+                dalam_kutip = iyo;
+            } lekora c == "," {
+                dorong(kolom, field);
+                field = "";
+            } lekora c == "\n" {
+                dorong(kolom, field);
+                dorong(baris, kolom);
+                kolom = [];
+                field = "";
+            } lekora c == "\r" {
+            } nekora {
+                field += c;
+            }
+        }
+        i += 1;
+    }
+    nek dawa(field) > 0 || dawa(kolom) > 0 {
+        dorong(kolom, field);
+        dorong(baris, kolom);
+    }
+    balek baris;
+}
+
+ekspor gawe stringify(rows: larik): teks {
+    muwani baris_teks = [];
+    kanggo row ing rows {
+        muwani kolom_teks = [];
+        kanggo f ing row {
+            muwani s = f as teks;
+            nek golek(s, ",") >= 0 || golek(s, "\"") >= 0 || golek(s, "\n") >= 0 {
+                s = "\"" + ganti(s, "\"", "\"\"") + "\"";
+            }
+            dorong(kolom_teks, s);
+        }
+        dorong(baris_teks, gabung(kolom_teks, ","));
+    }
+    balek gabung(baris_teks, "\n");
+}
+
+ekspor gawe baris(x: teks): larik {
+    balek parse(x);
+}

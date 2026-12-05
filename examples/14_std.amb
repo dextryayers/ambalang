@@ -1,0 +1,175 @@
+impor "std/core/types.amb" minangka core;
+impor "std/core/conversion.amb" minangka konv;
+impor "std/text.amb" minangka teks;
+impor "std/math/basic.amb" minangka mat;
+impor "std/math/random.amb" minangka rnd;
+impor "std/math/vector.amb" minangka vec;
+impor "std/math/matrix.amb" minangka mtx;
+impor "std/collections/array.amb" minangka arr;
+impor "std/collections/map.amb" minangka mp;
+impor "std/collections/set.amb" minangka set;
+impor "std/collections/stack.amb" minangka st;
+impor "std/collections/queue.amb" minangka qu;
+impor "std/iter.amb" minangka it;
+impor "std/io/console.amb" minangka con;
+impor "std/io/path.amb" minangka pth;
+impor "std/hash.amb" minangka hsh;
+impor "std/base64.amb" minangka b64;
+impor "std/csv.amb" minangka csv;
+impor "std/json.amb" minangka json;
+impor "std/datetime.amb" minangka dt;
+impor "std/uuid.amb" minangka uid;
+impor "std/sort.amb" minangka srt;
+impor "std/log.amb" minangka log;
+impor "std/system/environment.amb" minangka env;
+
+omong("-- inti lan konversi");
+omong(core.jinis(1));
+omong(core.iku_angka(1));
+omong(konv.menyang_teks(42));
+omong(konv.angka_aman("bukan angka", 7));
+
+omong("-- teks");
+omong(teks.kapital("ambalang"));
+omong(teks.judul("halo donya"));
+omong(teks.ulang("ab", 3));
+omong(teks.pad_start("7", 3, "0"));
+omong(teks.mungkar("abc"));
+omong(teks.ringkes("ambalang", 4));
+omong(teks.baris(5, "="));
+
+omong("-- matematika");
+omong(mat.gcd(12, 18));
+omong(mat.lcm(4, 6));
+omong(mat.faktorial(5));
+omong(mat.fib(10));
+omong(mat.prima(13));
+omong(mat.rata([1, 2, 3]));
+omong(mat.median([3, 1, 2]));
+omong(mat.kisaran([4, 1, 9]).maks);
+omong(mat.modus([1, 2, 2, 3]));
+
+omong("-- acak");
+omong(dawa(rnd.kocok([1, 2, 3])));
+omong(dawa(rnd.sampel([1, 2, 3, 4], 2)));
+muwani d = rnd.dadu(6);
+omong(d >= 1 && d <= 6);
+
+omong("-- vektor lan matriks");
+omong(vec.tambah([1, 2], [3, 4]));
+omong(vec.dot([1, 2], [3, 4]));
+omong(vec.panjang([3, 4]));
+omong(vec.silang([1, 0, 0], [0, 1, 0]));
+omong(mtx.transpose([[1, 2], [3, 4]]));
+omong(mtx.kali([[1, 2], [3, 4]], [[5, 6], [7, 8]]));
+
+omong("-- koleksi larik");
+omong(arr.jumlah([1, 2, 3]));
+omong(arr.rata([1, 2, 3]));
+omong(arr.unik([1, 2, 1, 3]));
+omong(arr.zip([1, 2], [3, 4]));
+omong(arr.enumerasi(["a", "b"]));
+omong(arr.potong([1, 2, 3, 4, 5], 2));
+omong(arr.datar([[1, 2], [3]]));
+omong(arr.ana([1, 2], 2));
+omong(arr.maksimum([4, 1, 9]));
+omong(arr.rentang(4));
+omong(arr.isi(3, "x"));
+omong(arr.frekuensi(["a", "b", "a"]));
+omong(arr.kelompok([1, 2, 1]));
+omong(arr.ringkas([1, 2, 3]));
+
+omong("-- koleksi map");
+muwani o = {a: 1, b: 2};
+omong(mp.entri(o));
+omong(mp.nilai(o));
+omong(mp.saka_entri([["x", 10], ["y", 20]]));
+omong(mp.gabung({a: 1}, {b: 2}));
+omong(mp.pilih(o, ["a"]));
+omong(mp.tanpa(o, ["a"]));
+omong(mp.walik({a: "siji"}));
+omong(mp.sepi({}));
+
+omong("-- koleksi set");
+muwani s = anyar set.Himpunan();
+s.tambah("a");
+s.tambah("b");
+omong(s.ana("a"));
+omong(s.ukuran());
+muwani s2 = anyar set.Himpunan();
+s2.tambah("b");
+s2.tambah("c");
+omong(s.irisan(s2).item());
+omong(s.beda(s2).item());
+
+omong("-- tumpukan lan antrian");
+muwani t = anyar st.Tumpukan();
+t.tambah(1);
+t.tambah(2);
+omong(t.pucuk());
+omong(t.copot());
+omong(t.ukuran());
+muwani q = anyar qu.Antrian();
+q.antri("a");
+q.antri("b");
+omong(q.ngarep());
+omong(q.layani());
+omong(q.ukuran());
+
+omong("-- iterasi");
+omong(it.rentang(0, 6, 2));
+omong(it.enumerasi(["a", "b"]));
+omong(it.zip([1, 2], ["a", "b"]));
+omong(it.siklus([1, 2], 2));
+omong(it.akumulasi([1, 2, 3]));
+omong(it.pasangan([1, 2, 3, 4]));
+
+omong("-- path");
+omong(pth.gabung("a", "b"));
+omong(pth.jeneng("/a/b.txt"));
+omong(pth.direktori("/a/b.txt"));
+omong(pth.ekstensi("/a/b.txt"));
+omong(pth.tanpa_ekstensi("/a/b.txt"));
+omong(pth.absolut("/a"));
+
+omong("-- hash lan base64");
+omong(hsh.djb2("ambalang"));
+omong(hsh.fnv1a("ambalang"));
+omong(hsh.heksadesimal(255));
+omong(b64.encode("ambalang"));
+omong(b64.decode(b64.encode("ambalang")));
+
+omong("-- csv");
+omong(csv.parse("a,b\n1,2\n"));
+omong(csv.stringify([["a", "b"], [1, 2]]));
+
+omong("-- json");
+omong(json.stringify({a: 1, b: [iyo, "x", kosong]}));
+muwani parsed = json.parse("{\"a\":1,\"b\":[true,\"x\",null]}");
+omong(parsed.a);
+omong(parsed.b[0]);
+
+omong("-- datetime");
+omong(dt.format_iso(0));
+omong(dt.format_tanggal(86400));
+
+omong("-- uuid");
+omong(dawa(uid.v4()));
+omong(dawa(uid.ringkes()));
+
+omong("-- sort");
+omong(srt.bisect_kiri([1, 2, 3], 2));
+omong(srt.gabung_urut([1, 3], [2, 4]));
+omong(srt.gelembung([3, 1, 2]));
+omong(srt.pilih([3, 1, 2]));
+
+omong("-- log");
+log.set_level(log.DEBUG);
+log.info("pesan info");
+
+omong("-- environment");
+omong(env.jupuk_utawa("AMBALANG_ORA_ANA", "wiwitan"));
+omong(dawa(env.kabeh_argumen()) >= 0);
+omong(dawa(env.direktori()) > 0);
+
+con.cetak("-- rampung");

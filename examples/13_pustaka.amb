@@ -1,0 +1,11 @@
+omong(gedhe("ambalang"));
+omong(gabung(pecah("a,b,c", ","), "-"));
+omong(akar(9.0));
+omong(urut([3, 1, 2]));
+
+muwani o = {a: 1, b: 2};
+omong(jupuk(o, "b"));
+omong(ana_kunci(o, "a"));
+
+omong(wektu() > 0);
+omong(acak_rentang(1, 10) >= 1);

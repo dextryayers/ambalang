@@ -1,0 +1,163 @@
+paket std_array;
+
+ekspor gawe salin(xs) {
+    muwani hasil = [];
+    kanggo x ing xs {
+        dorong(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe jumlah(xs) {
+    muwani total = 0;
+    kanggo x ing xs {
+        total += x;
+    }
+    balek total;
+}
+
+ekspor gawe rata(xs): desimal {
+    nek dawa(xs) == 0 {
+        balek 0.0;
+    }
+    balek (jumlah(xs) as desimal) / (dawa(xs) as desimal);
+}
+
+ekspor gawe unik(xs) {
+    muwani dilihat = {};
+    muwani hasil = [];
+    kanggo x ing xs {
+        muwani k = x as teks;
+        nek !ana_kunci(dilihat, k) {
+            dilihat[k] = iyo;
+            dorong(hasil, x);
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe zip(a, b) {
+    muwani hasil = [];
+    muwani n = min(dawa(a), dawa(b));
+    kanggo i ing 0..n {
+        dorong(hasil, [a[i], b[i]]);
+    }
+    balek hasil;
+}
+
+ekspor gawe enumerasi(xs) {
+    muwani hasil = [];
+    kanggo i, x ing xs {
+        dorong(hasil, [i, x]);
+    }
+    balek hasil;
+}
+
+ekspor gawe potong(xs, ukuran: angka) {
+    muwani hasil = [];
+    nek ukuran <= 0 {
+        balek hasil;
+    }
+    muwani i = 0;
+    muter i < dawa(xs) {
+        muwani rampung = i + ukuran;
+        nek rampung > dawa(xs) {
+            rampung = dawa(xs);
+        }
+        dorong(hasil, xs[i..rampung]);
+        i = rampung;
+    }
+    balek hasil;
+}
+
+ekspor gawe datar(xs) {
+    muwani hasil = [];
+    kanggo x ing xs {
+        nek opo x == "larik" {
+            kanggo y ing x {
+                dorong(hasil, y);
+            }
+        } nekora {
+            dorong(hasil, x);
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe ana(xs, v): logika {
+    balek indeks(xs, v) >= 0;
+}
+
+ekspor gawe pisanan(xs, wiwitan) {
+    nek dawa(xs) == 0 {
+        balek wiwitan;
+    }
+    balek xs[0];
+}
+
+ekspor gawe maksimum(xs) {
+    nek dawa(xs) == 0 {
+        balek kosong;
+    }
+    muwani hasil = xs[0];
+    kanggo x ing xs {
+        hasil = maks(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe minimum(xs) {
+    nek dawa(xs) == 0 {
+        balek kosong;
+    }
+    muwani hasil = xs[0];
+    kanggo x ing xs {
+        hasil = min(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe rentang(n: angka) {
+    muwani hasil = [];
+    kanggo i ing 0..n {
+        dorong(hasil, i);
+    }
+    balek hasil;
+}
+
+ekspor gawe isi(n: angka, v) {
+    muwani hasil = [];
+    kanggo i ing 0..n {
+        dorong(hasil, v);
+    }
+    balek hasil;
+}
+
+ekspor gawe frekuensi(xs) {
+    muwani hasil = {};
+    kanggo x ing xs {
+        muwani k = x as teks;
+        nek ana_kunci(hasil, k) {
+            hasil[k] += 1;
+        } nekora {
+            hasil[k] = 1;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe kelompok(xs) {
+    muwani hasil = {};
+    kanggo x ing xs {
+        muwani k = x as teks;
+        nek !ana_kunci(hasil, k) {
+            hasil[k] = [];
+        }
+        dorong(hasil[k], x);
+    }
+    balek hasil;
+}
+
+ekspor gawe ringkas(xs) {
+    balek "[" + gabung(xs, ", ") + "]";
+}

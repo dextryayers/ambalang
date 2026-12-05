@@ -1,0 +1,68 @@
+paket std_map;
+
+ekspor gawe entri(o) {
+    muwani hasil = [];
+    kanggo k ing o {
+        dorong(hasil, [k, o[k]]);
+    }
+    balek hasil;
+}
+
+ekspor gawe nilai(o) {
+    muwani hasil = [];
+    kanggo k ing o {
+        dorong(hasil, o[k]);
+    }
+    balek hasil;
+}
+
+ekspor gawe saka_entri(es) {
+    muwani hasil = {};
+    kanggo e ing es {
+        hasil[e[0]] = e[1];
+    }
+    balek hasil;
+}
+
+ekspor gawe gabung(a, b) {
+    muwani hasil = {};
+    kanggo k ing a {
+        hasil[k] = a[k];
+    }
+    kanggo k ing b {
+        hasil[k] = b[k];
+    }
+    balek hasil;
+}
+
+ekspor gawe pilih(o, ks) {
+    muwani hasil = {};
+    kanggo k ing ks {
+        nek ana_kunci(o, k) {
+            hasil[k] = o[k];
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe tanpa(o, ks) {
+    muwani hasil = {};
+    kanggo k ing o {
+        nek indeks(ks, k) < 0 {
+            hasil[k] = o[k];
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe walik(o) {
+    muwani hasil = {};
+    kanggo k ing o {
+        hasil[o[k] as teks] = k;
+    }
+    balek hasil;
+}
+
+ekspor gawe sepi(o): logika {
+    balek dawa(o) == 0;
+}

@@ -1,0 +1,62 @@
+paket std_random;
+
+ekspor gawe pilih(xs) {
+    nek dawa(xs) == 0 {
+        balek kosong;
+    }
+    balek xs[acak_rentang(0, dawa(xs))];
+}
+
+ekspor gawe kocok(xs) {
+    muwani i = dawa(xs) - 1;
+    muter i > 0 {
+        muwani j = acak_rentang(0, i + 1);
+        muwani t = xs[i];
+        xs[i] = xs[j];
+        xs[j] = t;
+        i -= 1;
+    }
+    balek xs;
+}
+
+ekspor gawe salin(xs) {
+    muwani hasil = [];
+    kanggo x ing xs {
+        dorong(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe sampel(xs, n) {
+    muwani salinan = kocok(salin(xs));
+    nek n >= dawa(salinan) {
+        balek salinan;
+    }
+    balek salinan[0..n];
+}
+
+ekspor gawe dadu(sisi: angka): angka {
+    balek acak_rentang(1, sisi + 1);
+}
+
+ekspor gawe pilih_bobot(xs, bobot) {
+    nek dawa(xs) != dawa(bobot) || dawa(xs) == 0 {
+        balek kosong;
+    }
+    muwani total = 0;
+    kanggo b ing bobot {
+        total += b;
+    }
+    nek total <= 0 {
+        balek kosong;
+    }
+    muwani target = acak_rentang(0, total);
+    muwani akumulasi = 0;
+    kanggo i, b ing bobot {
+        akumulasi += b;
+        nek target < akumulasi {
+            balek xs[i];
+        }
+    }
+    balek xs[dawa(xs) - 1];
+}

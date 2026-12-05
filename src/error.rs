@@ -45,7 +45,10 @@ impl Diag {
     pub fn render(&self) -> String {
         let mut out = self.to_string();
         if let (Some(path), Some(span)) = (&self.path, self.span) {
-            if let Ok(source) = std::fs::read_to_string(path) {
+            let source = std::fs::read_to_string(path)
+                .ok()
+                .or_else(|| crate::pustaka::source_for(path).map(str::to_string));
+            if let Some(source) = source {
                 if let Some(line) = source.lines().nth(span.line.saturating_sub(1)) {
                     let number = span.line.to_string();
                     out.push('\n');

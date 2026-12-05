@@ -1,0 +1,36 @@
+paket std_hash;
+
+ekspor gawe djb2(x: teks): angka {
+    muwani h = 5381;
+    kanggo c ing x {
+        h = ((h << 5) + h + kode_karakter(c)) & 0x7fffffff;
+    }
+    balek h;
+}
+
+ekspor gawe fnv1a(x: teks): angka {
+    muwani h = 2166136261;
+    kanggo c ing x {
+        h = (h ^ kode_karakter(c)) & 0x7fffffff;
+        h = (h * 16777619) & 0x7fffffff;
+    }
+    balek h;
+}
+
+ekspor gawe heksadesimal(n: angka): teks {
+    saklek digit = "0123456789abcdef";
+    muwani nilai = n;
+    nek nilai < 0 {
+        nilai = -nilai;
+    }
+    nek nilai == 0 {
+        balek "0";
+    }
+    muwani hasil = "";
+    muter nilai > 0 {
+        muwani sisa = nilai % 16;
+        hasil = digit[sisa] + hasil;
+        nilai = nilai / 16;
+    }
+    balek hasil;
+}

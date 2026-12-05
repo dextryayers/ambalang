@@ -282,6 +282,7 @@ impl<'a> Gen<'a> {
             ret: def.ret,
             lines: Vec::new(),
             indent: 1,
+            temp: 0,
         };
         for (p, t) in f.params.iter().zip(def.params.iter()) {
             gen.scopes[0].insert(p.name.clone(), *t);
@@ -316,6 +317,7 @@ struct FnGen<'a, 'b> {
     ret: WT,
     lines: Vec<String>,
     indent: usize,
+    temp: usize,
 }
 
 impl<'a, 'b> FnGen<'a, 'b> {
@@ -340,6 +342,12 @@ impl<'a, 'b> FnGen<'a, 'b> {
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name, ty);
         }
+    }
+
+    fn fresh(&mut self, prefix: &str) -> String {
+        let n = self.temp;
+        self.temp += 1;
+        format!("v_{}_{}", prefix, n)
     }
 
     fn block(&mut self, stmts: &[Stmt]) -> Result<()> {
@@ -479,9 +487,11 @@ impl<'a, 'b> FnGen<'a, 'b> {
                     ));
                 }
                 let op = if *inclusive { "<=" } else { "<" };
+                let end_name = self.fresh("range_end");
+                self.line(format!("let {}: i32 = {};", end_name, end_code));
                 self.line(format!(
                     "for (var v_{}: i32 = {}; v_{} {} {}; v_{} = v_{} + 1) {{",
-                    value, start_code, value, op, end_code, value, value
+                    value, start_code, value, op, end_name, value, value
                 ));
                 self.indent += 1;
                 self.scopes.push(HashMap::new());
@@ -1015,7 +1025,6 @@ fn stmt_returns(stmt: &Stmt) -> bool {
 mod tests {
     use super::*;
     use crate::program::load_program;
-    use std::path::PathBuf;
 
     fn gen(source: &str) -> Result<String> {
         use std::sync::atomic::{AtomicUsize, Ordering};

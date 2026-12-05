@@ -1,0 +1,68 @@
+paket std_iter;
+
+ekspor gawe rentang(mulai: angka, rampung: angka, langkah: angka): larik {
+    muwani hasil = [];
+    nek langkah == 0 {
+        balek hasil;
+    }
+    muwani i = mulai;
+    nek langkah > 0 {
+        muter i < rampung {
+            dorong(hasil, i);
+            i += langkah;
+        }
+    } nekora {
+        muter i > rampung {
+            dorong(hasil, i);
+            i += langkah;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe enumerasi(xs) {
+    muwani hasil = [];
+    kanggo i, x ing xs {
+        dorong(hasil, [i, x]);
+    }
+    balek hasil;
+}
+
+ekspor gawe zip(a, b) {
+    muwani hasil = [];
+    muwani n = min(dawa(a), dawa(b));
+    kanggo i ing 0..n {
+        dorong(hasil, [a[i], b[i]]);
+    }
+    balek hasil;
+}
+
+ekspor gawe siklus(xs, n: angka) {
+    muwani hasil = [];
+    kanggo puteran ing 0..n {
+        kanggo x ing xs {
+            dorong(hasil, x);
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe akumulasi(xs) {
+    muwani hasil = [];
+    muwani total = 0;
+    kanggo x ing xs {
+        total += x;
+        dorong(hasil, total);
+    }
+    balek hasil;
+}
+
+ekspor gawe pasangan(xs) {
+    muwani hasil = [];
+    muwani i = 0;
+    muter i + 1 < dawa(xs) {
+        dorong(hasil, [xs[i], xs[i + 1]]);
+        i += 2;
+    }
+    balek hasil;
+}

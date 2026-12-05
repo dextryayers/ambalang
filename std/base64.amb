@@ -1,0 +1,65 @@
+paket std_base64;
+
+saklek ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+gawe indeks(c: teks): angka {
+    kanggo i ing 0..dawa(ALPHABET) {
+        nek ALPHABET[i] == c {
+            balek i;
+        }
+    }
+    balek -1;
+}
+
+ekspor gawe encode(x: teks): teks {
+    muwani hasil = "";
+    muwani i = 0;
+    muter i + 2 < dawa(x) {
+        muwani a = kode_karakter(x[i]);
+        muwani b = kode_karakter(x[i + 1]);
+        muwani c = kode_karakter(x[i + 2]);
+        hasil += ALPHABET[a >> 2];
+        hasil += ALPHABET[((a & 3) << 4) | (b >> 4)];
+        hasil += ALPHABET[((b & 15) << 2) | (c >> 6)];
+        hasil += ALPHABET[c & 63];
+        i += 3;
+    }
+    muwani sisa = dawa(x) - i;
+    nek sisa == 1 {
+        muwani a = kode_karakter(x[i]);
+        hasil += ALPHABET[a >> 2];
+        hasil += ALPHABET[(a & 3) << 4];
+        hasil += "==";
+    } lekora sisa == 2 {
+        muwani a = kode_karakter(x[i]);
+        muwani b = kode_karakter(x[i + 1]);
+        hasil += ALPHABET[a >> 2];
+        hasil += ALPHABET[((a & 3) << 4) | (b >> 4)];
+        hasil += ALPHABET[(b & 15) << 2];
+        hasil += "=";
+    }
+    balek hasil;
+}
+
+ekspor gawe decode(x: teks): teks {
+    muwani hasil = "";
+    muwani buffer = 0;
+    muwani bit = 0;
+    kanggo c ing x {
+        nek c == "=" {
+            mandek;
+        }
+        muwani v = indeks(c);
+        nek v < 0 {
+            ambyar("karakter base64 ora valid: " + c);
+        }
+        buffer = (buffer << 6) | v;
+        bit += 6;
+        nek bit >= 8 {
+            bit -= 8;
+            muwani b = (buffer >> bit) & 255;
+            hasil += byte_dari(b);
+        }
+    }
+    balek hasil;
+}

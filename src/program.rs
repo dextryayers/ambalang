@@ -142,38 +142,47 @@ struct Loader {
 
 impl Loader {
     fn load_file(&mut self, path: &Path) -> Result<usize> {
-        let canon = std::fs::canonicalize(path).map_err(|e| {
-            Diag::new(format!(
-                "ora bisa mbukak '{}': {}",
-                path.display(),
-                e
-            ))
-        })?;
-        if let Some(&id) = self.by_path.get(&canon) {
+        let virtual_key = crate::pustaka::normalize(path);
+        let (key, source) = match crate::pustaka::source_for(&virtual_key) {
+            Some(source) => (virtual_key, source.to_string()),
+            None => {
+                let canon = std::fs::canonicalize(path).map_err(|e| {
+                    Diag::new(format!(
+                        "ora bisa mbukak '{}': {}",
+                        path.display(),
+                        e
+                    ))
+                })?;
+                let source = std::fs::read_to_string(&canon).map_err(|e| {
+                    Diag::new(format!("ora bisa maca '{}': {}", canon.display(), e))
+                })?;
+                (canon, source)
+            }
+        };
+
+        if let Some(&id) = self.by_path.get(&key) {
             if self.modules[id].loading {
                 let mut chain: Vec<String> = self
                     .stack
                     .iter()
                     .map(|&m| self.modules[m].path.display().to_string())
                     .collect();
-                chain.push(canon.display().to_string());
+                chain.push(key.display().to_string());
                 return Err(Diag::new(format!("impor siklus: {}", chain.join(" -> "))));
             }
             return Ok(id);
         }
 
-        let source = std::fs::read_to_string(&canon)
-            .map_err(|e| Diag::new(format!("ora bisa maca '{}': {}", canon.display(), e)))?;
         let tokens = Lexer::new(&source)
             .tokenize()
-            .map_err(|d| d.with_path(&canon))?;
-        let mut ast = parser::parse_program(tokens).map_err(|d| d.with_path(&canon))?;
-        ast.path = canon.clone();
+            .map_err(|d| d.with_path(&key))?;
+        let mut ast = parser::parse_program(tokens).map_err(|d| d.with_path(&key))?;
+        ast.path = key.clone();
 
         let package = if let Some(pkg) = &ast.package {
             pkg.name.clone()
         } else {
-            sanitize_package(&canon)
+            sanitize_package(&key)
         };
 
         let mut import_specs = Vec::new();
@@ -184,9 +193,9 @@ impl Loader {
         }
 
         let id = self.modules.len();
-        self.by_path.insert(canon.clone(), id);
+        self.by_path.insert(key.clone(), id);
         self.modules.push(ModuleData {
-            path: canon.clone(),
+            path: key.clone(),
             package,
             ast,
             imports: Vec::new(),
@@ -200,17 +209,19 @@ impl Loader {
             let mut full = if Path::new(&raw_path).is_absolute() {
                 PathBuf::from(&raw_path)
             } else {
-                canon
-                    .parent()
+                key.parent()
                     .unwrap_or_else(|| Path::new("."))
                     .join(&raw_path)
             };
             if full.extension().is_none() {
                 full.set_extension("amb");
             }
+            if !full.exists() && crate::pustaka::looks_like_std(&raw_path) {
+                full = crate::pustaka::virtual_import_path(&raw_path);
+            }
             let target = self
                 .load_file(&full)
-                .map_err(|d| d.with_path(&canon).with_span(span))?;
+                .map_err(|d| d.with_path(&key).with_span(span))?;
             let alias = alias.unwrap_or_else(|| self.modules[target].package.clone());
             if let Some(existing) = self.modules[id]
                 .imports
@@ -225,7 +236,7 @@ impl Loader {
                         self.modules[existing.target].package
                     ),
                 )
-                .with_path(&canon));
+                .with_path(&key));
             }
             self.modules[id].imports.push(ImportBinding {
                 alias,

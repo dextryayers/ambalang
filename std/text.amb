@@ -1,0 +1,70 @@
+paket std_text;
+
+ekspor gawe kapital(x: teks): teks {
+    nek dawa(x) == 0 {
+        balek x;
+    }
+    balek gedhe(x[0..1]) + cilik(x[1..]);
+}
+
+ekspor gawe judul(x: teks): teks {
+    muwani bagian = pecah(x, " ");
+    muwani hasil = [];
+    kanggo b ing bagian {
+        dorong(hasil, kapital(b));
+    }
+    balek gabung(hasil, " ");
+}
+
+ekspor gawe ulang(x: teks, n: angka): teks {
+    muwani hasil = "";
+    muwani i = 0;
+    muter i < n {
+        hasil += x;
+        i += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe pad_start(x: teks, n: angka, isi: teks): teks {
+    muwani hasil = x;
+    muter dawa(hasil) < n {
+        hasil = isi + hasil;
+    }
+    balek hasil;
+}
+
+ekspor gawe pad_end(x: teks, n: angka, isi: teks): teks {
+    muwani hasil = x;
+    muter dawa(hasil) < n {
+        hasil += isi;
+    }
+    balek hasil;
+}
+
+ekspor gawe potong(x: teks, mulai: angka, rampung: angka): teks {
+    balek x[mulai..rampung];
+}
+
+ekspor gawe ngemot(x: teks, sub: teks): logika {
+    balek golek(x, sub) >= 0;
+}
+
+ekspor gawe mungkar(x: teks): teks {
+    muwani hasil = "";
+    kanggo c ing x {
+        hasil = c + hasil;
+    }
+    balek hasil;
+}
+
+ekspor gawe ringkes(x: teks, n: angka): teks {
+    nek dawa(x) <= n {
+        balek x;
+    }
+    balek x[0..n] + "...";
+}
+
+ekspor gawe baris(n: angka, isi: teks): teks {
+    balek ulang(isi, n);
+}

@@ -1,0 +1,50 @@
+paket std_queue;
+
+ekspor golongan Antrian {
+    pribadi muwani data: larik = [];
+    pribadi muwani kepala: angka = 0;
+
+    umum gawe anyar() {
+    }
+
+    umum gawe antri(x) {
+        dorong(iki.data, x);
+        balek iki;
+    }
+
+    umum gawe layani() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        muwani hasil = iki.data[iki.kepala];
+        iki.kepala += 1;
+        nek iki.kepala * 2 >= dawa(iki.data) {
+            iki.rapikan();
+        }
+        balek hasil;
+    }
+
+    umum gawe ngarep() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        balek iki.data[iki.kepala];
+    }
+
+    umum gawe sepi(): logika {
+        balek iki.kepala >= dawa(iki.data);
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.data) - iki.kepala;
+    }
+
+    pribadi gawe rapikan() {
+        muwani anyar_list = [];
+        kanggo i ing iki.kepala..dawa(iki.data) {
+            dorong(anyar_list, iki.data[i]);
+        }
+        iki.data = anyar_list;
+        iki.kepala = 0;
+    }
+}

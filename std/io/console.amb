@@ -1,0 +1,27 @@
+paket std_console;
+
+ekspor gawe tanya(pitakon: teks): teks {
+    balek takon(pitakon);
+}
+
+ekspor gawe cetak(x) {
+    omong(x);
+}
+
+ekspor gawe galat(x) {
+    raimu(x);
+}
+
+ekspor gawe cetak_kabeh(xs) {
+    kanggo x ing xs {
+        omong(x);
+    }
+}
+
+ekspor gawe baris(n: angka): teks {
+    muwani hasil = "";
+    kanggo i ing 0..n {
+        hasil += "-";
+    }
+    balek hasil;
+}

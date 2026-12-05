@@ -1,0 +1,33 @@
+paket std_file;
+
+ekspor gawe ana(path: teks): logika {
+    balek ana_berkas(path);
+}
+
+ekspor gawe waca(path: teks): teks {
+    balek waca_berkas(path);
+}
+
+ekspor gawe tulis(path: teks, isi: teks) {
+    tulis_berkas(path, isi);
+}
+
+ekspor gawe waca_baris(path: teks): larik {
+    balek pecah(waca_berkas(path), "\n");
+}
+
+ekspor gawe tulis_baris(path: teks, baris: larik) {
+    tulis_berkas(path, gabung(baris, "\n"));
+}
+
+ekspor gawe tambah_baris(path: teks, baris: teks) {
+    muwani isi = "";
+    nek ana_berkas(path) {
+        isi = waca_berkas(path);
+    }
+    tulis_berkas(path, isi + baris + "\n");
+}
+
+ekspor gawe busak(path: teks): logika {
+    balek busak_berkas(path);
+}

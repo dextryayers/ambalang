@@ -1,0 +1,137 @@
+paket std_math;
+
+ekspor saklek PI = 3.141592653589793;
+ekspor saklek E = 2.718281828459045;
+
+ekspor gawe kuadrat(x) {
+    balek x * x;
+}
+
+ekspor gawe pangkat(dhasar, eksponen) {
+    balek dhasar ** eksponen;
+}
+
+ekspor gawe gcd(a, b) {
+    muwani x = mutlak(a);
+    muwani y = mutlak(b);
+    muter y != 0 {
+        muwani t = y;
+        y = x % y;
+        x = t;
+    }
+    balek x;
+}
+
+ekspor gawe lcm(a, b) {
+    nek a == 0 || b == 0 {
+        balek 0;
+    }
+    balek mutlak(a * b) / gcd(a, b);
+}
+
+ekspor gawe faktorial(n: angka): angka {
+    muwani hasil = 1;
+    muwani i = 2;
+    muter i <= n {
+        hasil *= i;
+        i += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe fib(n: angka): angka {
+    nek n <= 1 {
+        balek n;
+    }
+    muwani a = 0;
+    muwani b = 1;
+    muwani i = 2;
+    muter i <= n {
+        muwani c = a + b;
+        a = b;
+        b = c;
+        i += 1;
+    }
+    balek b;
+}
+
+ekspor gawe prima(n: angka): logika {
+    nek n < 2 {
+        balek ora;
+    }
+    muwani i = 2;
+    muter i * i <= n {
+        nek n % i == 0 {
+            balek ora;
+        }
+        i += 1;
+    }
+    balek iyo;
+}
+
+ekspor gawe rata(xs): desimal {
+    nek dawa(xs) == 0 {
+        balek 0.0;
+    }
+    muwani total = 0.0;
+    kanggo x ing xs {
+        total += x;
+    }
+    balek total / (dawa(xs) as desimal);
+}
+
+ekspor gawe salin_larik(xs) {
+    muwani hasil = [];
+    kanggo x ing xs {
+        dorong(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe median(xs) {
+    muwani n = dawa(xs);
+    nek n == 0 {
+        balek 0.0;
+    }
+    muwani salinan = salin_larik(xs);
+    urut(salinan);
+    muwani tengah = n / 2;
+    nek n % 2 == 1 {
+        balek salinan[tengah] as desimal;
+    }
+    balek (salinan[tengah - 1] + salinan[tengah]) as desimal / 2.0;
+}
+
+ekspor gawe kisaran(xs) {
+    nek dawa(xs) == 0 {
+        balek {min: kosong, maks: kosong};
+    }
+    muwani minimum = xs[0];
+    muwani maksimum = xs[0];
+    kanggo x ing xs {
+        minimum = min(minimum, x);
+        maksimum = maks(maksimum, x);
+    }
+    balek {min: minimum, maks: maksimum};
+}
+
+ekspor gawe modus(xs) {
+    muwani hitung = {};
+    kanggo x ing xs {
+        muwani k = x as teks;
+        nek ana_kunci(hitung, k) {
+            hitung[k] += 1;
+        } nekora {
+            hitung[k] = 1;
+        }
+    }
+    muwani kunci_menang = "";
+    muwani paling_akeh = 0;
+    kanggo k ing hitung {
+        nek hitung[k] > paling_akeh {
+            paling_akeh = hitung[k];
+            kunci_menang = k;
+        }
+    }
+    balek kunci_menang;
+}

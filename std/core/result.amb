@@ -1,0 +1,46 @@
+paket std_result;
+
+ekspor golongan Asil {
+    pribadi muwani nilai;
+    pribadi muwani pesen;
+    pribadi muwani sukses: logika;
+
+    umum gawe anyar(nilai, pesen, sukses: logika) {
+        iki.nilai = nilai;
+        iki.pesen = pesen;
+        iki.sukses = sukses;
+    }
+
+    umum gawe iso(): logika {
+        balek iki.sukses;
+    }
+
+    umum gawe jupuk(wiwitan) {
+        nek iki.sukses {
+            balek iki.nilai;
+        }
+        balek wiwitan;
+    }
+
+    umum gawe kesalahan(): teks {
+        nek iki.sukses {
+            balek "";
+        }
+        balek iki.pesen as teks;
+    }
+
+    umum gawe paksa() {
+        nek !iki.sukses {
+            ambyar(iki.pesen);
+        }
+        balek iki.nilai;
+    }
+}
+
+ekspor gawe sukses(nilai) {
+    balek anyar Asil(nilai, "", iyo);
+}
+
+ekspor gawe gagal(pesen: teks) {
+    balek anyar Asil(kosong, pesen, ora);
+}
