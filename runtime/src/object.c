@@ -147,6 +147,23 @@ static AmbaValue *amba_field_cell(AmbaValue obj, const char *name, AmbaClass *ca
     return amba_instance_slot(obj, name, 1);
 }
 
+static void amba_check_method_arity(const char *kind, const char *name,
+                                    const AmbaMethodMeta *meta, int argc) {
+    if (argc >= meta->min_arity && (meta->max_arity < 0 || argc <= meta->max_arity)) {
+        return;
+    }
+    if (meta->max_arity < 0) {
+        amba_throw_text("%s '%s' butuh paling sethithik %d argumen, diwenehi %d",
+                        kind, name, meta->min_arity, argc);
+    } else if (meta->min_arity == meta->max_arity) {
+        amba_throw_text("%s '%s' butuh %d argumen, diwenehi %d",
+                        kind, name, meta->min_arity, argc);
+    } else {
+        amba_throw_text("%s '%s' butuh %d nganti %d argumen, diwenehi %d",
+                        kind, name, meta->min_arity, meta->max_arity, argc);
+    }
+}
+
 static AmbaValue amba_method_call_from(AmbaValue obj, AmbaClass *start, const char *name,
                                        int argc, AmbaValue *argv, AmbaClass *caller) {
     if (obj.kind != AMBA_INSTANCE) {
@@ -158,9 +175,7 @@ static AmbaValue amba_method_call_from(AmbaValue obj, AmbaClass *start, const ch
         amba_throw_text("metode '%s' ora ana", name);
     }
     amba_check_access(meta->access, declaring, caller, "metode", name);
-    if (meta->arity != argc) {
-        amba_throw_text("metode '%s' butuh %d argumen, diwenehi %d", name, meta->arity, argc);
-    }
+    amba_check_method_arity("metode", name, meta, argc);
     return meta->fn(obj, argc, argv);
 }
 
@@ -187,10 +202,7 @@ static AmbaValue amba_construct_from(AmbaValue inst, AmbaClass *start, int argc,
         return inst;
     }
     amba_check_access(meta->access, declaring, caller, "konstruktor", declaring->name);
-    if (meta->arity != argc) {
-        amba_throw_text("konstruktor '%s' butuh %d argumen, diwenehi %d",
-                        declaring->name, meta->arity, argc);
-    }
+    amba_check_method_arity("konstruktor", declaring->name, meta, argc);
     meta->fn(inst, argc, argv);
     return inst;
 }

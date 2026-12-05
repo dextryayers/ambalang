@@ -745,8 +745,17 @@ impl Parser {
                     }
                     patterns.push(self.parse_pattern()?);
                 }
+                let guard = if self.eat_word("nek") {
+                    Some(self.parse_expr()?)
+                } else {
+                    None
+                };
                 let body = self.parse_block()?;
-                arms.push(MatchArm { patterns, body });
+                arms.push(MatchArm {
+                    patterns,
+                    guard,
+                    body,
+                });
                 continue;
             }
             if self.eat_word("nekora") {
@@ -798,10 +807,71 @@ impl Parser {
                     "iyo" => Pattern::Bool(true),
                     "ora" => Pattern::Bool(false),
                     "kosong" => Pattern::Null,
-                    _ => {
+                    _ if lang::is_keyword(&w) => {
                         return Err(Diag::at(t.span, format!("pola '{}' ora dingerteni", w)));
                     }
+                    _ => Pattern::Bind(w),
                 }
+            }
+            TokKind::LBracket => {
+                self.advance();
+                let mut items = Vec::new();
+                if !self.eat(&TokKind::RBracket) {
+                    loop {
+                        items.push(self.parse_pattern()?);
+                        if self.eat(&TokKind::Comma) {
+                            if self.eat(&TokKind::RBracket) {
+                                break;
+                            }
+                            continue;
+                        }
+                        self.expect(&TokKind::RBracket, "']'")?;
+                        break;
+                    }
+                }
+                Pattern::Array(items)
+            }
+            TokKind::LBrace => {
+                self.advance();
+                let mut entries = Vec::new();
+                if !self.eat(&TokKind::RBrace) {
+                    loop {
+                        let key = match self.peek_kind().clone() {
+                            TokKind::Text(s) => {
+                                self.advance();
+                                s
+                            }
+                            TokKind::Ident(s) => {
+                                self.advance();
+                                s
+                            }
+                            _ => {
+                                return Err(self.err_here("kunci pola kudu teks utawa jeneng"));
+                            }
+                        };
+                        let pat = if self.eat(&TokKind::Colon) {
+                            self.parse_pattern()?
+                        } else {
+                            if lang::is_keyword(&key) {
+                                return Err(Diag::at(
+                                    t.span,
+                                    format!("'{}' iku tembung kunci, ora kena dadi ikatan", key),
+                                ));
+                            }
+                            Pattern::Bind(key.clone())
+                        };
+                        entries.push((key, pat));
+                        if self.eat(&TokKind::Comma) {
+                            if self.eat(&TokKind::RBrace) {
+                                break;
+                            }
+                            continue;
+                        }
+                        self.expect(&TokKind::RBrace, "'}'")?;
+                        break;
+                    }
+                }
+                Pattern::Object(entries)
             }
             _ => return Err(Diag::at(t.span, "pola ora valid")),
         };

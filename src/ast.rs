@@ -166,17 +166,21 @@ pub struct Catch {
 #[derive(Clone, Debug)]
 pub struct MatchArm {
     pub patterns: Vec<Pattern>,
+    pub guard: Option<Expr>,
     pub body: Vec<Stmt>,
 }
 
 #[derive(Clone, Debug)]
 pub enum Pattern {
     Wildcard,
+    Bind(String),
     Null,
     Bool(bool),
     Int(i64),
     Float(f64),
     Text(String),
+    Array(Vec<Pattern>),
+    Object(Vec<(String, Pattern)>),
 }
 
 #[derive(Clone, Debug)]

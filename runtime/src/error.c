@@ -69,10 +69,6 @@ static _Noreturn void amba_fatal(AmbaValue v) {
     exit(1);
 }
 
-static void amba_check_arity(const char *name, int got, int want) {
-    amba_check_arity_range(name, got, want, want);
-}
-
 static void amba_check_arity_range(const char *name, int got, int min, int max) {
     if (got >= min && (max < 0 || got <= max)) {
         return;
@@ -86,5 +82,9 @@ static void amba_check_arity_range(const char *name, int got, int min, int max) 
         amba_throw_text("fungsi '%s' butuh %d nganti %d argumen, diwenehi %d",
                         name, min, max, got);
     }
+}
+
+static void amba_check_arity(const char *name, int got, int want) {
+    amba_check_arity_range(name, got, want, want);
 }
 
