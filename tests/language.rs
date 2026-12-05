@@ -332,6 +332,27 @@ fn stdlib_example_runs() {
 }
 
 #[test]
+fn borrowing_field_and_index_targets_the_cell() {
+    let out = ok(
+        "muwani o = {x: 1};\n{\n    muwani p = pinjam o.x;\n    omong(referensi p);\n}\nmuwani xs = [1, 2];\n{\n    muwani q = pinjam muwani xs[0];\n    tulis(q, 9);\n}\nomong(xs[0]);\n",
+    );
+    assert_eq!(out, "1\n9\n");
+}
+
+#[test]
+fn linguist_samples_compile() {
+    let dir = format!("{}/contrib/linguist/samples/Ambalang", env!("CARGO_MANIFEST_DIR"));
+    for entry in std::fs::read_dir(&dir).expect("baca samples") {
+        let path = entry.expect("entry").path();
+        if path.extension().and_then(|e| e.to_str()) == Some("amb") {
+            let source = std::fs::read_to_string(&path).expect("baca sample");
+            let (success, _stdout, stderr) = run(&source);
+            assert!(success, "sample {} gagal:\n{}", path.display(), stderr);
+        }
+    }
+}
+
+#[test]
 fn diagnostics_include_source_snippet() {
     let err = fail("muwani umur = 20;\numur = \"a\";\n");
     assert!(err.contains("|"), "{err}");

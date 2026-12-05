@@ -1,0 +1,14 @@
+{
+  "name": "ambalang-tmlanguage",
+  "version": "0.1.0",
+  "description": "TextMate grammar for the Ambalang programming language",
+  "license": "MIT",
+  "keywords": ["ambalang", "textmate", "grammar", "syntax-highlighting"],
+  "grammars": [
+    {
+      "language": "ambalang",
+      "scopeName": "source.ambalang",
+      "path": "./syntaxes/ambalang.tmLanguage.json"
+    }
+  ]
+}

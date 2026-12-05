@@ -1,0 +1,7 @@
+Ambalang:
+  type: programming
+  color: "#0B6E8A"
+  extensions:
+    - ".amb"
+  tm_scope: source.ambalang
+  ace_mode: text

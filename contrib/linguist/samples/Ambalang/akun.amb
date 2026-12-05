@@ -1,0 +1,32 @@
+// Akun sederhana: kelas, inferensi tipe, pinjaman, lan koleksi.
+paket contoh_akun;
+
+golongan Akun {
+    umum muwani jeneng: teks;
+    umum muwani saldo: angka = 0;
+
+    umum gawe anyar(j: teks) {
+        iki.jeneng = j;
+    }
+
+    umum gawe simpen(n: angka): angka {
+        iki.saldo += n;
+        balek iki.saldo;
+    }
+}
+
+gawe total(xs: larik): angka {
+    muwani hasil = 0;
+    kanggo x ing xs {
+        hasil += x;
+    }
+    balek hasil;
+}
+
+muwani a = anyar Akun("Amba");
+a.simpen(20);
+{
+    muwani saldo = pinjam a.saldo;
+    omong(referensi saldo);
+}
+omong(total([1, 2, 3]));

@@ -959,8 +959,17 @@ ambalang/
 │   └── graphics/
 │       ├── basic_vertex.wgsl
 │       └── basic_fragment.wgsl
+├── grammars/ambalang/
+│   ├── package.json
+│   ├── LICENSE
+│   └── syntaxes/ambalang.tmLanguage.json
+├── contrib/linguist/
+│   ├── Ambalang.yml
+│   ├── README.md
+│   └── samples/Ambalang/*.amb
 └── tests/
-    └── language.rs
+    ├── language.rs
+    └── tooling.rs
 ```
 
 ## Examples
@@ -989,6 +998,20 @@ for f in examples/*.amb; do
     ./target/debug/ambalang run "$f"
 done
 ```
+
+## Language Tooling
+
+- **TextMate grammar:** `grammars/ambalang`, scope `source.ambalang`, MIT.
+- **Linguist submission package:** `contrib/linguist` contains the ready-to-paste
+  `languages.yml` entry, representative MIT-licensed samples, and the upstream
+  PR steps.
+- **Proposed GitHub color:** `#0B6E8A` (sea blue).
+
+GitHub only displays a custom language after
+[`github-linguist/linguist`](https://github.com/github-linguist/linguist)
+accepts it. A repository cannot register an unknown language through
+`.gitattributes` alone. The submission package prepares that upstream change;
+the detection itself depends on the Linguist PR being merged and deployed.
 
 ## Quality and Testing
 

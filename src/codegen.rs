@@ -773,6 +773,12 @@ impl<'g, 'p> FnGen<'g, 'p> {
         t
     }
 
+    fn temp_ptr(&mut self, expr: &str) -> String {
+        let t = self.temp();
+        self.line(format!("AmbaValue *{} = {};", t, expr));
+        t
+    }
+
     fn caller_expr(&self) -> String {
         match self.self_class {
             Some(cid) => format!("&{}", self.g.class_c_name(cid)),
@@ -2181,7 +2187,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             ExprKind::Index { object, index } => {
                 let obj = self.expr(object)?;
                 let idx = self.expr(index)?;
-                Ok(self.temp_value(&format!("amba_index_cell({}, {})", obj, idx)))
+                Ok(self.temp_ptr(&format!("amba_index_cell({}, {})", obj, idx)))
             }
             ExprKind::Field { object, field } => {
                 if let ExprKind::Ident(ns) = &object.kind {
@@ -2199,7 +2205,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 }
                 let obj = self.expr(object)?;
                 let caller = self.caller_expr();
-                Ok(self.temp_value(&format!(
+                Ok(self.temp_ptr(&format!(
                     "amba_field_cell({}, {}, {})",
                     obj,
                     c_string(field),

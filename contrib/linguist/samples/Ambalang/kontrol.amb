@@ -1,0 +1,25 @@
+// Kontrol alur, kecocokan pola, dan iterasi.
+paket contoh_kontrol;
+
+gawe kategori(x: angka): teks {
+    cocok x {
+        nalika 1 {
+            balek "siji";
+        }
+        nalika 2, 3 {
+            balek "loro utawa telu";
+        }
+        nekora {
+            balek "liya";
+        }
+    }
+}
+
+muwani total = 0;
+kanggo n ing 1..=4 {
+    nek n % 2 == 0 {
+        skip;
+    }
+    total += n;
+}
+omong(kategori(total));
