@@ -19,21 +19,21 @@ pub enum Access {
     Protected,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ModuleAst {
     pub path: PathBuf,
     pub package: Option<PackageDecl>,
     pub items: Vec<Item>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Item {
     pub exported: bool,
     pub kind: ItemKind,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum ItemKind {
     Import(ImportDecl),
     Package(PackageDecl),
@@ -43,20 +43,20 @@ pub enum ItemKind {
     Stmt(Stmt),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct PackageDecl {
     pub name: String,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ImportDecl {
     pub path: String,
     pub alias: Option<String>,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Function {
     pub name: String,
     pub params: Vec<Param>,
@@ -67,14 +67,14 @@ pub struct Function {
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Param {
     pub name: String,
     pub type_ann: Option<String>,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Class {
     pub name: String,
     pub parent: Option<String>,
@@ -83,7 +83,7 @@ pub struct Class {
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ClassField {
     pub name: String,
     pub mutable: bool,
@@ -93,20 +93,20 @@ pub struct ClassField {
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct TypeAlias {
     pub name: String,
     pub target: String,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Stmt {
     pub kind: StmtKind,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum StmtKind {
     VarDecl {
         mutable: bool,
@@ -148,19 +148,19 @@ pub enum StmtKind {
     Expr(Expr),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Catch {
     pub binding: Option<String>,
     pub body: Vec<Stmt>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct MatchArm {
     pub patterns: Vec<Pattern>,
     pub body: Vec<Stmt>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Pattern {
     Wildcard,
     Null,
@@ -170,13 +170,13 @@ pub enum Pattern {
     Text(String),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Expr {
     pub kind: ExprKind,
     pub span: Span,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum ExprKind {
     Null,
     Bool(bool),

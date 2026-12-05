@@ -100,6 +100,7 @@ enum {
 typedef struct {
     const char *name;
     int access;
+    int mutable;
 } AmbaFieldMeta;
 
 typedef struct {
@@ -746,6 +747,23 @@ static AmbaValue *amba_index_cell(AmbaValue obj, AmbaValue idx) {
         return slot;
     }
     amba_throw_text("nilai ora bisa dijupuk alamate");
+}
+
+static AmbaValue amba_new_array(void) {
+    return amba_larik(amba_arr_new());
+}
+
+static AmbaValue amba_new_object(void) {
+    return amba_objek(amba_map_new());
+}
+
+static AmbaValue amba_object_set(AmbaValue obj, const char *key, size_t klen,
+                                 AmbaValue val) {
+    if (obj.kind != AMBA_OBJEK) {
+        amba_throw_text("object_set butuh objek");
+    }
+    amba_map_set((AmbaMap *)obj.as.ptr, key, klen, val);
+    return val;
 }
 
 static AmbaValue amba_len(AmbaValue v) {
@@ -1557,6 +1575,9 @@ static AmbaValue amba_field_set(AmbaValue obj, const char *name, AmbaValue val,
         amba_throw_text("field '%s' ora ana", name);
     }
     amba_check_access(meta->access, declaring, caller, "field", name);
+    if (!meta->mutable) {
+        amba_throw_text("field '%s' iku saklek", name);
+    }
     amba_instance_slot(obj, name, 1);
     AmbaValue *slot = amba_instance_slot(obj, name, 1);
     *slot = val;
