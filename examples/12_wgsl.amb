@@ -1,0 +1,17 @@
+gawe tambah(a: angka, b: angka): angka {
+    balek a + b;
+}
+
+gawe hipotenusa(a: desimal, b: desimal): desimal {
+    balek (a * a + b * b) ** 0.5;
+}
+
+gawe jumlah_kuadrat_maks(x: angka, batas: angka): angka {
+    muwani hasil = 0;
+    muwani i = 0;
+    muter i < batas {
+        hasil += x * x;
+        i += 1;
+    }
+    balek hasil;
+}

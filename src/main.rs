@@ -7,6 +7,7 @@ mod lexer;
 mod parser;
 mod program;
 mod types;
+mod wgsl;
 
 use std::env;
 use std::fs;
@@ -25,6 +26,7 @@ Panggunaan:
   ambalang build <berkas.amb> [-o <output>]
   ambalang check <berkas.amb>
   ambalang emit-c <berkas.amb> [-o <output>]
+  ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
   ambalang version
   ambalang help
 
@@ -75,6 +77,10 @@ fn run() -> std::result::Result<(), String> {
         "emit-c" => {
             let (input, output) = parse_build_args(args)?;
             cmd_emit_c(Path::new(&input), output.as_deref())
+        }
+        "emit-wgsl" => {
+            let (input, only, output) = parse_wgsl_args(args)?;
+            cmd_emit_wgsl(Path::new(&input), only.as_deref(), output.as_deref())
         }
         "version" | "--version" | "-V" => {
             println!("ambalang {}", env!("CARGO_PKG_VERSION"));
@@ -160,6 +166,51 @@ fn cmd_check(input: &Path) -> std::result::Result<(), String> {
 
 fn cmd_emit_c(input: &Path, output: Option<&Path>) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
+    if let Some(path) = output {
+        fs::write(path, source)
+            .map_err(|e| format!("ora bisa nulis '{}': {e}", path.display()))?;
+        println!("{}", path.display());
+    } else {
+        print!("{source}");
+    }
+    Ok(())
+}
+
+fn parse_wgsl_args(
+    mut args: impl Iterator<Item = String>,
+) -> std::result::Result<(String, Option<String>, Option<PathBuf>), String> {
+    let input = args
+        .next()
+        .ok_or_else(|| "jalur berkas .amb dibutuhake".to_string())?;
+    let mut only = None;
+    let mut output = None;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--fungsi" => {
+                let name = args
+                    .next()
+                    .ok_or_else(|| "jeneng fungsi dibutuhake sawise --fungsi".to_string())?;
+                only = Some(name);
+            }
+            "-o" | "--output" => {
+                let path = args
+                    .next()
+                    .ok_or_else(|| "jalur output dibutuhake sawise -o".to_string())?;
+                output = Some(PathBuf::from(path));
+            }
+            other => return Err(format!("argumen '{other}' ora dingerteni")),
+        }
+    }
+    Ok((input, only, output))
+}
+
+fn cmd_emit_wgsl(
+    input: &Path,
+    only: Option<&str>,
+    output: Option<&Path>,
+) -> std::result::Result<(), String> {
+    let program = load_program(input).map_err(|d: error::Diag| d.to_string())?;
+    let source = wgsl::generate(&program, only).map_err(|d: error::Diag| d.to_string())?;
     if let Some(path) = output {
         fs::write(path, source)
             .map_err(|e| format!("ora bisa nulis '{}': {e}", path.display()))?;
