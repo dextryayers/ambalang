@@ -1,0 +1,2080 @@
+use crate::ast::*;
+use crate::error::{Diag, Result};
+use crate::program::{
+    BuiltinType, ClassKey, Program, ResolvedType, Symbol,
+};
+use std::collections::HashMap;
+
+const RUNTIME: &str = include_str!("../runtime/runtime.c");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccessCode {
+    Public = 0,
+    Private = 1,
+    Protected = 2,
+}
+
+fn access_code(a: Access) -> AccessCode {
+    match a {
+        Access::Public => AccessCode::Public,
+        Access::Private => AccessCode::Private,
+        Access::Protected => AccessCode::Protected,
+    }
+}
+
+#[derive(Clone)]
+struct TypeRef {
+    resolved: ResolvedType,
+    display: String,
+}
+
+#[derive(Clone)]
+struct LocalVar {
+    c_name: String,
+    mutable: bool,
+    type_ref: Option<TypeRef>,
+}
+
+enum ValueRef {
+    Local(LocalVar),
+    Global(GlobalRef),
+}
+
+#[derive(Clone)]
+struct GlobalRef {
+    c_name: String,
+    mutable: bool,
+    type_ref: Option<TypeRef>,
+}
+
+struct GlobalInfo {
+    c_name: String,
+    module: usize,
+    item: usize,
+    mutable: bool,
+    type_ann: Option<String>,
+    span: Span,
+}
+
+struct MethodInfo {
+    name: String,
+    func_id: usize,
+    access: Access,
+    arity: usize,
+}
+
+struct ClassInfo {
+    id: usize,
+    key: ClassKey,
+    name: String,
+    c_name: String,
+    init_name: String,
+    parent: Option<usize>,
+    methods: Vec<MethodInfo>,
+}
+
+struct FuncInfo {
+    id: usize,
+    c_name: String,
+    body_name: Option<String>,
+    module: usize,
+    item: usize,
+    method_of: Option<usize>,
+    method_index: Option<usize>,
+    arity: usize,
+    is_async: bool,
+    is_method: bool,
+    label: String,
+    span: Span,
+}
+
+struct Gen<'a> {
+    program: &'a Program,
+    classes: Vec<ClassInfo>,
+    functions: Vec<FuncInfo>,
+    globals: Vec<GlobalInfo>,
+    class_by_key: HashMap<ClassKey, usize>,
+    func_by_item: HashMap<(usize, usize), usize>,
+    global_by_item: HashMap<(usize, usize), usize>,
+    strings: Vec<Vec<u8>>,
+    string_map: HashMap<Vec<u8>, usize>,
+    temp_counter: usize,
+    label_counter: usize,
+    block_counter: usize,
+}
+
+pub fn generate(program: &Program) -> Result<String> {
+    let gen = Gen::build(program)?;
+    gen.generate_output()
+}
+
+impl<'a> Gen<'a> {
+    fn build(program: &'a Program) -> Result<Self> {
+        let mut g = Gen {
+            program,
+            classes: Vec::new(),
+            functions: Vec::new(),
+            globals: Vec::new(),
+            class_by_key: HashMap::new(),
+            func_by_item: HashMap::new(),
+            global_by_item: HashMap::new(),
+            strings: Vec::new(),
+            string_map: HashMap::new(),
+            temp_counter: 0,
+            label_counter: 0,
+            block_counter: 0,
+        };
+
+        for mid in 0..program.modules.len() {
+            for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
+                if let ItemKind::Class(class) = &item.kind {
+                    let cid = g.classes.len();
+                    let c_name = format!("amba_c{}", cid);
+                    let init_name = format!("amba_cf{}", cid);
+                    g.classes.push(ClassInfo {
+                        id: cid,
+                        key: ClassKey {
+                            module: mid,
+                            item: idx,
+                        },
+                        name: class.name.clone(),
+                        c_name,
+                        init_name,
+                        parent: None,
+                        methods: Vec::new(),
+                    });
+                    g.class_by_key
+                        .insert(ClassKey { module: mid, item: idx }, cid);
+                }
+            }
+        }
+
+        for mid in 0..program.modules.len() {
+            for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
+                if let ItemKind::Function(f) = &item.kind {
+                    let id = g.functions.len();
+                    let c_name = format!("amba_f{}", id);
+                    let body_name = if f.is_async {
+                        Some(format!("amba_f{}_body", id))
+                    } else {
+                        None
+                    };
+                    g.functions.push(FuncInfo {
+                        id,
+                        c_name,
+                        body_name,
+                        module: mid,
+                        item: idx,
+                        method_of: None,
+                        method_index: None,
+                        arity: f.params.len(),
+                        is_async: f.is_async,
+                        is_method: false,
+                        label: f.name.clone(),
+                        span: f.span,
+                    });
+                    g.func_by_item.insert((mid, idx), id);
+                }
+            }
+        }
+
+        for cid in 0..g.classes.len() {
+            let key = g.classes[cid].key;
+            let class_name = g.classes[cid].name.clone();
+            let methods = g
+                .program
+                .class(key)
+                .ok_or_else(|| Diag::new("kelas ora ditemokake"))?
+                .methods
+                .clone();
+            for (mi, method) in methods.iter().enumerate() {
+                let id = g.functions.len();
+                let c_name = format!("amba_f{}", id);
+                g.functions.push(FuncInfo {
+                    id,
+                    c_name,
+                    body_name: None,
+                    module: key.module,
+                    item: key.item,
+                    method_of: Some(cid),
+                    method_index: Some(mi),
+                    arity: method.params.len(),
+                    is_async: false,
+                    is_method: true,
+                    label: format!("{}.{}", class_name, method.name),
+                    span: method.span,
+                });
+                g.classes[cid].methods.push(MethodInfo {
+                    name: method.name.clone(),
+                    func_id: id,
+                    access: method.access,
+                    arity: method.params.len(),
+                });
+            }
+        }
+
+        for cid in 0..g.classes.len() {
+            let key = g.classes[cid].key;
+            let class = g
+                .program
+                .class(key)
+                .ok_or_else(|| Diag::new("kelas ora ditemokake"))?;
+            if let Some(parent_name) = &class.parent {
+                let ty = g.resolve_type(key.module, parent_name, class.span)?;
+                match ty.resolved {
+                    ResolvedType::Class(parent_key) => {
+                        let pid = *g
+                            .class_by_key
+                            .get(&parent_key)
+                            .ok_or_else(|| Diag::new("kelas induk ora ditemokake"))?;
+                        g.classes[cid].parent = Some(pid);
+                    }
+                    ResolvedType::Builtin(_) => {
+                        return Err(Diag::new(format!(
+                            "induk kelas '{}' dudu kelas",
+                            parent_name
+                        ))
+                        .with_span(class.span)
+                        .with_path(program.module_path(key.module)));
+                    }
+                }
+            }
+        }
+
+        for mid in 0..program.modules.len() {
+            for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
+                if let ItemKind::Stmt(Stmt {
+                    kind: StmtKind::VarDecl { mutable, type_ann, .. },
+                    span,
+                }) = &item.kind
+                {
+                    let gid = g.globals.len();
+                    g.globals.push(GlobalInfo {
+                        c_name: format!("amba_g{}", gid),
+                        module: mid,
+                        item: idx,
+                        mutable: *mutable,
+                        type_ann: type_ann.clone(),
+                        span: *span,
+                    });
+                    g.global_by_item.insert((mid, idx), gid);
+                }
+            }
+        }
+
+        Ok(g)
+    }
+
+    fn class_c_name(&self, cid: usize) -> &str {
+        &self.classes[cid].c_name
+    }
+
+    fn class_init_name(&self, cid: usize) -> &str {
+        &self.classes[cid].init_name
+    }
+
+    fn class_name(&self, key: ClassKey) -> Result<String> {
+        self.program
+            .class(key)
+            .map(|c| c.name.clone())
+            .ok_or_else(|| Diag::new("kelas ora ditemokake"))
+    }
+
+    fn resolve_type(&self, module: usize, name: &str, span: Span) -> Result<TypeRef> {
+        let resolved = self
+            .program
+            .resolve_type(module, name)
+            .map_err(|d| d.with_span(span).with_path(self.program.module_path(module)))?;
+        let display = match resolved {
+            ResolvedType::Builtin(b) => b.name().to_string(),
+            ResolvedType::Class(key) => self.class_name(key)?,
+        };
+        Ok(TypeRef { resolved, display })
+    }
+
+    fn next_temp(&mut self) -> String {
+        let n = self.temp_counter;
+        self.temp_counter += 1;
+        format!("t{}", n)
+    }
+
+    fn next_label(&mut self) -> String {
+        let n = self.label_counter;
+        self.label_counter += 1;
+        format!("L{}", n)
+    }
+
+    fn next_block(&mut self) -> String {
+        let n = self.block_counter;
+        self.block_counter += 1;
+        format!("B{}", n)
+    }
+
+    fn intern(&mut self, s: &str) -> usize {
+        let bytes = s.as_bytes().to_vec();
+        if let Some(&id) = self.string_map.get(&bytes) {
+            return id;
+        }
+        let id = self.strings.len();
+        self.strings.push(bytes.clone());
+        self.string_map.insert(bytes, id);
+        id
+    }
+
+    fn generate_output(mut self) -> Result<String> {
+        let mut class_inits = Vec::new();
+        for cid in 0..self.classes.len() {
+            class_inits.push(self.gen_class_init(cid)?);
+        }
+
+        let mut func_defs = Vec::new();
+        for fid in 0..self.functions.len() {
+            func_defs.push(self.gen_function(fid)?);
+        }
+
+        let mut module_inits = Vec::new();
+        for mid in 0..self.program.modules.len() {
+            module_inits.push(self.gen_module_init(mid)?);
+        }
+
+        let mut out = String::new();
+        out.push_str(RUNTIME);
+        out.push_str("\n\n/* ===== prototipe program ===== */\n");
+        for class in &self.classes {
+            out.push_str(&format!("static AmbaClass {};\n", class.c_name));
+            out.push_str(&format!(
+                "static void {}(AmbaValue self);\n",
+                class.init_name
+            ));
+        }
+        for func in &self.functions {
+            if func.is_method {
+                out.push_str(&format!(
+                    "static AmbaValue {}(AmbaValue self, int argc, AmbaValue *argv);\n",
+                    func.c_name
+                ));
+            } else {
+                out.push_str(&format!(
+                    "static AmbaValue {}(int argc, AmbaValue *argv);\n",
+                    func.c_name
+                ));
+                if let Some(body) = &func.body_name {
+                    out.push_str(&format!(
+                        "static AmbaValue {}(int argc, AmbaValue *argv);\n",
+                        body
+                    ));
+                }
+            }
+        }
+        for global in &self.globals {
+            out.push_str(&format!("static AmbaValue {};\n", global.c_name));
+        }
+        for mid in 0..self.program.modules.len() {
+            out.push_str(&format!("static void amba_mod{}_init(void);\n", mid));
+        }
+
+        out.push_str("\n/* ===== literal teks ===== */\n");
+        for (id, bytes) in self.strings.iter().enumerate() {
+            let lit = c_bytes_literal(bytes);
+            out.push_str(&format!(
+                "static const char amba_s{id}_data[] = {lit};\nstatic AmbaString amba_s{id} = {{ {}, amba_s{id}_data }};\n",
+                bytes.len()
+            ));
+        }
+
+        out.push_str("\n/* ===== inisialisasi field kelas ===== */\n");
+        for code in class_inits {
+            out.push_str(&code);
+        }
+
+        out.push_str("\n/* ===== metadata kelas ===== */\n");
+        out.push_str(&self.gen_class_metadata());
+
+        out.push_str("\n/* ===== fungsi ===== */\n");
+        for code in func_defs {
+            out.push_str(&code);
+        }
+
+        out.push_str("\n/* ===== inisialisasi modul ===== */\n");
+        for code in module_inits {
+            out.push_str(&code);
+        }
+
+        out.push_str("\nint main(void) {\n");
+        for &mid in &self.program.order {
+            out.push_str(&format!("    amba_mod{}_init();\n", mid));
+        }
+        out.push_str("    return 0;\n}\n");
+        Ok(out)
+    }
+
+    fn gen_class_metadata(&self) -> String {
+        let mut out = String::new();
+        for class in &self.classes {
+            let ast = self
+                .program
+                .class(class.key)
+                .expect("kelas kanggo metadata");
+            if !ast.fields.is_empty() {
+                out.push_str(&format!(
+                    "static const AmbaFieldMeta {}_fields[] = {{\n",
+                    class.c_name
+                ));
+                for field in &ast.fields {
+                    out.push_str(&format!(
+                        "    {{ {}, {}, {} }},\n",
+                        c_string(&field.name),
+                        access_code(field.access) as u8,
+                        if field.mutable { 1 } else { 0 }
+                    ));
+                }
+                out.push_str("};\n");
+            }
+            if !class.methods.is_empty() {
+                out.push_str(&format!(
+                    "static const AmbaMethodMeta {}_methods[] = {{\n",
+                    class.c_name
+                ));
+                for method in &class.methods {
+                    let func = &self.functions[method.func_id];
+                    out.push_str(&format!(
+                        "    {{ {}, {}, {}, {} }},\n",
+                        c_string(&method.name),
+                        method.arity,
+                        access_code(method.access) as u8,
+                        func.c_name
+                    ));
+                }
+                out.push_str("};\n");
+            }
+            let fields_ptr = if ast.fields.is_empty() {
+                "NULL".to_string()
+            } else {
+                format!("{}_fields", class.c_name)
+            };
+            let methods_ptr = if class.methods.is_empty() {
+                "NULL".to_string()
+            } else {
+                format!("{}_methods", class.c_name)
+            };
+            let parent = match class.parent {
+                Some(pid) => format!("&{}", self.class_c_name(pid)),
+                None => "NULL".to_string(),
+            };
+            out.push_str(&format!(
+                "static AmbaClass {} = {{ {}, {}, {}, {}, {}, {} }};\n",
+                class.c_name,
+                c_string(&class.name),
+                parent,
+                ast.fields.len(),
+                fields_ptr,
+                class.methods.len(),
+                methods_ptr
+            ));
+        }
+        out
+    }
+
+    fn gen_class_init(&mut self, cid: usize) -> Result<String> {
+        let class = self
+            .program
+            .class(self.classes[cid].key)
+            .ok_or_else(|| Diag::new("kelas ora ditemokake"))?
+            .clone();
+        let parent = self.classes[cid].parent;
+        let init_name = self.classes[cid].init_name.clone();
+        let mut f = FnGen::new(self, class.key.module, Some(cid), false, false);
+        f.indent = 1;
+        if let Some(pid) = parent {
+            let pname = self.class_init_name_clone(pid);
+            f.line(format!("{}(self);", pname));
+        }
+        for field in &class.fields {
+            let value = if let Some(init) = &field.init {
+                f.expr(init)?
+            } else if let Some(ann) = &field.type_ann {
+                let ty = f.type_ref(ann, field.span)?;
+                f.default_for_type(&ty)
+            } else {
+                "amba_null()".to_string()
+            };
+            if let Some(ann) = &field.type_ann {
+                let ty = f.type_ref(ann, field.span)?;
+                f.emit_type_check(&value, &ty, &format!("field {}.{}", class.name, field.name))?;
+            }
+            f.line(format!(
+                "amba_init_field(self, {}, {});",
+                c_string(&field.name),
+                value
+            ));
+        }
+        let body = f.finish();
+        let mut out = String::new();
+        out.push_str(&format!(
+            "static void {}(AmbaValue self) {{\n",
+            init_name
+        ));
+        out.push_str(&body);
+        out.push_str("}\n");
+        Ok(out)
+    }
+
+    fn class_init_name_clone(&self, cid: usize) -> String {
+        self.classes[cid].init_name.clone()
+    }
+
+    fn gen_module_init(&mut self, mid: usize) -> Result<String> {
+        let mut has_try = false;
+        for item in &self.program.modules[mid].ast.items {
+            if let ItemKind::Stmt(stmt) = &item.kind {
+                if stmt_has_try(stmt) {
+                    has_try = true;
+                }
+            }
+        }
+        let mut f = FnGen::new(self, mid, None, false, has_try);
+        f.indent = 1;
+        let items = self.program.modules[mid].ast.items.clone();
+        for (idx, item) in items.iter().enumerate() {
+            if let ItemKind::Stmt(Stmt {
+                kind: StmtKind::VarDecl { .. },
+                ..
+            }) = &item.kind
+            {
+                f.compile_global_decl(mid, idx)?;
+            } else if let ItemKind::Stmt(stmt) = &item.kind {
+                f.stmt(stmt)?;
+            }
+        }
+        let body = f.finish();
+        let mut out = String::new();
+        out.push_str(&format!("static void amba_mod{}_init(void) {{\n", mid));
+        out.push_str(&body);
+        out.push_str("}\n");
+        Ok(out)
+    }
+
+    fn gen_function(&mut self, fid: usize) -> Result<String> {
+        let info = &self.functions[fid];
+        let module = info.module;
+        let (func, class_name) = if let Some(cid) = info.method_of {
+            let key = self.classes[cid].key;
+            let class = self
+                .program
+                .class(key)
+                .ok_or_else(|| Diag::new("kelas ora ditemokake"))?;
+            let method = class
+                .methods
+                .get(info.method_index.unwrap())
+                .ok_or_else(|| Diag::new("metode ora ditemokake"))?
+                .clone();
+            (method, Some(class.name.clone()))
+        } else {
+            let item = self.program.item(module, info.item);
+            if let ItemKind::Function(f) = &item.kind {
+                (f.clone(), None)
+            } else {
+                return Err(Diag::new("fungsi ora ditemokake"));
+            }
+        };
+        let info = &self.functions[fid];
+        let c_name = info.c_name.clone();
+        let body_name = info.body_name.clone();
+        let label = info.label.clone();
+        let arity = info.arity;
+        let is_method = info.is_method;
+        let span = info.span;
+
+        let mut has_try = false;
+        for stmt in &func.body {
+            if stmt_has_try(stmt) {
+                has_try = true;
+            }
+        }
+        let mut f = FnGen::new(
+            self,
+            module,
+            if is_method { Some(info.method_of.unwrap()) } else { None },
+            true,
+            has_try,
+        );
+        f.is_constructor = is_method && func.name == "anyar";
+        f.indent = 1;
+        if let Some(rt) = &func.ret_type {
+            f.ret_type = Some(f.type_ref(rt, span)?);
+            f.ret_span = span;
+        }
+        f.line(format!(
+            "amba_check_arity({}, argc, {});",
+            c_string(&label),
+            arity
+        ));
+        f.scopes.push(HashMap::new());
+        for (i, param) in func.params.iter().enumerate() {
+            let ty = if let Some(ann) = &param.type_ann {
+                Some(f.type_ref(ann, param.span)?)
+            } else {
+                None
+            };
+            let cname = f.g.next_temp();
+            f.line(format!(
+                "{}AmbaValue {} = argv[{}];",
+                if has_try { "volatile " } else { "" },
+                cname,
+                i
+            ));
+            if let Some(ty) = &ty {
+                f.emit_type_check(
+                    &cname,
+                    ty,
+                    &format!("parameter '{}'", param.name),
+                )?;
+            }
+            f.declare_existing(&param.name, cname, false, ty, param.span)?;
+        }
+        f.stmts(&func.body)?;
+        if let Some(rt) = &f.ret_type {
+            f.emit_type_check(
+                "amba_null()",
+                rt,
+                &format!("nilai bali fungsi '{}'", func.name),
+            )?;
+        }
+        f.line("return amba_null();");
+        f.scopes.pop();
+        let body_code = f.finish();
+
+        let mut out = String::new();
+        if let Some(body_name) = &body_name {
+            out.push_str(&format!(
+                "static AmbaValue {}(int argc, AmbaValue *argv) {{\n",
+                body_name
+            ));
+            out.push_str(&body_code);
+            out.push_str("}\n");
+            out.push_str(&format!(
+                "static AmbaValue {}(int argc, AmbaValue *argv) {{\n",
+                c_name
+            ));
+            out.push_str(&format!(
+                "    amba_check_arity({}, argc, {});\n    return amba_async_start({}, argc, argv);\n}}\n",
+                c_string(&label),
+                arity,
+                body_name
+            ));
+        } else if is_method {
+            let class_name = class_name.unwrap_or_default();
+            let _ = class_name;
+            out.push_str(&format!(
+                "static AmbaValue {}(AmbaValue self, int argc, AmbaValue *argv) {{\n",
+                c_name
+            ));
+            out.push_str(&body_code);
+            out.push_str("}\n");
+        } else {
+            out.push_str(&format!(
+                "static AmbaValue {}(int argc, AmbaValue *argv) {{\n",
+                c_name
+            ));
+            out.push_str(&body_code);
+            out.push_str("}\n");
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Clone)]
+struct TryCtx {
+    finally: Option<Vec<Stmt>>,
+    scopes: Vec<HashMap<String, LocalVar>>,
+    loop_depth: usize,
+}
+
+struct FnGen<'g, 'p> {
+    g: &'g mut Gen<'p>,
+    module: usize,
+    buf: String,
+    indent: usize,
+    scopes: Vec<HashMap<String, LocalVar>>,
+    self_class: Option<usize>,
+    allow_return: bool,
+    has_try: bool,
+    is_constructor: bool,
+    ret_type: Option<TypeRef>,
+    ret_span: Span,
+    loop_stack: Vec<(String, String)>,
+    try_stack: Vec<TryCtx>,
+    in_finally: bool,
+    finally_loop_base: usize,
+}
+
+impl<'g, 'p> FnGen<'g, 'p> {
+    fn new(
+        g: &'g mut Gen<'p>,
+        module: usize,
+        self_class: Option<usize>,
+        allow_return: bool,
+        has_try: bool,
+    ) -> Self {
+        FnGen {
+            g,
+            module,
+            buf: String::new(),
+            indent: 0,
+            scopes: Vec::new(),
+            self_class,
+            allow_return,
+            has_try,
+            is_constructor: false,
+            ret_type: None,
+            ret_span: Span::new(1, 1),
+            loop_stack: Vec::new(),
+            try_stack: Vec::new(),
+            in_finally: false,
+            finally_loop_base: 0,
+        }
+    }
+
+    fn finish(self) -> String {
+        self.buf
+    }
+
+    fn line(&mut self, text: impl AsRef<str>) {
+        for _ in 0..self.indent {
+            self.buf.push_str("    ");
+        }
+        self.buf.push_str(text.as_ref());
+        self.buf.push('\n');
+    }
+
+    fn open(&mut self) {
+        self.line("{");
+        self.indent += 1;
+    }
+
+    fn close(&mut self) {
+        self.indent = self.indent.saturating_sub(1);
+        self.line("}");
+    }
+
+    fn err(&self, span: Span, msg: impl Into<String>) -> Diag {
+        Diag::at(span, msg).with_path(self.g.program.module_path(self.module))
+    }
+
+    fn conv_err(&self, span: Span, d: Diag) -> Diag {
+        d.with_span(span)
+            .with_path(self.g.program.module_path(self.module))
+    }
+
+    fn temp(&mut self) -> String {
+        self.g.next_temp()
+    }
+
+    fn temp_value(&mut self, expr: &str) -> String {
+        let t = self.temp();
+        self.line(format!("AmbaValue {} = {};", t, expr));
+        t
+    }
+
+    fn caller_expr(&self) -> String {
+        match self.self_class {
+            Some(cid) => format!("&{}", self.g.class_c_name(cid)),
+            None => "NULL".to_string(),
+        }
+    }
+
+    fn type_ref(&self, name: &str, span: Span) -> Result<TypeRef> {
+        self.g.resolve_type(self.module, name, span)
+    }
+
+    fn default_for_type(&self, ty: &TypeRef) -> String {
+        match ty.resolved {
+            ResolvedType::Builtin(b) => format!("amba_default_value({})", c_string(b.name())),
+            ResolvedType::Class(_) => "amba_null()".to_string(),
+        }
+    }
+
+    fn emit_type_check(&mut self, value: &str, ty: &TypeRef, what: &str) -> Result<()> {
+        match ty.resolved {
+            ResolvedType::Builtin(b) => {
+                self.line(format!(
+                    "amba_check_type({}, {}, NULL, {});",
+                    value,
+                    c_string(b.name()),
+                    c_string(what)
+                ));
+            }
+            ResolvedType::Class(key) => {
+                let cid = *self
+                    .g
+                    .class_by_key
+                    .get(&key)
+                    .ok_or_else(|| self.err(self.ret_span, "kelas tipe ora ditemokake"))?;
+                self.line(format!(
+                    "amba_check_type({}, {}, &{}, {});",
+                    value,
+                    c_string(&ty.display),
+                    self.g.class_c_name(cid),
+                    c_string(what)
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn declaration_prefix(&self) -> &'static str {
+        if self.has_try {
+            "volatile "
+        } else {
+            ""
+        }
+    }
+
+    fn declare_existing(
+        &mut self,
+        name: &str,
+        c_name: String,
+        mutable: bool,
+        type_ref: Option<TypeRef>,
+        span: Span,
+    ) -> Result<()> {
+        let scope = self
+            .scopes
+            .last_mut()
+            .ok_or_else(|| self.err(span, "scope ora ana"))?;
+        if scope.contains_key(name) {
+            return Err(self.err(span, format!("variabel '{}' dobel ing scope iki", name)));
+        }
+        scope.insert(
+            name.to_string(),
+            LocalVar {
+                c_name,
+                mutable,
+                type_ref,
+            },
+        );
+        Ok(())
+    }
+
+    fn lookup_local(&self, name: &str) -> Option<LocalVar> {
+        for scope in self.scopes.iter().rev() {
+            if let Some(v) = scope.get(name) {
+                return Some(v.clone());
+            }
+        }
+        None
+    }
+
+    fn global_ref(&self, sym: Symbol) -> Result<Option<GlobalRef>> {
+        if let Some((_name, mutable, type_ann, span)) = self.g.program.global(sym) {
+            let gid = self
+                .g
+                .global_by_item
+                .get(&(sym.module(), sym.item()))
+                .copied()
+                .ok_or_else(|| self.err(span, "variabel global ora ditemokake"))?;
+            let ty = match type_ann {
+                Some(t) => Some(self.type_ref(t, span)?),
+                None => None,
+            };
+            Ok(Some(GlobalRef {
+                c_name: self.g.globals[gid].c_name.clone(),
+                mutable,
+                type_ref: ty,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    fn lookup_value(&self, name: &str, span: Span) -> Result<Option<ValueRef>> {
+        if let Some(local) = self.lookup_local(name) {
+            return Ok(Some(ValueRef::Local(local)));
+        }
+        let sym = self
+            .g
+            .program
+            .lookup_symbol(self.module, name)
+            .map_err(|d| self.conv_err(span, d))?;
+        if let Some(sym) = sym {
+            if let Some(global) = self.global_ref(sym)? {
+                return Ok(Some(ValueRef::Global(global)));
+            }
+        }
+        Ok(None)
+    }
+
+    fn has_value_name(&self, name: &str) -> Result<bool> {
+        if self.lookup_local(name).is_some() {
+            return Ok(true);
+        }
+        if let Some(sym) = self
+            .g
+            .program
+            .lookup_symbol(self.module, name)
+            .map_err(|d| self.conv_err(Span::new(1, 1), d))?
+        {
+            if self.global_ref(sym)?.is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn module_symbol(
+        &self,
+        namespace: &str,
+        name: &str,
+        span: Span,
+    ) -> Result<Option<Symbol>> {
+        self.g
+            .program
+            .resolve_qualified(self.module, namespace, name)
+            .map_err(|d| self.conv_err(span, d))
+    }
+
+    fn stmts(&mut self, stmts: &[Stmt]) -> Result<()> {
+        for stmt in stmts {
+            self.stmt(stmt)?;
+        }
+        Ok(())
+    }
+
+    fn block(&mut self, stmts: &[Stmt]) -> Result<()> {
+        self.open();
+        self.scopes.push(HashMap::new());
+        let r = self.stmts(stmts);
+        self.scopes.pop();
+        self.close();
+        r
+    }
+
+    fn stmt(&mut self, stmt: &Stmt) -> Result<()> {
+        match &stmt.kind {
+            StmtKind::VarDecl {
+                mutable,
+                name,
+                type_ann,
+                init,
+            } => self.var_decl(*mutable, name, type_ann.as_deref(), init.as_ref(), stmt.span),
+            StmtKind::Block(body) => self.block(body),
+            StmtKind::If {
+                cond,
+                then_branch,
+                else_branch,
+            } => {
+                let c = self.expr(cond)?;
+                self.line(format!("if (amba_truthy({})) {{", c));
+                self.indent += 1;
+                self.scopes.push(HashMap::new());
+                self.stmts(then_branch)?;
+                self.scopes.pop();
+                self.indent -= 1;
+                if let Some(else_branch) = else_branch {
+                    self.line("} else {");
+                    self.indent += 1;
+                    self.stmt(else_branch)?;
+                    self.indent -= 1;
+                }
+                self.line("}");
+                Ok(())
+            }
+            StmtKind::While { cond, body } => self.while_loop(cond, body),
+            StmtKind::DoUntil { cond, body } => self.do_until(cond, body),
+            StmtKind::Break => self.break_stmt(stmt.span),
+            StmtKind::Continue => self.continue_stmt(stmt.span),
+            StmtKind::Return(expr) => self.return_stmt(expr.as_ref(), stmt.span),
+            StmtKind::Try {
+                body,
+                catch,
+                finally,
+            } => self.try_stmt(body, catch.as_ref(), finally.as_deref()),
+            StmtKind::Throw(expr) => {
+                let v = self.expr(expr)?;
+                self.line(format!("amba_throw({});", v));
+                Ok(())
+            }
+            StmtKind::Fatal(expr) => {
+                let v = self.expr(expr)?;
+                self.line(format!("amba_fatal({});", v));
+                Ok(())
+            }
+            StmtKind::Match {
+                value,
+                arms,
+                default,
+            } => self.match_stmt(value, arms, default.as_deref()),
+            StmtKind::Gas(expr) => {
+                self.expr(expr)?;
+                Ok(())
+            }
+            StmtKind::Exit(expr) => {
+                if let Some(expr) = expr {
+                    let v = self.expr(expr)?;
+                    self.line(format!(
+                        "fflush(NULL); exit((int)amba_integer({}, \"wis\"));",
+                        v
+                    ));
+                } else {
+                    self.line("fflush(NULL); exit(0);");
+                }
+                Ok(())
+            }
+            StmtKind::Expr(expr) => {
+                self.expr(expr)?;
+                Ok(())
+            }
+        }
+    }
+
+    fn var_decl(
+        &mut self,
+        mutable: bool,
+        name: &str,
+        type_ann: Option<&str>,
+        init: Option<&Expr>,
+        span: Span,
+    ) -> Result<()> {
+        let ty = if let Some(ann) = type_ann {
+            Some(self.type_ref(ann, span)?)
+        } else {
+            None
+        };
+        let value = if let Some(init) = init {
+            self.expr(init)?
+        } else if let Some(ty) = &ty {
+            self.default_for_type(ty)
+        } else {
+            "amba_null()".to_string()
+        };
+        if let Some(ty) = &ty {
+            self.emit_type_check(&value, ty, &format!("variabel '{}'", name))?;
+        }
+        let c_name = self.temp();
+        self.line(format!(
+            "{}AmbaValue {} = {};",
+            self.declaration_prefix(),
+            c_name,
+            value
+        ));
+        self.declare_existing(name, c_name, mutable, ty, span)
+    }
+
+    fn compile_global_decl(&mut self, mid: usize, item_idx: usize) -> Result<()> {
+        let gid = *self
+            .g
+            .global_by_item
+            .get(&(mid, item_idx))
+            .ok_or_else(|| self.err(Span::new(1, 1), "global ora ditemokake"))?;
+        let info = &self.g.globals[gid];
+        let c_name = info.c_name.clone();
+        let type_ann = info.type_ann.clone();
+        let span = info.span;
+        let init = match &self
+            .g
+            .program
+            .modules[mid]
+            .ast
+            .items[item_idx]
+            .kind
+        {
+            ItemKind::Stmt(Stmt {
+                kind: StmtKind::VarDecl { init, .. },
+                ..
+            }) => init.clone(),
+            _ => None,
+        };
+        let ty = if let Some(ann) = &type_ann {
+            Some(self.type_ref(ann, span)?)
+        } else {
+            None
+        };
+        let value = if let Some(init) = &init {
+            self.expr(init)?
+        } else if let Some(ty) = &ty {
+            self.default_for_type(ty)
+        } else {
+            "amba_null()".to_string()
+        };
+        if let Some(ty) = &ty {
+            self.emit_type_check(&value, ty, "variabel global")?;
+        }
+        self.line(format!("{} = {};", c_name, value));
+        Ok(())
+    }
+
+    fn while_loop(&mut self, cond: &Expr, body: &[Stmt]) -> Result<()> {
+        let cond_label = self.g.next_label();
+        let cont_label = self.g.next_label();
+        let break_label = self.g.next_label();
+        self.line(format!("{}: ;", cond_label));
+        let c = self.expr(cond)?;
+        self.line(format!("if (!amba_truthy({})) goto {};", c, break_label));
+        self.loop_stack.push((break_label.clone(), cont_label.clone()));
+        self.scopes.push(HashMap::new());
+        self.indent += 1;
+        self.stmts(body)?;
+        self.indent -= 1;
+        self.scopes.pop();
+        self.loop_stack.pop();
+        self.line(format!("{}: ;", cont_label));
+        self.line(format!("goto {};", cond_label));
+        self.line(format!("{}: ;", break_label));
+        Ok(())
+    }
+
+    fn do_until(&mut self, cond: &Expr, body: &[Stmt]) -> Result<()> {
+        let body_label = self.g.next_label();
+        let cont_label = self.g.next_label();
+        let break_label = self.g.next_label();
+        self.line(format!("{}: ;", body_label));
+        self.loop_stack.push((break_label.clone(), cont_label.clone()));
+        self.scopes.push(HashMap::new());
+        self.indent += 1;
+        self.stmts(body)?;
+        self.indent -= 1;
+        self.scopes.pop();
+        self.loop_stack.pop();
+        self.line(format!("{}: ;", cont_label));
+        let c = self.expr(cond)?;
+        self.line(format!("if (amba_truthy({})) goto {};", c, break_label));
+        self.line(format!("goto {};", body_label));
+        self.line(format!("{}: ;", break_label));
+        Ok(())
+    }
+
+    fn break_stmt(&mut self, span: Span) -> Result<()> {
+        if self.loop_stack.is_empty() {
+            return Err(self.err(span, "'mandek' mung kena ing njero puteran"));
+        }
+        if self.in_finally && self.loop_stack.len() <= self.finally_loop_base {
+            return Err(self.err(span, "'mandek' ora kena metu saka blok akhir"));
+        }
+        let target_depth = self.loop_stack.len();
+        let target = self.loop_stack.last().unwrap().0.clone();
+        self.flush_finalies(Some(target_depth))?;
+        self.line(format!("goto {};", target));
+        Ok(())
+    }
+
+    fn continue_stmt(&mut self, span: Span) -> Result<()> {
+        if self.loop_stack.is_empty() {
+            return Err(self.err(span, "'skip' mung kena ing njero puteran"));
+        }
+        if self.in_finally && self.loop_stack.len() <= self.finally_loop_base {
+            return Err(self.err(span, "'skip' ora kena metu saka blok akhir"));
+        }
+        let target_depth = self.loop_stack.len();
+        let target = self.loop_stack.last().unwrap().1.clone();
+        self.flush_finalies(Some(target_depth))?;
+        self.line(format!("goto {};", target));
+        Ok(())
+    }
+
+    fn return_stmt(&mut self, expr: Option<&Expr>, span: Span) -> Result<()> {
+        if self.in_finally {
+            return Err(self.err(span, "'balek' ora kena ing blok akhir"));
+        }
+        if !self.allow_return {
+            return Err(self.err(span, "'balek' mung kena ing njero fungsi"));
+        }
+        let value = if let Some(expr) = expr {
+            self.expr(expr)?
+        } else {
+            "amba_null()".to_string()
+        };
+        if let Some(rt) = &self.ret_type {
+            self.emit_type_check(&value, rt, "nilai bali")?;
+        }
+        let t = self.temp_value(&value);
+        self.flush_finalies(None)?;
+        self.line(format!("return {};", t));
+        Ok(())
+    }
+
+    fn flush_finalies(&mut self, target_loop_depth: Option<usize>) -> Result<()> {
+        let mut actions = Vec::new();
+        for ctx in self.try_stack.iter().rev() {
+            let exit = match target_loop_depth {
+                None => true,
+                Some(depth) => ctx.loop_depth >= depth,
+            };
+            if exit {
+                actions.push((
+                    ctx.finally.clone(),
+                    ctx.scopes.clone(),
+                    ctx.loop_depth,
+                ));
+            }
+        }
+        for (finally, scopes, loop_depth) in actions {
+            self.line("amba_try_pop();");
+            if let Some(finally) = finally {
+                let saved_scopes = std::mem::replace(&mut self.scopes, scopes);
+                let saved_in_finally = self.in_finally;
+                let saved_base = self.finally_loop_base;
+                self.in_finally = true;
+                self.finally_loop_base = loop_depth;
+                self.block(&finally)?;
+                self.in_finally = saved_in_finally;
+                self.finally_loop_base = saved_base;
+                self.scopes = saved_scopes;
+            }
+        }
+        Ok(())
+    }
+
+    fn try_stmt(
+        &mut self,
+        body: &[Stmt],
+        catch: Option<&Catch>,
+        finally: Option<&[Stmt]>,
+    ) -> Result<()> {
+        if catch.is_none() && finally.is_none() {
+            return self.block(body);
+        }
+        let n = self.g.next_block();
+        let snapshot = self.scopes.clone();
+        let loop_depth = self.loop_stack.len();
+        let finally_vec = finally.map(|f| f.to_vec());
+        self.line("{");
+        self.indent += 1;
+        self.line(format!("AmbaTryState ts{};", n));
+        self.line(format!("volatile int stage{} = 0;", n));
+        self.line(format!("volatile AmbaValue caught{} = amba_null();", n));
+        self.line(format!("int code{} = setjmp(ts{}.jb);", n, n));
+        self.line(format!("if (code{} == 0) {{", n));
+        self.indent += 1;
+        self.line(format!("if (stage{} == 0) {{", n));
+        self.indent += 1;
+        self.line(format!("stage{} = 1;", n));
+        self.line(format!("amba_try_push(&ts{});", n));
+        self.try_stack.push(TryCtx {
+            finally: finally_vec.clone(),
+            scopes: snapshot.clone(),
+            loop_depth,
+        });
+        self.block(body)?;
+        self.try_stack.pop();
+        self.line("amba_try_pop();");
+        self.line(format!("stage{} = 3;", n));
+        self.indent -= 1;
+        self.line("}");
+        self.indent -= 1;
+        self.line("} else {");
+        self.indent += 1;
+        self.line(format!("if (stage{} == 1) {{", n));
+        self.indent += 1;
+        self.line("amba_try_pop();");
+        if let Some(catch) = catch {
+            self.line(format!("stage{} = 2;", n));
+            self.line(format!("caught{} = amba_take_error();", n));
+            self.line(format!("amba_try_push(&ts{});", n));
+            self.try_stack.push(TryCtx {
+                finally: finally_vec.clone(),
+                scopes: snapshot.clone(),
+                loop_depth,
+            });
+            self.open();
+            self.scopes.push(HashMap::new());
+            if let Some(binding) = &catch.binding {
+                self.declare_existing(
+                    binding,
+                    format!("caught{}", n),
+                    false,
+                    None,
+                    Span::new(1, 1),
+                )?;
+            }
+            self.stmts(&catch.body)?;
+            self.scopes.pop();
+            self.close();
+            self.try_stack.pop();
+            self.line("amba_try_pop();");
+            self.line(format!("stage{} = 3;", n));
+        } else {
+            self.line(format!("stage{} = 4;", n));
+        }
+        self.indent -= 1;
+        self.line(format!("}} else if (stage{} == 2) {{", n));
+        self.indent += 1;
+        self.line("amba_try_pop();");
+        self.line(format!("stage{} = 4;", n));
+        self.indent -= 1;
+        self.line("} else {");
+        self.indent += 1;
+        self.line(format!("stage{} = 4;", n));
+        self.indent -= 1;
+        self.line("}");
+        self.indent -= 1;
+        self.line("}");
+        if let Some(finally) = finally {
+            let saved_scopes = std::mem::replace(&mut self.scopes, snapshot);
+            let saved_in_finally = self.in_finally;
+            let saved_base = self.finally_loop_base;
+            self.in_finally = true;
+            self.finally_loop_base = loop_depth;
+            self.block(finally)?;
+            self.in_finally = saved_in_finally;
+            self.finally_loop_base = saved_base;
+            self.scopes = saved_scopes;
+        }
+        self.line(format!("if (stage{} == 4) {{", n));
+        self.indent += 1;
+        self.line("amba_rethrow();");
+        self.indent -= 1;
+        self.line("}");
+        self.indent -= 1;
+        self.line("}");
+        Ok(())
+    }
+
+    fn match_stmt(
+        &mut self,
+        value: &Expr,
+        arms: &[MatchArm],
+        default: Option<&[Stmt]>,
+    ) -> Result<()> {
+        let v = self.expr(value)?;
+        let v = self.temp_value(&v);
+        let end = self.g.next_label();
+        for arm in arms {
+            let mut conds = Vec::new();
+            for pat in &arm.patterns {
+                match pat {
+                    Pattern::Wildcard => conds.push("1".to_string()),
+                    _ => {
+                        let lit = self.pattern_value(pat)?;
+                        conds.push(format!("amba_equal({}, {})", v, lit));
+                    }
+                }
+            }
+            self.line(format!("if ({}) {{", conds.join(" || ")));
+            self.indent += 1;
+            self.scopes.push(HashMap::new());
+            self.stmts(&arm.body)?;
+            self.scopes.pop();
+            self.line(format!("goto {};", end));
+            self.indent -= 1;
+            self.line("}");
+        }
+        if let Some(default) = default {
+            self.scopes.push(HashMap::new());
+            self.stmts(default)?;
+            self.scopes.pop();
+        }
+        self.line(format!("{}: ;", end));
+        Ok(())
+    }
+
+    fn pattern_value(&mut self, pat: &Pattern) -> Result<String> {
+        Ok(match pat {
+            Pattern::Null => "amba_null()".to_string(),
+            Pattern::Bool(b) => format!("amba_logika({})", if *b { 1 } else { 0 }),
+            Pattern::Int(n) => format!("amba_int({})", n),
+            Pattern::Float(f) => format!("amba_des({:?})", f),
+            Pattern::Text(s) => {
+                let id = self.g.intern(s);
+                format!("amba_teks_statis(&amba_s{})", id)
+            }
+            Pattern::Wildcard => "1".to_string(),
+        })
+    }
+
+    fn expr(&mut self, expr: &Expr) -> Result<String> {
+        let span = expr.span;
+        match &expr.kind {
+            ExprKind::Null => Ok("amba_null()".to_string()),
+            ExprKind::Bool(b) => Ok(format!("amba_logika({})", if *b { 1 } else { 0 })),
+            ExprKind::Int(n) => Ok(format!("amba_int({})", n)),
+            ExprKind::Float(f) => Ok(format!("amba_des({:?})", f)),
+            ExprKind::Text(s) => {
+                let id = self.g.intern(s);
+                Ok(format!("amba_teks_statis(&amba_s{})", id))
+            }
+            ExprKind::Ident(name) => self.ident_value(name, span),
+            ExprKind::This => {
+                if self.self_class.is_none() {
+                    Err(self.err(span, "'iki' mung kena ing njero metode"))
+                } else {
+                    Ok("self".to_string())
+                }
+            }
+            ExprKind::Array(items) => {
+                let arr = self.temp_value("amba_new_array()");
+                for item in items {
+                    let v = self.expr(item)?;
+                    self.line(format!("amba_push({}, {});", arr, v));
+                }
+                Ok(arr)
+            }
+            ExprKind::Object(entries) => {
+                let obj = self.temp_value("amba_new_object()");
+                for (key, value) in entries {
+                    let v = self.expr(value)?;
+                    self.line(format!(
+                        "amba_object_set({}, {}, {}, {});",
+                        obj,
+                        c_bytes_literal(key.as_bytes()),
+                        key.as_bytes().len(),
+                        v
+                    ));
+                }
+                Ok(obj)
+            }
+            ExprKind::Unary { op, expr } => {
+                let v = self.expr(expr)?;
+                let call = match op {
+                    UnOp::Neg => format!("amba_op_neg({})", v),
+                    UnOp::Pos => v,
+                    UnOp::Not => format!("amba_op_not({})", v),
+                    UnOp::BitNot => format!("amba_op_bitnot({})", v),
+                };
+                Ok(self.temp_value(&call))
+            }
+            ExprKind::Binary { op, left, right } => {
+                let l = self.expr(left)?;
+                let r = self.expr(right)?;
+                let call = match op {
+                    BinOp::Add => format!("amba_op_add({}, {})", l, r),
+                    BinOp::Sub => format!("amba_op_sub({}, {})", l, r),
+                    BinOp::Mul => format!("amba_op_mul({}, {})", l, r),
+                    BinOp::Div => format!("amba_op_div({}, {})", l, r),
+                    BinOp::Mod => format!("amba_op_mod({}, {})", l, r),
+                    BinOp::Pow => format!("amba_op_pow({}, {})", l, r),
+                    BinOp::Eq => format!("amba_op_eq({}, {})", l, r),
+                    BinOp::Ne => format!("amba_op_ne({}, {})", l, r),
+                    BinOp::Lt => format!("amba_op_lt({}, {})", l, r),
+                    BinOp::Le => format!("amba_op_le({}, {})", l, r),
+                    BinOp::Gt => format!("amba_op_gt({}, {})", l, r),
+                    BinOp::Ge => format!("amba_op_ge({}, {})", l, r),
+                    BinOp::BitAnd => format!("amba_op_band({}, {})", l, r),
+                    BinOp::BitOr => format!("amba_op_bor({}, {})", l, r),
+                    BinOp::BitXor => format!("amba_op_bxor({}, {})", l, r),
+                    BinOp::Shl => format!("amba_op_shl({}, {})", l, r),
+                    BinOp::Shr => format!("amba_op_shr({}, {})", l, r),
+                };
+                Ok(self.temp_value(&call))
+            }
+            ExprKind::Logical { op, left, right } => {
+                let l = self.expr(left)?;
+                let t = self.temp_value(&l);
+                self.line(format!("if (amba_truthy({})) {{", t));
+                self.indent += 1;
+                match op {
+                    LogicalOp::And => {
+                        let r = self.expr(right)?;
+                        self.line(format!("{} = amba_logika(amba_truthy({}));", t, r));
+                    }
+                    LogicalOp::Or => {
+                        self.line(format!("{} = amba_logika(1);", t));
+                    }
+                }
+                self.indent -= 1;
+                self.line("} else {");
+                self.indent += 1;
+                match op {
+                    LogicalOp::And => {
+                        self.line(format!("{} = amba_logika(0);", t));
+                    }
+                    LogicalOp::Or => {
+                        let r = self.expr(right)?;
+                        self.line(format!("{} = amba_logika(amba_truthy({}));", t, r));
+                    }
+                }
+                self.indent -= 1;
+                self.line("}");
+                Ok(t)
+            }
+            ExprKind::Assign { op, target, value } => self.assign(op, target, value, span),
+            ExprKind::Call { callee, args } => self.call(callee, args, span),
+            ExprKind::Index { object, index } => {
+                let o = self.expr(object)?;
+                let i = self.expr(index)?;
+                Ok(self.temp_value(&format!("amba_index_get({}, {})", o, i)))
+            }
+            ExprKind::Field { object, field } => self.field_value(object, field, span),
+            ExprKind::New { class, args } => self.new_expr(class, args, span),
+            ExprKind::SuperCall { args } => self.super_call(args, span),
+            ExprKind::SuperMethod { name, args } => self.super_method(name, args, span),
+            ExprKind::Cast {
+                expr,
+                target,
+                checked,
+            } => {
+                let v = self.expr(expr)?;
+                let ty = self.type_ref(target, span)?;
+                match ty.resolved {
+                    ResolvedType::Builtin(_) => Ok(self.temp_value(&format!(
+                        "amba_cast({}, {}, NULL, {})",
+                        v,
+                        c_string(&ty.display),
+                        if *checked { 1 } else { 0 }
+                    ))),
+                    ResolvedType::Class(key) => {
+                        let cid = *self
+                            .g
+                            .class_by_key
+                            .get(&key)
+                            .ok_or_else(|| self.err(span, "kelas ora ditemokake"))?;
+                        Ok(self.temp_value(&format!(
+                            "amba_cast({}, {}, &{}, {})",
+                            v,
+                            c_string(&ty.display),
+                            self.g.class_c_name(cid),
+                            if *checked { 1 } else { 0 }
+                        )))
+                    }
+                }
+            }
+            ExprKind::TypeOf(inner) => {
+                let v = self.expr(inner)?;
+                Ok(self.temp_value(&format!("amba_type_of({})", v)))
+            }
+            ExprKind::Await(inner) => {
+                let v = self.expr(inner)?;
+                Ok(self.temp_value(&format!("amba_await({})", v)))
+            }
+            ExprKind::Promise(inner) => {
+                let v = self.expr(inner)?;
+                Ok(self.temp_value(&format!("amba_promise_resolved({})", v)))
+            }
+            ExprKind::Address(inner) => {
+                let p = self.lvalue_pointer(inner)?;
+                Ok(self.temp_value(&format!("amba_pointer_cell({})", p)))
+            }
+            ExprKind::Deref(inner) => {
+                let v = self.expr(inner)?;
+                Ok(self.temp_value(&format!("amba_deref({})", v)))
+            }
+        }
+    }
+
+    fn ident_value(&mut self, name: &str, span: Span) -> Result<String> {
+        match self.lookup_value(name, span)? {
+            Some(ValueRef::Local(v)) => Ok(v.c_name),
+            Some(ValueRef::Global(v)) => Ok(v.c_name),
+            None => {
+                if self.g.program.is_import_alias(self.module, name) {
+                    return Err(self.err(
+                        span,
+                        format!("'{}' iku paket; gunakake {}.jeneng", name, name),
+                    ));
+                }
+                Err(self.err(span, format!("variabel '{}' ora ditemokake", name)))
+            }
+        }
+    }
+
+    fn field_value(&mut self, object: &Expr, field: &str, span: Span) -> Result<String> {
+        if let ExprKind::Ident(ns) = &object.kind {
+            if !self.has_value_name(ns)? {
+                if let Some(sym) = self.module_symbol(ns, field, span)? {
+                    return match sym {
+                        Symbol::Global { .. } => {
+                            let gref = self
+                                .global_ref(sym)?
+                                .ok_or_else(|| self.err(span, "global ora ditemokake"))?;
+                            Ok(gref.c_name)
+                        }
+                        _ => Err(self.err(
+                            span,
+                            format!("'{}.{}' dudu nilai", ns, field),
+                        )),
+                    };
+                }
+            }
+        }
+        let obj = self.expr(object)?;
+        let caller = self.caller_expr();
+        Ok(self.temp_value(&format!(
+            "amba_field_get({}, {}, {})",
+            obj,
+            c_string(field),
+            caller
+        )))
+    }
+
+    fn new_expr(&mut self, class: &str, args: &[Expr], span: Span) -> Result<String> {
+        let ty = self.type_ref(class, span)?;
+        let key = match ty.resolved {
+            ResolvedType::Class(key) => key,
+            ResolvedType::Builtin(_) => {
+                return Err(self.err(span, format!("'{}' dudu golongan", class)));
+            }
+        };
+        let cid = *self
+            .g
+            .class_by_key
+            .get(&key)
+            .ok_or_else(|| self.err(span, "golongan ora ditemokake"))?;
+        let mut argv = Vec::new();
+        for arg in args {
+            argv.push(self.expr(arg)?);
+        }
+        let argc = argv.len();
+        let arr = self.args_array(&argv);
+        let inst = self.temp_value(&format!(
+            "amba_new_instance(&{})",
+            self.g.class_c_name(cid)
+        ));
+        self.line(format!("{}({});", self.g.class_init_name(cid), inst));
+        self.line(format!(
+            "amba_construct({}, {}, {}, {});",
+            inst,
+            argc,
+            arr,
+            self.caller_expr()
+        ));
+        Ok(inst)
+    }
+
+    fn super_call(&mut self, args: &[Expr], span: Span) -> Result<String> {
+        let Some(cid) = self.self_class else {
+            return Err(self.err(span, "turunan() mung kena ing njero metode"));
+        };
+        if !self.is_constructor {
+            return Err(self.err(span, "turunan(...) mung kena ing konstruktor"));
+        }
+        let Some(parent) = self.g.classes[cid].parent else {
+            return Err(self.err(span, "kelas iki ora duwe kelas induk"));
+        };
+        let mut argv = Vec::new();
+        for arg in args {
+            argv.push(self.expr(arg)?);
+        }
+        let argc = argv.len();
+        let arr = self.args_array(&argv);
+        let self_expr = "self".to_string();
+        let parent_name = self.g.class_c_name(parent).to_string();
+        let caller = self.caller_expr();
+        Ok(self.temp_value(&format!(
+            "amba_construct_from({}, &{}, {}, {}, {})",
+            self_expr, parent_name, argc, arr, caller
+        )))
+    }
+
+    fn super_method(&mut self, name: &str, args: &[Expr], span: Span) -> Result<String> {
+        let Some(cid) = self.self_class else {
+            return Err(self.err(span, "turunan.metode() mung kena ing njero metode"));
+        };
+        let Some(parent) = self.g.classes[cid].parent else {
+            return Err(self.err(span, "kelas iki ora duwe kelas induk"));
+        };
+        let mut argv = Vec::new();
+        for arg in args {
+            argv.push(self.expr(arg)?);
+        }
+        let argc = argv.len();
+        let arr = self.args_array(&argv);
+        let parent_name = self.g.class_c_name(parent).to_string();
+        let caller = self.caller_expr();
+        Ok(self.temp_value(&format!(
+            "amba_method_call_from(self, &{}, {}, {}, {}, {})",
+            parent_name,
+            c_string(name),
+            argc,
+            arr,
+            caller
+        )))
+    }
+
+    fn args_array(&mut self, argv: &[String]) -> String {
+        if argv.is_empty() {
+            return "NULL".to_string();
+        }
+        let name = format!("a{}", self.g.next_temp());
+        self.line(format!("AmbaValue {}[{}];", name, argv.len()));
+        for (i, arg) in argv.iter().enumerate() {
+            self.line(format!("{}[{}] = {};", name, i, arg));
+        }
+        name
+    }
+
+    fn call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> Result<String> {
+        match &callee.kind {
+            ExprKind::Ident(name) => {
+                if let Some(result) = self.builtin_call(name, args, span)? {
+                    return Ok(result);
+                }
+                let sym = self
+                    .g
+                    .program
+                    .lookup_symbol(self.module, name)
+                    .map_err(|d| self.conv_err(span, d))?;
+                let Some(sym) = sym else {
+                    return Err(self.err(span, format!("fungsi '{}' ora ditemokake", name)));
+                };
+                match sym {
+                    Symbol::Function { .. } => self.direct_call(sym, args, span),
+                    _ => Err(self.err(span, format!("'{}' dudu fungsi", name))),
+                }
+            }
+            ExprKind::Field { object, field } => {
+                if let ExprKind::Ident(ns) = &object.kind {
+                    if !self.has_value_name(ns)? {
+                        if let Some(sym) = self.module_symbol(ns, field, span)? {
+                            return match sym {
+                                Symbol::Function { .. } => self.direct_call(sym, args, span),
+                                _ => Err(self.err(
+                                    span,
+                                    format!("'{}.{}' dudu fungsi", ns, field),
+                                )),
+                            };
+                        }
+                    }
+                }
+                let obj = self.expr(object)?;
+                let mut argv = Vec::new();
+                for arg in args {
+                    argv.push(self.expr(arg)?);
+                }
+                let argc = argv.len();
+                let arr = self.args_array(&argv);
+                Ok(self.temp_value(&format!(
+                    "amba_method_call({}, {}, {}, {}, {})",
+                    obj,
+                    c_string(field),
+                    argc,
+                    arr,
+                    self.caller_expr()
+                )))
+            }
+            _ => Err(self.err(span, "ekspresi iki ora bisa dipanggil")),
+        }
+    }
+
+    fn direct_call(&mut self, sym: Symbol, args: &[Expr], span: Span) -> Result<String> {
+        let func = self
+            .g
+            .program
+            .function(sym)
+            .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?
+            .clone();
+        if func.params.len() != args.len() {
+            return Err(self.err(
+                span,
+                format!(
+                    "fungsi '{}' butuh {} argumen, diwenehi {}",
+                    func.name,
+                    func.params.len(),
+                    args.len()
+                ),
+            ));
+        }
+        let fid = *self
+            .g
+            .func_by_item
+            .get(&(sym.module(), sym.item()))
+            .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?;
+        let c_name = self.g.functions[fid].c_name.clone();
+        let mut argv = Vec::new();
+        for arg in args {
+            argv.push(self.expr(arg)?);
+        }
+        let argc = argv.len();
+        let arr = self.args_array(&argv);
+        Ok(self.temp_value(&format!("{}({}, {})", c_name, argc, arr)))
+    }
+
+    fn builtin_call(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<Option<String>> {
+        let known = matches!(
+            name,
+            "omong"
+                | "raimu"
+                | "takon"
+                | "dawa"
+                | "dorong"
+                | "buang"
+                | "kunci"
+                | "sabar"
+                | "alokasi"
+                | "bebas"
+                | "tulis"
+        );
+        if !known {
+            return Ok(None);
+        }
+        let mut argv = Vec::new();
+        for arg in args {
+            argv.push(self.expr(arg)?);
+        }
+        let argc = argv.len();
+        let arity = |n: usize| -> Result<()> {
+            if argc != n {
+                Err(self.err(
+                    span,
+                    format!("{}() butuh {} argumen, diwenehi {}", name, n, argc),
+                ))
+            } else {
+                Ok(())
+            }
+        };
+        let result = match name {
+            "omong" => {
+                let arr = self.args_array(&argv);
+                self.temp_value(&format!("(amba_print({}, {}, 1), amba_null())", argc, arr))
+            }
+            "raimu" => {
+                let arr = self.args_array(&argv);
+                self.temp_value(&format!("(amba_print({}, {}, 0), amba_null())", argc, arr))
+            }
+            "takon" => {
+                if argc > 1 {
+                    return Err(self.err(span, "takon() butuh 0 utawa 1 argumen"));
+                }
+                let arr = self.args_array(&argv);
+                self.temp_value(&format!("amba_input({}, {})", argc, arr))
+            }
+            "dawa" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_len({})", argv[0]))
+            }
+            "dorong" => {
+                arity(2)?;
+                self.temp_value(&format!("amba_push({}, {})", argv[0], argv[1]))
+            }
+            "buang" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_pop({})", argv[0]))
+            }
+            "kunci" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_keys({})", argv[0]))
+            }
+            "sabar" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_sleep({})", argv[0]))
+            }
+            "alokasi" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_alokasi({})", argv[0]))
+            }
+            "bebas" => {
+                arity(1)?;
+                self.temp_value(&format!("amba_free_ptr({})", argv[0]))
+            }
+            "tulis" => {
+                arity(2)?;
+                self.temp_value(&format!("amba_write_ptr({}, {})", argv[0], argv[1]))
+            }
+            _ => unreachable!(),
+        };
+        Ok(Some(result))
+    }
+
+    fn assign(
+        &mut self,
+        op: &AssignOp,
+        target: &Expr,
+        value: &Expr,
+        span: Span,
+    ) -> Result<String> {
+        match &target.kind {
+            ExprKind::Ident(name) => {
+                let reference = self
+                    .lookup_value(name, target.span)?
+                    .ok_or_else(|| self.err(target.span, format!("variabel '{}' ora ditemokake", name)))?;
+                let (c_name, mutable, ty) = match reference {
+                    ValueRef::Local(v) => (v.c_name, v.mutable, v.type_ref),
+                    ValueRef::Global(v) => (v.c_name, v.mutable, v.type_ref),
+                };
+                if !mutable {
+                    return Err(self.err(target.span, format!("variabel '{}' iku saklek", name)));
+                }
+                let rhs = self.expr(value)?;
+                let new_val = if *op == AssignOp::Assign {
+                    rhs
+                } else {
+                    let current = self.temp_value(&c_name);
+                    self.binary_assign(op, &current, &rhs)
+                };
+                let t = self.temp_value(&new_val);
+                if let Some(ty) = &ty {
+                    self.emit_type_check(&t, ty, &format!("variabel '{}'", name))?;
+                }
+                self.line(format!("{} = {};", c_name, t));
+                Ok(t)
+            }
+            ExprKind::Index { object, index } => {
+                let obj = self.expr(object)?;
+                let idx = self.expr(index)?;
+                let rhs = self.expr(value)?;
+                let new_val = if *op == AssignOp::Assign {
+                    rhs
+                } else {
+                    let current = self.temp_value(&format!("amba_index_get({}, {})", obj, idx));
+                    self.binary_assign(op, &current, &rhs)
+                };
+                let t = self.temp_value(&new_val);
+                self.line(format!("amba_index_set({}, {}, {});", obj, idx, t));
+                Ok(t)
+            }
+            ExprKind::Field { object, field } => {
+                if let ExprKind::Ident(ns) = &object.kind {
+                    if !self.has_value_name(ns)? {
+                        if let Some(sym) = self.module_symbol(ns, field, span)? {
+                            if let Symbol::Global { .. } = sym {
+                                let gref = self
+                                    .global_ref(sym)?
+                                    .ok_or_else(|| self.err(span, "global ora ditemokake"))?;
+                                if !gref.mutable {
+                                    return Err(self.err(
+                                        span,
+                                        format!("'{}.{}' iku saklek", ns, field),
+                                    ));
+                                }
+                                let rhs = self.expr(value)?;
+                                let new_val = if *op == AssignOp::Assign {
+                                    rhs
+                                } else {
+                                    let current = self.temp_value(&gref.c_name);
+                                    self.binary_assign(op, &current, &rhs)
+                                };
+                                let t = self.temp_value(&new_val);
+                                if let Some(ty) = &gref.type_ref {
+                                    self.emit_type_check(
+                                        &t,
+                                        ty,
+                                        &format!("'{}.{}'", ns, field),
+                                    )?;
+                                }
+                                self.line(format!("{} = {};", gref.c_name, t));
+                                return Ok(t);
+                            }
+                        }
+                    }
+                }
+                let obj = self.expr(object)?;
+                let rhs = self.expr(value)?;
+                let caller = self.caller_expr();
+                let new_val = if *op == AssignOp::Assign {
+                    rhs
+                } else {
+                    let current = self.temp_value(&format!(
+                        "amba_field_get({}, {}, {})",
+                        obj,
+                        c_string(field),
+                        caller
+                    ));
+                    self.binary_assign(op, &current, &rhs)
+                };
+                let t = self.temp_value(&new_val);
+                self.line(format!(
+                    "amba_field_set({}, {}, {}, {});",
+                    obj,
+                    c_string(field),
+                    t,
+                    caller
+                ));
+                Ok(t)
+            }
+            _ => Err(self.err(span, "target assignment ora valid")),
+        }
+    }
+
+    fn binary_assign(&mut self, op: &AssignOp, left: &str, right: &str) -> String {
+        match op {
+            AssignOp::Add => format!("amba_op_add({}, {})", left, right),
+            AssignOp::Sub => format!("amba_op_sub({}, {})", left, right),
+            AssignOp::Mul => format!("amba_op_mul({}, {})", left, right),
+            AssignOp::Div => format!("amba_op_div({}, {})", left, right),
+            AssignOp::Mod => format!("amba_op_mod({}, {})", left, right),
+            AssignOp::Assign => unreachable!(),
+        }
+    }
+
+    fn lvalue_pointer(&mut self, expr: &Expr) -> Result<String> {
+        match &expr.kind {
+            ExprKind::Ident(name) => match self.lookup_value(name, expr.span)? {
+                Some(ValueRef::Local(v)) => Ok(format!("(AmbaValue*)&{}", v.c_name)),
+                Some(ValueRef::Global(v)) => Ok(format!("(AmbaValue*)&{}", v.c_name)),
+                None => Err(self.err(
+                    expr.span,
+                    format!("variabel '{}' ora ditemokake", name),
+                )),
+            },
+            ExprKind::Index { object, index } => {
+                let obj = self.expr(object)?;
+                let idx = self.expr(index)?;
+                Ok(self.temp_value(&format!("amba_index_cell({}, {})", obj, idx)))
+            }
+            ExprKind::Field { object, field } => {
+                if let ExprKind::Ident(ns) = &object.kind {
+                    if !self.has_value_name(ns)? {
+                        if let Some(Symbol::Global { .. }) = self.module_symbol(ns, field, expr.span)? {
+                            let sym = self
+                                .module_symbol(ns, field, expr.span)?
+                                .expect("global");
+                            let gref = self
+                                .global_ref(sym)?
+                                .ok_or_else(|| self.err(expr.span, "global ora ditemokake"))?;
+                            return Ok(format!("(AmbaValue*)&{}", gref.c_name));
+                        }
+                    }
+                }
+                let obj = self.expr(object)?;
+                let caller = self.caller_expr();
+                Ok(self.temp_value(&format!(
+                    "amba_field_cell({}, {}, {})",
+                    obj,
+                    c_string(field),
+                    caller
+                )))
+            }
+            _ => Err(self.err(expr.span, "alamat() butuh variabel, indeks, utawa field")),
+        }
+    }
+}
+
+fn stmt_has_try(stmt: &Stmt) -> bool {
+    match &stmt.kind {
+        StmtKind::Try { .. } => true,
+        StmtKind::Block(body) => body.iter().any(stmt_has_try),
+        StmtKind::If {
+            then_branch,
+            else_branch,
+            ..
+        } => {
+            then_branch.iter().any(stmt_has_try)
+                || else_branch.as_ref().map(|s| stmt_has_try(s)).unwrap_or(false)
+        }
+        StmtKind::While { body, .. } | StmtKind::DoUntil { body, .. } => {
+            body.iter().any(stmt_has_try)
+        }
+        StmtKind::Match { arms, default, .. } => {
+            arms.iter().any(|a| a.body.iter().any(stmt_has_try))
+                || default
+                    .as_ref()
+                    .map(|b| b.iter().any(stmt_has_try))
+                    .unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
+fn c_string(s: &str) -> String {
+    c_bytes_literal(s.as_bytes())
+}
+
+fn c_bytes_literal(bytes: &[u8]) -> String {
+    let mut out = String::from("\"");
+    for &b in bytes {
+        match b {
+            b'"' => out.push_str("\\\""),
+            b'\\' => out.push_str("\\\\"),
+            b'\n' => out.push_str("\\n"),
+            b'\r' => out.push_str("\\r"),
+            b'\t' => out.push_str("\\t"),
+            0x20..=0x7e => out.push(b as char),
+            _ => out.push_str(&format!("\\{:03o}", b)),
+        }
+    }
+    out.push('"');
+    out
+}
