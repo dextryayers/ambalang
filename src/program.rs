@@ -1,0 +1,676 @@
+use crate::ast::*;
+use crate::error::{Diag, Result};
+use crate::lexer::Lexer;
+use crate::parser;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ClassKey {
+    pub module: usize,
+    pub item: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Symbol {
+    Function { module: usize, item: usize },
+    Class { module: usize, item: usize },
+    Global { module: usize, item: usize },
+    Type { module: usize, item: usize },
+}
+
+impl Symbol {
+    pub fn module(&self) -> usize {
+        match self {
+            Symbol::Function { module, .. }
+            | Symbol::Class { module, .. }
+            | Symbol::Global { module, .. }
+            | Symbol::Type { module, .. } => *module,
+        }
+    }
+
+    pub fn item(&self) -> usize {
+        match self {
+            Symbol::Function { item, .. }
+            | Symbol::Class { item, .. }
+            | Symbol::Global { item, .. }
+            | Symbol::Type { item, .. } => *item,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuiltinType {
+    Angka,
+    Desimal,
+    Teks,
+    Logika,
+    Larik,
+    Objek,
+    Kosong,
+    Janji,
+    Penunjuk,
+}
+
+impl BuiltinType {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "angka" => Some(BuiltinType::Angka),
+            "desimal" => Some(BuiltinType::Desimal),
+            "teks" => Some(BuiltinType::Teks),
+            "logika" => Some(BuiltinType::Logika),
+            "larik" => Some(BuiltinType::Larik),
+            "objek" => Some(BuiltinType::Objek),
+            "kosong" => Some(BuiltinType::Kosong),
+            "janji" => Some(BuiltinType::Janji),
+            "penunjuk" => Some(BuiltinType::Penunjuk),
+            _ => None,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            BuiltinType::Angka => "angka",
+            BuiltinType::Desimal => "desimal",
+            BuiltinType::Teks => "teks",
+            BuiltinType::Logika => "logika",
+            BuiltinType::Larik => "larik",
+            BuiltinType::Objek => "objek",
+            BuiltinType::Kosong => "kosong",
+            BuiltinType::Janji => "janji",
+            BuiltinType::Penunjuk => "penunjuk",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum ResolvedType {
+    Builtin(BuiltinType),
+    Class(ClassKey),
+}
+
+#[derive(Debug)]
+pub struct ImportBinding {
+    pub alias: String,
+    pub target: usize,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct ModuleData {
+    pub path: PathBuf,
+    pub package: String,
+    pub ast: ModuleAst,
+    pub imports: Vec<ImportBinding>,
+    pub symbols: HashMap<String, Symbol>,
+    pub exports: HashMap<String, Symbol>,
+    pub loading: bool,
+}
+
+pub struct Program {
+    pub modules: Vec<ModuleData>,
+    pub main: usize,
+    pub order: Vec<usize>,
+}
+
+pub fn load_program(path: &Path) -> Result<Program> {
+    let mut loader = Loader {
+        modules: Vec::new(),
+        by_path: HashMap::new(),
+        stack: Vec::new(),
+    };
+    let main = loader.load_file(path)?;
+    let mut program = Program {
+        modules: loader.modules,
+        main,
+        order: Vec::new(),
+    };
+    program.finalize()?;
+    Ok(program)
+}
+
+struct Loader {
+    modules: Vec<ModuleData>,
+    by_path: HashMap<PathBuf, usize>,
+    stack: Vec<usize>,
+}
+
+impl Loader {
+    fn load_file(&mut self, path: &Path) -> Result<usize> {
+        let canon = std::fs::canonicalize(path).map_err(|e| {
+            Diag::new(format!(
+                "ora bisa mbukak '{}': {}",
+                path.display(),
+                e
+            ))
+        })?;
+        if let Some(&id) = self.by_path.get(&canon) {
+            if self.modules[id].loading {
+                let mut chain: Vec<String> = self
+                    .stack
+                    .iter()
+                    .map(|&m| self.modules[m].path.display().to_string())
+                    .collect();
+                chain.push(canon.display().to_string());
+                return Err(Diag::new(format!("impor siklus: {}", chain.join(" -> "))));
+            }
+            return Ok(id);
+        }
+
+        let source = std::fs::read_to_string(&canon)
+            .map_err(|e| Diag::new(format!("ora bisa maca '{}': {}", canon.display(), e)))?;
+        let tokens = Lexer::new(&source)
+            .tokenize()
+            .map_err(|d| d.with_path(&canon))?;
+        let mut ast = parser::parse_program(tokens).map_err(|d| d.with_path(&canon))?;
+        ast.path = canon.clone();
+
+        let package = if let Some(pkg) = &ast.package {
+            pkg.name.clone()
+        } else {
+            sanitize_package(&canon)
+        };
+
+        let mut import_specs = Vec::new();
+        for item in &ast.items {
+            if let ItemKind::Import(imp) = &item.kind {
+                import_specs.push((imp.path.clone(), imp.alias.clone(), imp.span));
+            }
+        }
+
+        let id = self.modules.len();
+        self.by_path.insert(canon.clone(), id);
+        self.modules.push(ModuleData {
+            path: canon.clone(),
+            package,
+            ast,
+            imports: Vec::new(),
+            symbols: HashMap::new(),
+            exports: HashMap::new(),
+            loading: true,
+        });
+        self.stack.push(id);
+
+        for (raw_path, alias, span) in import_specs {
+            let mut full = if Path::new(&raw_path).is_absolute() {
+                PathBuf::from(&raw_path)
+            } else {
+                canon
+                    .parent()
+                    .unwrap_or_else(|| Path::new("."))
+                    .join(&raw_path)
+            };
+            if full.extension().is_none() {
+                full.set_extension("amb");
+            }
+            let target = self
+                .load_file(&full)
+                .map_err(|d| d.with_path(&canon).with_span(span))?;
+            let alias = alias.unwrap_or_else(|| self.modules[target].package.clone());
+            if let Some(existing) = self.modules[id]
+                .imports
+                .iter()
+                .find(|b| b.alias == alias)
+            {
+                return Err(Diag::at(
+                    span,
+                    format!(
+                        "alias impor '{}' wis dipakai kanggo '{}'",
+                        alias,
+                        self.modules[existing.target].package
+                    ),
+                )
+                .with_path(&canon));
+            }
+            self.modules[id].imports.push(ImportBinding {
+                alias,
+                target,
+                span,
+            });
+        }
+
+        self.stack.pop();
+        self.modules[id].loading = false;
+        Ok(id)
+    }
+}
+
+fn sanitize_package(path: &Path) -> String {
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "modul".to_string());
+    let mut out = String::new();
+    for c in stem.chars() {
+        if c.is_ascii_alphanumeric() || c == '_' {
+            out.push(c);
+        } else {
+            out.push('_');
+        }
+    }
+    if out.is_empty() {
+        out.push_str("modul");
+    }
+    if out.chars().next().unwrap().is_ascii_digit() {
+        out.insert(0, '_');
+    }
+    out
+}
+
+impl Program {
+    fn finalize(&mut self) -> Result<()> {
+        let mut packages: HashMap<String, usize> = HashMap::new();
+        for (mid, module) in self.modules.iter().enumerate() {
+            if let Some(prev) = packages.insert(module.package.clone(), mid) {
+                return Err(Diag::new(format!(
+                    "paket '{}' dipakai dening '{}' lan '{}'",
+                    module.package,
+                    self.modules[prev].path.display(),
+                    module.path.display()
+                ))
+                .with_path(&module.path));
+            }
+        }
+
+        for mid in 0..self.modules.len() {
+            let mut found: Vec<(String, Symbol, Span, bool)> = Vec::new();
+            for (idx, item) in self.modules[mid].ast.items.iter().enumerate() {
+                match &item.kind {
+                    ItemKind::Function(f) => found.push((
+                        f.name.clone(),
+                        Symbol::Function { module: mid, item: idx },
+                        f.span,
+                        item.exported,
+                    )),
+                    ItemKind::Class(c) => found.push((
+                        c.name.clone(),
+                        Symbol::Class { module: mid, item: idx },
+                        c.span,
+                        item.exported,
+                    )),
+                    ItemKind::TypeAlias(t) => found.push((
+                        t.name.clone(),
+                        Symbol::Type { module: mid, item: idx },
+                        t.span,
+                        item.exported,
+                    )),
+                    ItemKind::Stmt(Stmt {
+                        kind: StmtKind::VarDecl { name, .. },
+                        span,
+                    }) => found.push((
+                        name.clone(),
+                        Symbol::Global { module: mid, item: idx },
+                        *span,
+                        item.exported,
+                    )),
+                    _ => {}
+                }
+            }
+            let mut symbols = HashMap::new();
+            let mut exports = HashMap::new();
+            for (name, sym, span, exported) in found {
+                if let Some(_prev) = symbols.insert(name.clone(), sym) {
+                    return Err(Diag::at(span, format!("jeneng '{}' dobel ing modul", name))
+                        .with_path(&self.modules[mid].path));
+                }
+                if exported {
+                    exports.insert(name, sym);
+                }
+            }
+            self.modules[mid].symbols = symbols;
+            self.modules[mid].exports = exports;
+        }
+
+        self.validate()?;
+        self.order = self.compute_order()?;
+        Ok(())
+    }
+
+    pub fn module_path(&self, mid: usize) -> &Path {
+        &self.modules[mid].path
+    }
+
+    pub fn package(&self, mid: usize) -> &str {
+        &self.modules[mid].package
+    }
+
+    pub fn item(&self, mid: usize, idx: usize) -> &Item {
+        &self.modules[mid].ast.items[idx]
+    }
+
+    pub fn function(&self, sym: Symbol) -> Option<&Function> {
+        match sym {
+            Symbol::Function { module, item } => match &self.modules[module].ast.items[item].kind {
+                ItemKind::Function(f) => Some(f),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    pub fn class(&self, key: ClassKey) -> Option<&Class> {
+        match &self.modules[key.module].ast.items[key.item].kind {
+            ItemKind::Class(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    pub fn class_from_symbol(&self, sym: Symbol) -> Option<ClassKey> {
+        match sym {
+            Symbol::Class { module, item } => Some(ClassKey { module, item }),
+            _ => None,
+        }
+    }
+
+    pub fn global(&self, sym: Symbol) -> Option<(&str, bool, Option<&str>, Span)> {
+        match sym {
+            Symbol::Global { module, item } => {
+                if let ItemKind::Stmt(Stmt {
+                    kind:
+                        StmtKind::VarDecl {
+                            mutable,
+                            name,
+                            type_ann,
+                            ..
+                        },
+                    span,
+                }) = &self.modules[module].ast.items[item].kind
+                {
+                    Some((name, *mutable, type_ann.as_deref(), *span))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        }
+    }
+
+    pub fn lookup_symbol(&self, module: usize, name: &str) -> Result<Option<Symbol>> {
+        if let Some(sym) = self.modules[module].symbols.get(name) {
+            return Ok(Some(*sym));
+        }
+        let mut hits = Vec::new();
+        for imp in &self.modules[module].imports {
+            if let Some(sym) = self.modules[imp.target].exports.get(name) {
+                hits.push((imp.alias.clone(), *sym));
+            }
+        }
+        if hits.len() > 1 {
+            let names: Vec<String> = hits.iter().map(|(a, _)| a.clone()).collect();
+            return Err(Diag::new(format!(
+                "jeneng '{}' ambigu, ditemokake ing paket: {}",
+                name,
+                names.join(", ")
+            )));
+        }
+        Ok(hits.first().map(|(_, s)| *s))
+    }
+
+    pub fn resolve_qualified(
+        &self,
+        module: usize,
+        namespace: &str,
+        name: &str,
+    ) -> Result<Option<Symbol>> {
+        let Some(binding) = self.modules[module]
+            .imports
+            .iter()
+            .find(|b| b.alias == namespace)
+        else {
+            return Ok(None);
+        };
+        if let Some(sym) = self.modules[binding.target].exports.get(name) {
+            return Ok(Some(*sym));
+        }
+        Err(Diag::new(format!(
+            "paket '{}' ora ngekspor '{}'",
+            namespace, name
+        )))
+    }
+
+    pub fn is_import_alias(&self, module: usize, name: &str) -> bool {
+        self.modules[module]
+            .imports
+            .iter()
+            .any(|b| b.alias == name)
+    }
+
+    pub fn resolve_type(&self, module: usize, name: &str) -> Result<ResolvedType> {
+        self.resolve_type_inner(module, name, &mut HashSet::new())
+    }
+
+    fn resolve_type_inner(
+        &self,
+        module: usize,
+        name: &str,
+        visiting: &mut HashSet<(usize, usize)>,
+    ) -> Result<ResolvedType> {
+        if let Some((ns, rest)) = name.split_once('.') {
+            if rest.contains('.') {
+                return Err(Diag::new(format!("path tipe '{}' ora didhukung", name)));
+            }
+            let Some(binding) = self.modules[module]
+                .imports
+                .iter()
+                .find(|b| b.alias == ns)
+            else {
+                return Err(Diag::new(format!("paket '{}' ora dingerteni", ns)));
+            };
+            let Some(sym) = self.modules[binding.target].exports.get(rest) else {
+                return Err(Diag::new(format!(
+                    "paket '{}' ora ngekspor tipe '{}'",
+                    ns, rest
+                )));
+            };
+            return self.resolve_type_symbol(*sym, visiting);
+        }
+        if let Some(b) = BuiltinType::from_name(name) {
+            return Ok(ResolvedType::Builtin(b));
+        }
+        let Some(sym) = self.lookup_symbol(module, name)? else {
+            return Err(Diag::new(format!("tipe '{}' ora dingerteni", name)));
+        };
+        self.resolve_type_symbol(sym, visiting)
+    }
+
+    fn resolve_type_symbol(
+        &self,
+        sym: Symbol,
+        visiting: &mut HashSet<(usize, usize)>,
+    ) -> Result<ResolvedType> {
+        match sym {
+            Symbol::Class { module, item } => Ok(ResolvedType::Class(ClassKey { module, item })),
+            Symbol::Type { module, item } => {
+                let key = (module, item);
+                if !visiting.insert(key) {
+                    return Err(Diag::new("siklus alias tipe"));
+                }
+                let alias = match &self.modules[module].ast.items[item].kind {
+                    ItemKind::TypeAlias(t) => t,
+                    _ => return Err(Diag::new("simbol dudu tipe")),
+                };
+                let r = self.resolve_type_inner(module, &alias.target, visiting);
+                visiting.remove(&key);
+                r
+            }
+            _ => Err(Diag::new("simbol iki dudu tipe")),
+        }
+    }
+
+    fn validate(&self) -> Result<()> {
+        for mid in 0..self.modules.len() {
+            for item in &self.modules[mid].ast.items {
+                if let ItemKind::TypeAlias(alias) = &item.kind {
+                    self.resolve_type(mid, &alias.name)
+                        .map_err(|d| d.with_span(alias.span).with_path(&self.modules[mid].path))?;
+                }
+            }
+        }
+
+        let mut done = HashSet::new();
+        for mid in 0..self.modules.len() {
+            for (idx, item) in self.modules[mid].ast.items.iter().enumerate() {
+                if let ItemKind::Class(class) = &item.kind {
+                    let mut visiting = HashSet::new();
+                    self.validate_class(
+                        ClassKey { module: mid, item: idx },
+                        &mut visiting,
+                        &mut done,
+                    )
+                    .map_err(|d| d.with_span(class.span).with_path(&self.modules[mid].path))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_class(
+        &self,
+        key: ClassKey,
+        visiting: &mut HashSet<ClassKey>,
+        done: &mut HashSet<ClassKey>,
+    ) -> Result<()> {
+        if done.contains(&key) {
+            return Ok(());
+        }
+        if !visiting.insert(key) {
+            return Err(Diag::new("siklus warisan kelas"));
+        }
+        let class = self
+            .class(key)
+            .ok_or_else(|| Diag::new("kelas ora ditemokake"))?;
+
+        if let Some(parent_name) = &class.parent {
+            match self.resolve_type(key.module, parent_name)? {
+                ResolvedType::Class(parent) => {
+                    self.validate_class(parent, visiting, done)?;
+                }
+                ResolvedType::Builtin(_) => {
+                    return Err(Diag::new(format!(
+                        "kelas '{}' ora bisa warisan saka tipe dhasar '{}'",
+                        class.name, parent_name
+                    )));
+                }
+            }
+        }
+
+        let mut own = HashMap::new();
+        for field in &class.fields {
+            if let Some(_prev) = own.insert(field.name.clone(), field.span) {
+                return Err(Diag::at(
+                    field.span,
+                    format!("field '{}' dobel ing kelas '{}'", field.name, class.name),
+                ));
+            }
+            if let Some(t) = &field.type_ann {
+                self.resolve_type(key.module, t)?;
+            }
+        }
+
+        let mut ancestor = self.class_ancestor_fields(key)?;
+        for field in &class.fields {
+            if let Some(_span) = ancestor.remove(&field.name) {
+                return Err(Diag::at(
+                    field.span,
+                    format!(
+                        "field '{}' wis ana ing kelas induk; ora kena dideleng maneh",
+                        field.name
+                    ),
+                ));
+            }
+        }
+
+        for method in &class.methods {
+            for param in &method.params {
+                if let Some(t) = &param.type_ann {
+                    self.resolve_type(key.module, t)?;
+                }
+            }
+            if let Some(t) = &method.ret_type {
+                self.resolve_type(key.module, t)?;
+            }
+        }
+
+        visiting.remove(&key);
+        done.insert(key);
+        Ok(())
+    }
+
+    fn class_parent_key(&self, key: ClassKey) -> Result<Option<ClassKey>> {
+        let class = self
+            .class(key)
+            .ok_or_else(|| Diag::new("kelas ora ditemokake"))?;
+        let Some(name) = &class.parent else {
+            return Ok(None);
+        };
+        match self.resolve_type(key.module, name)? {
+            ResolvedType::Class(parent) => Ok(Some(parent)),
+            ResolvedType::Builtin(_) => Err(Diag::new(format!(
+                "induk kelas '{}' dudu kelas",
+                name
+            ))),
+        }
+    }
+
+    fn class_ancestor_fields(&self, key: ClassKey) -> Result<HashMap<String, Span>> {
+        let mut out = HashMap::new();
+        let mut cur = self.class_parent_key(key)?;
+        let mut guard = HashSet::new();
+        while let Some(parent) = cur {
+            if !guard.insert(parent) {
+                return Err(Diag::new("siklus warisan kelas"));
+            }
+            let class = self
+                .class(parent)
+                .ok_or_else(|| Diag::new("kelas induk ora ditemokake"))?;
+            for field in &class.fields {
+                out.entry(field.name.clone()).or_insert(field.span);
+            }
+            cur = self.class_parent_key(parent)?;
+        }
+        Ok(out)
+    }
+
+    pub fn class_ancestors(&self, key: ClassKey) -> Result<Vec<ClassKey>> {
+        let mut out = Vec::new();
+        let mut cur = self.class_parent_key(key)?;
+        let mut guard = HashSet::new();
+        while let Some(parent) = cur {
+            if !guard.insert(parent) {
+                return Err(Diag::new("siklus warisan kelas"));
+            }
+            out.push(parent);
+            cur = self.class_parent_key(parent)?;
+        }
+        Ok(out)
+    }
+
+    pub fn is_subclass(&self, child: ClassKey, base: ClassKey) -> Result<bool> {
+        if child == base {
+            return Ok(true);
+        }
+        Ok(self.class_ancestors(child)?.contains(&base))
+    }
+
+    fn compute_order(&self) -> Result<Vec<usize>> {
+        let n = self.modules.len();
+        let mut state = vec![0u8; n];
+        let mut order = Vec::new();
+        fn visit(program: &Program, mid: usize, state: &mut [u8], order: &mut Vec<usize>) -> Result<()> {
+            match state[mid] {
+                1 => return Err(Diag::new("siklus impor")),
+                2 => return Ok(()),
+                _ => {}
+            }
+            state[mid] = 1;
+            for imp in &program.modules[mid].imports {
+                visit(program, imp.target, state, order)?;
+            }
+            state[mid] = 2;
+            order.push(mid);
+            Ok(())
+        }
+        visit(self, self.main, &mut state, &mut order)?;
+        Ok(order)
+    }
+}

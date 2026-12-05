@@ -32,6 +32,13 @@ impl Diag {
         }
         self
     }
+
+    pub fn with_span(mut self, span: Span) -> Self {
+        if self.span.is_none() {
+            self.span = Some(span);
+        }
+        self
+    }
 }
 
 impl fmt::Display for Diag {
