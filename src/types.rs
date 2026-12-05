@@ -611,7 +611,6 @@ impl<'a> Checker<'a> {
         }
         match (from, to) {
             (Ty::Null, Ty::Kosong) => true,
-            (Ty::Angka, Ty::Desimal) => true,
             (Ty::Larik(a), Ty::Larik(b)) => self.compatible(a, b) || self.compatible(b, a),
             (Ty::Janji(a), Ty::Janji(b)) => self.compatible(a, b) || self.compatible(b, a),
             (Ty::Instance(child), Ty::Instance(parent)) => {

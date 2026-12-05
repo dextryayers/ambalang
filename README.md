@@ -1,53 +1,893 @@
-# Ambalang
+<p align="center">
+  <img src="public/logo.png" alt="Ambalang logo" width="200">
+</p>
 
-Bahasa pemrograman Javanesque dengan parser dan grammar sendiri, type checker
-statis, pemeriksaan pinjaman, dan backend C serta WGSL.
+<h1 align="center">Ambalang</h1>
 
-## Panggunaan
+<p align="center">
+  <em>A Javanesque programming language with its own grammar, static type inference,
+  borrow-inspired memory safety, and C and WGSL backends.</em>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#language-tour">Language</a> ·
+  <a href="#type-system">Types</a> ·
+  <a href="#memory-and-borrowing">Memory</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#wgsl-backend">WGSL</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
+
+---
+
+> **Status:** early-stage compiler and runtime. Ambalang is suitable for
+> language experiments, compiler research, and small programs. It is not yet
+> production-ready.
+
+## Why Ambalang?
+
+Ambalang explores a simple question: can a language feel culturally distinct
+without sacrificing the properties programmers expect from a serious tool?
+
+Its answer is a small, statically checked language with:
+
+- a **minimal reserved vocabulary** and user-shadowable built-ins;
+- an **unambiguous grammar** with no hyphen-fused keywords;
+- **local type inference** instead of mandatory annotations;
+- **borrow-checked references** and explicit opt-in for raw pointers;
+- a **self-contained C backend** and a **numeric WGSL backend**;
+- a runtime and compiler that are easy to read, test, and extend.
+
+The name and vocabulary are inspired by Javanese. The implementation does not
+depend on C for its syntax: Ambalang has its own lexer, parser, AST, precedence
+rules, module loader, type checker, and borrow checker.
+
+## At a Glance
+
+| Property | Value |
+| --- | --- |
+| Compiler | Rust (edition 2021) |
+| Runtime | C11 with pthreads and libm |
+| Native backend | C, compiled with `cc` |
+| GPU backend | WGSL for a numeric compute subset |
+| Typing | Static checking with inference and gradual `Unknown` |
+| Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
+| Module system | Packages, imports, aliases, exports, cycle detection |
+| Object model | Classes, inheritance, constructors, access modifiers |
+| Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
+| Concurrency | Promise values backed by pthreads |
+| License | MIT, as declared in `Cargo.toml` |
+
+## Design Principles
+
+### 1. Reserve only what the grammar needs
+
+Keywords are syntax, not a list of every useful word. Built-in functions such
+as `omong`, `dawa`, and `dorong`, and primitive type names such as `angka` and
+`teks`, remain valid variable names. Resolution prefers user symbols, so a user
+function named `dawa` shadows the built-in.
+
+`src/lang.rs` is the single source of truth for this vocabulary.
+
+### 2. Make ambiguity impossible
+
+`lekora` and `nekora` are single identifiers for `else if` and `else`. The
+lexer never fuses `lek-ora` into a keyword, and `-` is always subtraction.
+
+### 3. Infer locally, check globally
+
+`muwani umur = 20` is inferred as `angka`. Annotations are optional, but every
+annotation that exists is enforced. Unannotated parameters are gradual
+(`Unknown`) rather than silently dynamic everywhere.
+
+### 4. Borrow before reaching for pointers
+
+Safe references use `pinjam` and `pinjam muwani`. Raw pointers, raw memory, and
+manual frees require an explicit `baku` block. Heap values are managed by the
+runtime; references are checked for aliasing, mutation, and lifetime conflicts.
+
+### 5. Own the grammar
+
+The C backend is a target, not a parser. Ambalang defines its own tokens,
+precedence, statements, declarations, and diagnostics. The same front end drives
+both the C and WGSL backends.
+
+## Requirements
+
+- **Rust:** stable toolchain with edition 2021 support. Tested with Rust 1.85.
+- **C compiler:** `cc` (GCC or Clang) with GNU C11 support.
+- **System libraries:** pthreads and libm.
+- **Platform:** Linux is the primary target.
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install build-essential
+```
+
+No external Rust crates are required.
+
+## Installation
+
+```sh
+git clone <repository-url> ambalang
+cd ambalang
+cargo build --release
+```
+
+The compiler is produced at:
+
+```text
+target/release/ambalang
+```
+
+Install it into Cargo's binary directory:
+
+```sh
+cargo install --path .
+```
+
+Verify:
+
+```sh
+ambalang version
+ambalang help
+```
+
+## Quick Start
+
+Create `hello.amb`:
+
+```amb
+omong("Halo, ambalang!");
+```
+
+Run it:
+
+```sh
+ambalang run hello.amb
+```
+
+```text
+Halo, ambalang!
+```
+
+Build a native executable:
+
+```sh
+ambalang build hello.amb -o hello
+./hello
+```
+
+Inspect the generated C:
+
+```sh
+ambalang emit-c hello.amb > hello.c
+```
+
+Generate WGSL from a numeric function:
+
+```sh
+ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
+```
+
+## Command Surface
+
+```text
+ambalang run <berkas.amb> [--] [argumen...]
+ambalang build <berkas.amb> [-o <output>]
+ambalang check <berkas.amb>
+ambalang emit-c <berkas.amb> [-o <output>]
+ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
+ambalang version
+ambalang help
+```
+
+| Command | Purpose |
+| --- | --- |
+| `run` | Compiles to a temporary executable and runs it. Arguments after `--` are forwarded to the program. |
+| `build` | Produces an executable. Without `-o`, the output is placed beside the source using the source stem. |
+| `check` | Runs the full front end, then checks the generated C with the C compiler. |
+| `emit-c` | Writes the self-contained C program to stdout or a file. |
+| `emit-wgsl` | Emits WGSL for the supported numeric subset. `--fungsi` selects one entry point. |
+| `version` | Prints the compiler version. |
+| `help` | Prints command help. |
+
+The C backend honors `CC`:
+
+```sh
+CC=clang ambalang build hello.amb
+```
+
+## Language Tour
+
+### Lexical Foundations
+
+```amb
+// line comment
+# also a line comment
+/* block comment */
+```
+
+Statements are separated by optional semicolons. Blocks use braces.
+
+### Bindings and Types
+
+```amb
+muwani umur = 20;           // mutable, inferred as angka
+saklek jeneng = "Amba";     // immutable
+muwani skor: desimal = 3.5; // explicit annotation
+```
+
+- `muwani` declares a mutable binding.
+- `saklek` declares an immutable binding and requires an initializer.
+- Type annotations follow `:`.
+
+| Type | Meaning |
+| --- | --- |
+| `angka` | Integer |
+| `desimal` | Floating point |
+| `teks` | Text |
+| `logika` | Boolean |
+| `larik` | Array |
+| `objek` | Object/map |
+| `kosong` | Null/unit |
+| `janji` | Promise |
+| `penunjuk` | Raw pointer |
+| `pinjaman` | Borrowed reference |
+
+```amb
+muwani a = 42;
+muwani b = 3.14;
+muwani c = "teks";
+muwani d = iyo;
+muwani e = ora;
+muwani f = kosong;
+```
+
+### Operators
+
+```text
++  -  *  /  %  **
+== != <  <= >  >=
+&& ||
+&  |  ^  << >>
+!  ~
+=  += -= *= /= %=
+.. ..=
+|>
+```
+
+- `..` is an exclusive range; `..=` is inclusive.
+- `|>` pipes a value into a call.
+- `ing` tests membership: `2 ing xs`, `"mul" ing "ambalang"`.
+
+### Functions
+
+```amb
+gawe pinggih(n: angka): angka {
+    balek n * 2;
+}
+
+gawe salam(jeneng: teks): teks {
+    balek "Halo, " + jeneng;
+}
+```
+
+`balek` returns a value. Parameter and return annotations are optional;
+unannotated return types are inferred from returned expressions where possible.
+
+### Control Flow
+
+```amb
+nek x > 10 {
+    omong("gedhe");
+} lekora x > 5 {
+    omong("sedhengan");
+} nekora {
+    omong("cilik");
+}
+```
+
+```amb
+muwani i = 0;
+muter i < 5 {
+    i += 1;
+}
+
+nganti i >= 3 {
+    i += 1;
+}
+
+kanggo x ing [10, 20, 30] {
+    omong(x);
+}
+
+kanggo i, x ing [10, 20, 30] {
+    omong(i + ": " + x);
+}
+```
+
+- `muter` is a while loop.
+- `nganti` is a do-until loop.
+- `kanggo` iterates arrays, text, objects, or ranges.
+- `mandek` breaks; `skip` continues.
+
+Pattern matching:
+
+```amb
+cocok x {
+    nalika 1 {
+        omong("siji");
+    }
+    nalika 2, 3 {
+        omong("loro utawa telu");
+    }
+    nalika kosong {
+        omong("kosong");
+    }
+    nekora {
+        omong("liya");
+    }
+}
+```
+
+### Collections, Slices, and Ranges
+
+```amb
+muwani xs = [1, 2, 3];
+dorong(xs, 4);
+omong(xs[0]);
+omong(dawa(xs));
+omong(xs[1..3]);
+omong(xs[..=1]);
+omong(xs[2..]);
+
+muwani o = {jeneng: "Amba", umur: 3};
+omong(o.jeneng);
+omong(o["umur"]);
+o.umur = 4;
+
+kanggo n ing 1..=3 {
+    omong(n);
+}
+```
+
+### Classes
+
+```amb
+golongan Kewan {
+    umum muwani jeneng: teks = "?";
+    umum saklek kaki: angka = 4;
+    pribadi muwani rahasia: teks = "diam";
+
+    umum gawe anyar(j: teks) {
+        iki.jeneng = j;
+    }
+
+    umum gawe suara(): teks {
+        balek iki.jeneng + " nggawe swara";
+    }
+}
+
+golongan Kucing warisan Kewan {
+    umum muwani warna: teks = "ireng";
+
+    umum gawe anyar(j: teks, w: teks) {
+        turunan(j);
+        iki.warna = w;
+    }
+
+    umum gawe suara(): teks {
+        balek iki.jeneng + " ngeong";
+    }
+}
+
+muwani k = anyar Kucing("Tom", "abu");
+omong(k.suara());
+omong(k.warna);
+```
+
+- `golongan` declares a class.
+- `warisan` expresses inheritance.
+- `anyar` is the constructor; `iki` is `this`; `turunan` is `super`.
+- Access modifiers: `umum`, `pribadi`, `terlindungi`.
+
+### Modules
+
+`pustaka/math.amb`:
+
+```amb
+paket math;
+
+ekspor saklek jawaban = 42;
+
+ekspor gawe pinggih(n: angka): angka {
+    balek n * 2;
+}
+
+gawe rahasia(): angka {
+    balek 99;
+}
+```
+
+Main file:
+
+```amb
+impor "pustaka/math.amb" minangka mt;
+
+omong(mt.jawaban);
+omong(mt.pinggih(21));
+```
+
+- `paket` names a module.
+- `impor` loads a file; `minangka` assigns an alias.
+- `ekspor` exposes declarations.
+- Import cycles and duplicate package names are rejected.
+
+### Errors and Async
+
+```amb
+coba {
+    omong("awal");
+    ambyar("rusak saka program");
+} tangkep e {
+    omong("ketangkep: " + e);
+} akhir {
+    omong("akhir wis mlaku");
+}
+```
+
+```amb
+barengan gawe kerja(n: angka): angka {
+    sabar(30);
+    balek n * 2;
+}
+
+muwani p = kerja(21);
+omong("asil: " + enteni p);
+
+muwani q = janji(5);
+omong("jenis: " + opo p);
+```
+
+- `coba` protects a block; `tangkep` catches; `akhir` cleans up.
+- `ambyar` throws; `mumet` raises a fatal error.
+- `barengan gawe` declares an async function.
+- `enteni` awaits a promise; `janji(value)` wraps a resolved value.
+- The runtime implements promises with pthreads, not a full async scheduler.
+
+### Memory and Borrowing
+
+Safe references:
+
+```amb
+muwani x = 10;
+{
+    muwani p = pinjam x;
+    omong(referensi p);
+}
+
+{
+    muwani q = pinjam muwani x;
+    tulis(q, 20);
+    omong(referensi q);
+}
+omong(x);
+```
+
+Raw pointers are explicit:
+
+```amb
+muwani x = 1;
+baku {
+    muwani p = alamat x;
+    tulis(p, 2);
+    omong(referensi p);
+}
+omong(x);
+```
+
+- `pinjam x` creates a shared borrow.
+- `pinjam muwani x` creates an exclusive borrow.
+- `referensi p` dereferences a borrow or raw pointer.
+- `tulis(p, value)` writes through a mutable borrow or raw pointer.
+- `alamat x` takes a raw address.
+- `alokasi(n)` and `bebas(p)` manage raw memory.
+- Raw-pointer operations require `baku`.
+
+## Type System
+
+Ambalang checks types statically, with inference and one deliberate gradual
+escape hatch.
+
+### Inference
+
+- Local variables infer their type from the initializer.
+- Once inferred, the type is fixed. Assigning text to an `angka` variable is an
+  error.
+- Array literals join their element types. An empty array starts as
+  `larik<Unknown>`.
+- Function return types are collected from `balek` expressions when no
+  annotation is present.
+- Unannotated parameters are `Unknown`, compatible with every type. Call-site
+  annotations and body usage still constrain them.
+
+### Compatibility
+
+- `Unknown` is compatible with all types.
+- `kosong` is distinct from `angka`, `teks`, and class types.
+- A subclass instance is compatible with its ancestor type.
+- Arrays and promises compare element types.
+- A mutable borrow can be used where a shared borrow is expected; the reverse
+  is rejected.
+
+### What the Checker Validates
+
+- Initializers and assignments.
+- Function and method arity and argument types.
+- Constructor arguments.
+- Return values.
+- Field and method lookup through inheritance.
+- Array indexing, slicing, and iteration.
+- Membership tests.
+- Built-in argument types.
+- Casts and `opo` (type-of).
+- `match` pattern compatibility.
+- Boolean conditions for `nek`, `muter`, and `nganti`.
+- Promise and await types.
+
+## Memory and Borrowing
+
+Ambalang separates two concerns.
+
+### Managed Values
+
+Strings, arrays, objects, and class instances are runtime values. The runtime
+keeps them alive for the process lifetime using an arena-style strategy. They do
+not require manual `free`.
+
+### Checked References
+
+A borrow points at a variable, field, or array element. The borrow checker
+enforces:
+
+- shared borrows (`pinjam`) allow multiple readers but no writes;
+- mutable borrows (`pinjam muwani`) are exclusive;
+- an owner cannot be written while borrowed;
+- an owner cannot be read directly while mutably borrowed;
+- a borrow cannot outlive the storage it points to;
+- references cannot escape a function, be stored in arrays/objects/fields, or
+  be copied into unrelated bindings;
+- re-borrowing a reference is rejected.
+
+Temporary borrows end at the end of the statement. Borrows stored in a local
+reference live until that reference's scope ends.
+
+`baku` does not disable the type checker or borrow checker. It only permits
+raw-pointer creation, dereference, write, and free. Raw memory is manual and
+intended for low-level or FFI-like work.
+
+## Built-in Functions
+
+Built-ins are ordinary names, not reserved keywords. User declarations shadow
+them.
+
+| Built-in | Description |
+| --- | --- |
+| `omong(...)` | Print values to stdout with a newline. |
+| `raimu(...)` | Print values to stderr with a newline. |
+| `takon([prompt])` | Read a line of input; returns text. |
+| `dawa(x)` | Length of text, array, object, or instance. |
+| `dorong(array, value)` | Append to an array; returns the array. |
+| `buang(array)` | Remove and return the last array element. |
+| `kunci(object)` | Return an array of object keys. |
+| `sabar(ms)` | Sleep for the given milliseconds. |
+| `alokasi(n)` | Allocate `n` raw bytes; requires `baku`. |
+| `bebas(pointer)` | Free raw memory; requires `baku`. |
+| `tulis(pointer, value)` | Write through a mutable borrow or raw pointer. |
+
+`tulis` on a raw pointer requires `baku`; on a safe borrow it requires
+`pinjam muwani`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[".amb source"] --> B["Lexer<br/>lexer.rs"]
+    B --> C["Parser<br/>parser.rs"]
+    C --> D["AST<br/>ast.rs"]
+    D --> E["Module loader<br/>program.rs"]
+    E --> F["Type checker<br/>types.rs"]
+    F --> G["Borrow checker<br/>borrow.rs"]
+    G --> H["C backend<br/>codegen.rs"]
+    G --> I["WGSL backend<br/>wgsl.rs"]
+    H --> J["cc + embedded runtime"]
+    J --> K["Native executable"]
+    I --> L[".wgsl"]
+```
+
+### Front End
+
+- `src/lexer.rs` tokenizes identifiers, numbers, strings, comments, and
+  operators. Hyphenated words are never fused.
+- `src/parser.rs` is a recursive-descent parser with explicit precedence.
+- `src/ast.rs` defines spans, statements, expressions, patterns, and items.
+- `src/program.rs` loads imports, canonicalizes paths, detects cycles, builds
+  symbol tables, resolves type aliases and classes, and orders modules.
+- `src/types.rs` performs type checking and inference.
+- `src/borrow.rs` checks reference aliasing and lifetimes.
+- `src/lang.rs` owns the keyword, built-in, and type-name vocabulary.
+- `src/error.rs` formats diagnostics.
+
+### C Backend
+
+- `src/codegen.rs` lowers the checked AST to C.
+- The runtime is embedded as an amalgamation generated by `build.rs`.
+- Generated code is compiled with `cc -std=gnu11 -O2 -pthread ... -lm`.
+- `emit-c` output is standalone: it contains the runtime and needs no
+  Ambalang-specific headers.
+
+### WGSL Backend
+
+- `src/wgsl.rs` lowers a restricted numeric subset to WGSL.
+- Unsupported constructs produce explicit diagnostics.
+
+## Runtime Architecture
+
+The C runtime is modular at the source level:
+
+```text
+runtime/include/ambalang/
+  runtime.h    umbrella header and standard includes
+  value.h      AmbaValue, AmbaKind, forward declarations
+  string.h     AmbaString
+  array.h      AmbaArray, AmbaMap, AmbaMapEntry
+  memory.h     AmbaPointer
+  async.h      AmbaPromise
+  object.h     classes, instances, field/method metadata
+  error.h      AmbaTryState
+```
+
+```text
+runtime/src/
+  value.c      value constructors
+  error.c      exceptions and try/catch
+  string.c     strings, buffers, formatting, printing
+  array.c      arrays and maps
+  convert.c    conversions and runtime type checks
+  operator.c   arithmetic, comparison, equality, membership
+  io.c         print/input helpers
+  pointer.c    raw pointers and borrow mutability
+  async.c      promises and pthread-backed async
+  object.c     classes, instances, fields, methods
+```
+
+`build.rs` expands local header includes and concatenates the headers and C
+modules in dependency order into `$OUT_DIR/runtime_amalgam.c`. `codegen.rs`
+embeds that file with `include_str!`.
+
+This keeps the repository modular while preserving a single-file C output.
+
+## WGSL Backend
+
+`emit-wgsl` supports a deliberately small numeric subset.
+
+### Supported
+
+- Top-level, non-async functions.
+- Annotated parameters and return type of `angka` or `desimal`.
+- At least one parameter.
+- A return on every path.
+- Integer and float literals, booleans.
+- Local variables with initializers.
+- `nek`, `muter`, `mandek`, `skip`, and `balek`.
+- Assignments, including compound assignments.
+- Arithmetic, comparison, logical, and bitwise operators.
+- Direct calls to other supported functions.
+- Casts to `angka` and `desimal`.
+
+### Rejected
+
+- Recursion.
+- Text, arrays, objects, classes, methods, promises, pointers, and borrows.
+- `ing` membership.
+- Async functions.
+- Unannotated numeric signatures.
+- Dynamic field or index access.
+
+Each selected function becomes a `@compute @workgroup_size(1)` entry point.
+Its input storage buffer contains `N` values per invocation, where `N` is the
+number of parameters. Its output buffer contains one value per invocation.
+
+Example:
+
+```sh
+ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
+```
+
+The generated WGSL is portable compute output. A GPU runtime, pipeline builder,
+and shader validator are not part of this repository yet.
+
+## Project Layout
+
+```text
+ambalang/
+├── Cargo.toml
+├── Cargo.lock
+├── build.rs
+├── README.md
+├── .gitignore
+├── public/
+│   └── logo.png
+├── src/
+│   ├── main.rs
+│   ├── lang.rs
+│   ├── lexer.rs
+│   ├── parser.rs
+│   ├── ast.rs
+│   ├── program.rs
+│   ├── types.rs
+│   ├── borrow.rs
+│   ├── codegen.rs
+│   ├── wgsl.rs
+│   └── error.rs
+├── runtime/
+│   ├── include/ambalang/
+│   │   ├── runtime.h
+│   │   ├── value.h
+│   │   ├── string.h
+│   │   ├── array.h
+│   │   ├── memory.h
+│   │   ├── async.h
+│   │   ├── object.h
+│   │   └── error.h
+│   └── src/
+│       ├── value.c
+│       ├── error.c
+│       ├── string.c
+│       ├── array.c
+│       ├── convert.c
+│       ├── operator.c
+│       ├── io.c
+│       ├── pointer.c
+│       ├── async.c
+│       └── object.c
+├── examples/
+│   ├── 01_halo.amb
+│   ├── ...
+│   ├── 12_wgsl.amb
+│   ├── 12_wgsl.wgsl
+│   └── pustaka/math.amb
+├── shaders/
+│   ├── compute/
+│   │   ├── vector_add.wgsl
+│   │   └── matrix_multiply.wgsl
+│   └── graphics/
+│       ├── basic_vertex.wgsl
+│       └── basic_fragment.wgsl
+└── tests/
+    └── language.rs
+```
+
+## Examples
+
+| File | Demonstrates |
+| --- | --- |
+| `examples/01_halo.amb` | Printing text. |
+| `examples/02_dasar.amb` | Variables, arithmetic, arrays, functions, objects. |
+| `examples/03_kontrol.amb` | Conditionals, loops, break/continue, boolean logic. |
+| `examples/04_kesalahan.amb` | Try/catch/finally and returns through finally. |
+| `examples/05_oop.amb` | Classes, inheritance, constructors, access modifiers. |
+| `examples/06_modul.amb` | Imports, exports, aliases, and cross-module calls. |
+| `examples/07_async.amb` | Async functions, promises, await, and type-of. |
+| `examples/08_cocok.amb` | Pattern matching. |
+| `examples/09_memori.amb` | Shared/mutable borrows and a `baku` block. |
+| `examples/10_tipe.amb` | Type aliases, casts, checked casts, and type-of. |
+| `examples/11_iterasi.amb` | For-each over arrays, objects, ranges, and slices. |
+| `examples/12_wgsl.amb` | Numeric functions suitable for WGSL generation. |
+
+Run all examples:
+
+```sh
+for f in examples/*.amb; do
+    ./target/debug/ambalang run "$f"
+done
+```
+
+## Quality and Testing
+
+Build:
 
 ```sh
 cargo build
-./target/debug/ambalang run examples/01_halo.amb
-./target/debug/ambalang build examples/01_halo.amb -o halo
-./target/debug/ambalang check examples/02_dasar.amb
-./target/debug/ambalang emit-c examples/02_dasar.amb
-./target/debug/ambalang emit-wgsl examples/12_wgsl.amb
-./target/debug/ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
 ```
 
-`run` dan `build` memakai backend C. `emit-wgsl` menghasilkan WGSL untuk subset
-numerik murni: fungsi dengan parameter dan nilai balik `angka`/`desimal`,
-kontrol alur dasar, dan panggilan antarfungsi tersebut. Setiap fungsi terpilih
-menjadi satu entry point `@compute`; fitur di luar subset ditolak dengan
-diagnosis, bukan diterjemahkan diam-diam.
+Run the test suite:
 
-Runtime C tinggal di `runtime/include/ambalang` (tipe dan header) dan
-`runtime/src` (modul implementasi). `build.rs` menyusun amalgamasi saat build,
-jadi `emit-c` tetap menghasilkan satu berkas C mandiri. Contoh WGSL hasil
-compiler ada di `examples/12_wgsl.wgsl`; shader mandiri ada di
-`shaders/compute` dan `shaders/graphics`.
+```sh
+cargo test
+```
 
-## Prinsip bahasa
+The suite includes unit tests for the lexer and language vocabulary plus
+end-to-end tests for type errors, borrow errors, raw-pointer gating, built-in
+shadowing, `lekora` parsing, WGSL generation, and the WGSL golden example.
 
-- **Keyword minimal.** Hanya kata yang dibutuhkan grammar yang reserved.
-  Builtin seperti `omong`, `dawa`, dan `dorong`, serta nama tipe seperti
-  `angka` dan `teks`, tetap boleh dipakai sebagai nama variabel. Simbol
-  pengguna selalu menang atas builtin.
-- **Sintaks tanpa ambiguitas.** Else-if memakai `lekora` dan else memakai
-  `nekora`; tanda `-` selalu operator pengurangan.
-- **Static typing dengan inferensi.** `muwani umur = 20` diketahui compiler
-  sebagai `angka`. Anotasi opsional, tetapi jika ada maka diperiksa. Parameter
-  tanpa anotasi bersifat gradual (`Unknown`).
-- **Keamanan memori bergaya pinjaman.** `pinjam x` adalah pinjaman bersama,
-  `pinjam muwani x` pinjaman eksklusif. Selama pinjaman hidup, pemilik tidak
-  boleh ditulis; pinjaman muwani juga memblokir pembacaan langsung. Pointer
-  mentah (`alamat`, `alokasi`, `bebas`) hanya boleh di dalam blok `baku`.
-- **Grammar milik sendiri.** Lexer dan parser Ambalang tidak memakai parser C.
-  Backend C hanyalah salah satu target kode, bukan sumber sintaks.
+Run one example:
 
-## Verifikasi
+```sh
+./target/debug/ambalang run examples/05_oop.amb
+```
+
+Regenerate the WGSL golden file after intentional backend changes:
+
+```sh
+./target/debug/ambalang emit-wgsl examples/12_wgsl.amb -o examples/12_wgsl.wgsl
+```
+
+Inspect generated C:
+
+```sh
+./target/debug/ambalang emit-c examples/02_dasar.amb > /tmp/program.c
+cc -std=gnu11 -O2 -pthread /tmp/program.c -lm -o /tmp/program
+/tmp/program
+```
+
+When changing the runtime, edit the modular files under `runtime/`; `build.rs`
+picks them up automatically and rebuilds the amalgamation.
+
+## Design Tradeoffs
+
+Ambalang deliberately chooses a few conservative positions:
+
+- **Static front end, dynamic runtime representation.** The checker proves
+  relationships at compile time, while `AmbaValue` keeps the runtime simple.
+  Annotated boundaries still receive runtime checks.
+- **Gradual `Unknown` for unannotated parameters.** This avoids whole-program
+  inference while keeping local inference precise.
+- **Arena-managed heap values.** This trades deterministic destruction for
+  simplicity. Raw allocation remains available in `baku`.
+- **Reference-level borrowing, not full move semantics.** The borrow checker
+  protects storage references without requiring lifetime syntax.
+- **A narrow WGSL subset.** The backend emits correct compute shaders for what
+  it supports and rejects the rest explicitly.
+
+## Limitations
+
+- Unannotated function parameters are gradual, not fully inferred across all
+  call sites.
+- No generics, traits, interfaces, or operator overloading.
+- No move semantics; heap values are arena-managed.
+- No GPU runtime, pipeline builder, or shader validator.
+- No bytecode VM, LLVM backend, or native IR optimizer.
+- No package manager, language server, formatter, debugger, or substantial
+  standard library.
+- `check` invokes the C compiler after the front end.
+- Async uses pthreads and promises, not a full asynchronous scheduler.
+
+## Roadmap
+
+| Horizon | Work |
+| --- | --- |
+| Now | Keep the C and WGSL backends correct; grow tests and examples. |
+| Next | Expand WGSL to arrays, structs, workgroup memory, and validation. |
+| Next | Add an intermediate representation, verifier, and optimization passes. |
+| Later | Standard library, package management, formatting, LSP, and debugging. |
+| Later | Deeper ownership analysis and additional native backends. |
+
+## Contributing
+
+Contributions are welcome. Keep the suite green:
 
 ```sh
 cargo test
 for f in examples/*.amb; do ./target/debug/ambalang run "$f"; done
 ```
+
+Prefer real, tested modules over empty scaffolding. If you change the WGSL
+backend intentionally, regenerate the golden file and include it in the change.
+
+## License
+
+MIT. See `Cargo.toml` for the license declaration.
