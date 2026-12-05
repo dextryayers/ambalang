@@ -536,7 +536,7 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 }
                 Ok((format!("{}", n), WT::I32))
             }
-            ExprKind::Float(f) => Ok((format!("{:.1}", f), WT::F32)),
+            ExprKind::Float(f) => Ok((format!("{:?}", f), WT::F32)),
             ExprKind::Bool(b) => Ok((if *b { "true" } else { "false" }.to_string(), WT::Bool)),
             ExprKind::Ident(name) => match self.lookup(name) {
                 Some(ty) => Ok((format!("v_{}", name), ty)),
@@ -892,7 +892,14 @@ mod tests {
     use std::path::PathBuf;
 
     fn gen(source: &str) -> Result<String> {
-        let dir = std::env::temp_dir().join(format!("ambalang-wgsl-test-{}", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "ambalang-wgsl-test-{}-{}",
+            std::process::id(),
+            n
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("prog.amb");
         std::fs::write(&path, source).unwrap();
