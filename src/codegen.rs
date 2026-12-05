@@ -1,8 +1,6 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
-use crate::program::{
-    BuiltinType, ClassKey, Program, ResolvedType, Symbol,
-};
+use crate::program::{ClassKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
 const RUNTIME: &str = include_str!("../runtime/runtime.c");
@@ -476,17 +474,18 @@ impl<'a> Gen<'a> {
     }
 
     fn gen_class_init(&mut self, cid: usize) -> Result<String> {
+        let key = self.classes[cid].key;
         let class = self
             .program
-            .class(self.classes[cid].key)
+            .class(key)
             .ok_or_else(|| Diag::new("kelas ora ditemokake"))?
             .clone();
         let parent = self.classes[cid].parent;
         let init_name = self.classes[cid].init_name.clone();
-        let mut f = FnGen::new(self, class.key.module, Some(cid), false, false);
+        let parent_init = parent.map(|pid| self.classes[pid].init_name.clone());
+        let mut f = FnGen::new(self, key.module, Some(cid), false, false);
         f.indent = 1;
-        if let Some(pid) = parent {
-            let pname = self.class_init_name_clone(pid);
+        if let Some(pname) = parent_init {
             f.line(format!("{}(self);", pname));
         }
         for field in &class.fields {
@@ -519,13 +518,10 @@ impl<'a> Gen<'a> {
         Ok(out)
     }
 
-    fn class_init_name_clone(&self, cid: usize) -> String {
-        self.classes[cid].init_name.clone()
-    }
-
     fn gen_module_init(&mut self, mid: usize) -> Result<String> {
+        let items = self.program.modules[mid].ast.items.clone();
         let mut has_try = false;
-        for item in &self.program.modules[mid].ast.items {
+        for item in &items {
             if let ItemKind::Stmt(stmt) = &item.kind {
                 if stmt_has_try(stmt) {
                     has_try = true;
@@ -534,7 +530,6 @@ impl<'a> Gen<'a> {
         }
         let mut f = FnGen::new(self, mid, None, false, has_try);
         f.indent = 1;
-        let items = self.program.modules[mid].ast.items.clone();
         for (idx, item) in items.iter().enumerate() {
             if let ItemKind::Stmt(Stmt {
                 kind: StmtKind::VarDecl { .. },
@@ -633,10 +628,10 @@ impl<'a> Gen<'a> {
             f.declare_existing(&param.name, cname, false, ty, param.span)?;
         }
         f.stmts(&func.body)?;
-        if let Some(rt) = &f.ret_type {
+        if let Some(rt) = f.ret_type.clone() {
             f.emit_type_check(
                 "amba_null()",
-                rt,
+                &rt,
                 &format!("nilai bali fungsi '{}'", func.name),
             )?;
         }
@@ -838,14 +833,13 @@ impl<'g, 'p> FnGen<'g, 'p> {
         type_ref: Option<TypeRef>,
         span: Span,
     ) -> Result<()> {
-        let scope = self
-            .scopes
-            .last_mut()
-            .ok_or_else(|| self.err(span, "scope ora ana"))?;
-        if scope.contains_key(name) {
+        if self.scopes.last().is_none() {
+            return Err(self.err(span, "scope ora ana"));
+        }
+        if self.scopes.last().unwrap().contains_key(name) {
             return Err(self.err(span, format!("variabel '{}' dobel ing scope iki", name)));
         }
-        scope.insert(
+        self.scopes.last_mut().unwrap().insert(
             name.to_string(),
             LocalVar {
                 c_name,
@@ -1183,8 +1177,8 @@ impl<'g, 'p> FnGen<'g, 'p> {
         } else {
             "amba_null()".to_string()
         };
-        if let Some(rt) = &self.ret_type {
-            self.emit_type_check(&value, rt, "nilai bali")?;
+        if let Some(rt) = self.ret_type.clone() {
+            self.emit_type_check(&value, &rt, "nilai bali")?;
         }
         let t = self.temp_value(&value);
         self.flush_finalies(None)?;
