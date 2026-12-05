@@ -1,0 +1,4 @@
+/target
+/examples/*.out
+*.ambc
+*.generated.c

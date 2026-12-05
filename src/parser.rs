@@ -1,0 +1,1383 @@
+use crate::ast::*;
+use crate::error::{Diag, Result};
+use crate::lexer::{TokKind, Token};
+
+pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
+    Parser { toks: tokens, pos: 0 }.parse_module()
+}
+
+struct Parser {
+    toks: Vec<Token>,
+    pos: usize,
+}
+
+impl Parser {
+    fn peek(&self) -> &Token {
+        &self.toks[self.pos]
+    }
+
+    fn peek_kind(&self) -> &TokKind {
+        &self.toks[self.pos].kind
+    }
+
+    fn at_eof(&self) -> bool {
+        matches!(self.peek_kind(), TokKind::Eof)
+    }
+
+    fn advance(&mut self) -> Token {
+        let t = self.toks[self.pos].clone();
+        if !matches!(t.kind, TokKind::Eof) {
+            self.pos += 1;
+        }
+        t
+    }
+
+    fn err_here(&self, msg: impl Into<String>) -> Diag {
+        Diag::at(self.peek().span, msg)
+    }
+
+    fn check(&self, kind: &TokKind) -> bool {
+        self.peek_kind() == kind
+    }
+
+    fn check_word(&self, word: &str) -> bool {
+        self.peek().is_word(word)
+    }
+
+    fn eat(&mut self, kind: &TokKind) -> bool {
+        if self.check(kind) {
+            self.advance();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn eat_word(&mut self, word: &str) -> bool {
+        if self.check_word(word) {
+            self.advance();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn expect(&mut self, kind: &TokKind, what: &str) -> Result<Token> {
+        if self.check(kind) {
+            Ok(self.advance())
+        } else {
+            Err(self.err_here(format!("butuh {}", what)))
+        }
+    }
+
+    fn expect_word(&mut self, word: &str) -> Result<Token> {
+        if self.check_word(word) {
+            Ok(self.advance())
+        } else {
+            Err(self.err_here(format!("butuh '{}'", word)))
+        }
+    }
+
+    fn raw_ident(&mut self, what: &str) -> Result<(String, Span)> {
+        let t = self.peek().clone();
+        if let TokKind::Ident(s) = &t.kind {
+            let s = s.clone();
+            self.advance();
+            Ok((s, t.span))
+        } else {
+            Err(self.err_here(format!("butuh {}", what)))
+        }
+    }
+
+    fn decl_name(&mut self, what: &str, allow_anyar: bool) -> Result<(String, Span)> {
+        let (name, span) = self.raw_ident(what)?;
+        if is_reserved(&name) && !(allow_anyar && name == "anyar") {
+            return Err(Diag::at(span, format!("'{}' iku tembung kunci, ora kena dadi {}", name, what)));
+        }
+        Ok((name, span))
+    }
+
+    fn parse_type_name(&mut self) -> Result<String> {
+        let (mut name, _) = self.raw_ident("jeneng tipe")?;
+        while self.eat(&TokKind::Dot) {
+            let (part, _) = self.raw_ident("jeneng tipe")?;
+            name.push('.');
+            name.push_str(&part);
+        }
+        Ok(name)
+    }
+
+    fn parse_module(&mut self) -> Result<ModuleAst> {
+        let mut items = Vec::new();
+        let mut package: Option<PackageDecl> = None;
+        while !self.at_eof() {
+            if self.eat(&TokKind::Semicolon) {
+                continue;
+            }
+            let exported = self.eat_word("ekspor");
+            if self.check_word("paket") {
+                if exported {
+                    return Err(self.err_here("'paket' ora kena diekspor"));
+                }
+                let start = self.advance().span;
+                let (name, _) = self.raw_ident("jeneng paket")?;
+                if is_reserved(&name) {
+                    return Err(Diag::at(start, format!("'{}' ora kena dadi jeneng paket", name)));
+                }
+                if package.is_some() {
+                    return Err(Diag::at(start, "paket wis dideklarasikake"));
+                }
+                package = Some(PackageDecl { name, span: start });
+                self.eat(&TokKind::Semicolon);
+                continue;
+            }
+
+            if self.check_word("impor") {
+                if exported {
+                    return Err(self.err_here("'impor' ora kena diekspor"));
+                }
+                let item = self.parse_import()?;
+                items.push(item);
+                continue;
+            }
+
+            if self.check_word("barengan") {
+                let start = self.advance().span;
+                self.expect_word("gawe")?;
+                let item = self.parse_function(start, true, exported, Access::Public, false)?;
+                items.push(item);
+                continue;
+            }
+
+            if self.check_word("gawe") {
+                let start = self.advance().span;
+                let item = self.parse_function(start, false, exported, Access::Public, false)?;
+                items.push(item);
+                continue;
+            }
+
+            if self.check_word("golongan") {
+                let start = self.advance().span;
+                let item = self.parse_class(start, exported)?;
+                items.push(item);
+                continue;
+            }
+
+            if self.check_word("tipe") {
+                let start = self.advance().span;
+                let item = self.parse_type_alias(start, exported)?;
+                items.push(item);
+                continue;
+            }
+
+            if exported {
+                if self.check_word("muwani") || self.check_word("saklek") {
+                    let stmt = self.parse_stmt()?;
+                    if !matches!(stmt.kind, StmtKind::VarDecl { .. }) {
+                        return Err(Diag::at(stmt.span, "deklarasi variabel ora valid"));
+                    }
+                    items.push(Item {
+                        exported: true,
+                        span: stmt.span,
+                        kind: ItemKind::Stmt(stmt),
+                    });
+                    continue;
+                }
+                return Err(self.err_here("'ekspor' kudu ngarepi deklarasi"));
+            }
+
+            let stmt = self.parse_stmt()?;
+            items.push(Item {
+                exported: false,
+                span: stmt.span,
+                kind: ItemKind::Stmt(stmt),
+            });
+        }
+
+        Ok(ModuleAst {
+            path: std::path::PathBuf::new(),
+            package,
+            items,
+        })
+    }
+
+    fn parse_import(&mut self) -> Result<Item> {
+        let start = self.expect_word("impor")?.span;
+        let path = match self.peek_kind().clone() {
+            TokKind::Text(s) => {
+                self.advance();
+                s
+            }
+            _ => return Err(self.err_here("butuh path teks sawise 'impor'")),
+        };
+        let alias = if self.eat_word("minangka") {
+            let (name, _) = self.decl_name("alias impor", false)?;
+            Some(name)
+        } else {
+            None
+        };
+        self.eat(&TokKind::Semicolon);
+        Ok(Item {
+            exported: false,
+            span: start,
+            kind: ItemKind::Import(ImportDecl {
+                path,
+                alias,
+                span: start,
+            }),
+        })
+    }
+
+    fn parse_function(
+        &mut self,
+        start: Span,
+        is_async: bool,
+        exported: bool,
+        access: Access,
+        in_class: bool,
+    ) -> Result<Item> {
+        let (name, _) = self.decl_name("jeneng fungsi", in_class)?;
+        let params = self.parse_params()?;
+        let ret_type = if self.eat(&TokKind::Colon) {
+            Some(self.parse_type_name()?)
+        } else {
+            None
+        };
+        let body = self.parse_block()?;
+        Ok(Item {
+            exported,
+            span: start,
+            kind: ItemKind::Function(Function {
+                name,
+                params,
+                ret_type,
+                body,
+                is_async,
+                access,
+                span: start,
+            }),
+        })
+    }
+
+    fn parse_params(&mut self) -> Result<Vec<Param>> {
+        self.expect(&TokKind::LParen, "'('")?;
+        let mut params = Vec::new();
+        if self.eat(&TokKind::RParen) {
+            return Ok(params);
+        }
+        loop {
+            let (name, span) = self.decl_name("jeneng parameter", false)?;
+            let type_ann = if self.eat(&TokKind::Colon) {
+                Some(self.parse_type_name()?)
+            } else {
+                None
+            };
+            if params.iter().any(|p: &Param| p.name == name) {
+                return Err(Diag::at(span, format!("parameter '{}' dobel", name)));
+            }
+            params.push(Param {
+                name,
+                type_ann,
+                span,
+            });
+            if self.eat(&TokKind::Comma) {
+                if self.eat(&TokKind::RParen) {
+                    break;
+                }
+                continue;
+            }
+            self.expect(&TokKind::RParen, "')'")?;
+            break;
+        }
+        Ok(params)
+    }
+
+    fn parse_class(&mut self, start: Span, exported: bool) -> Result<Item> {
+        let (name, _) = self.decl_name("jeneng golongan", false)?;
+        let parent = if self.eat_word("warisan") {
+            Some(self.parse_type_name()?)
+        } else {
+            None
+        };
+        self.expect(&TokKind::LBrace, "'{'")?;
+        let mut fields = Vec::new();
+        let mut methods = Vec::new();
+        while !self.check(&TokKind::RBrace) {
+            if self.eat(&TokKind::Semicolon) {
+                continue;
+            }
+            if self.at_eof() {
+                return Err(self.err_here("blok golongan ora ditutup"));
+            }
+            let access = if self.eat_word("umum") {
+                Access::Public
+            } else if self.eat_word("pribadi") {
+                Access::Private
+            } else if self.eat_word("terlindungi") {
+                Access::Protected
+            } else {
+                Access::Public
+            };
+            if self.check_word("muwani") || self.check_word("saklek") {
+                let mutable = self.eat_word("muwani");
+                if !mutable {
+                    self.expect_word("saklek")?;
+                }
+                let (fname, fspan) = self.decl_name("jeneng field", false)?;
+                let type_ann = if self.eat(&TokKind::Colon) {
+                    Some(self.parse_type_name()?)
+                } else {
+                    None
+                };
+                let init = if self.eat(&TokKind::Assign) {
+                    Some(self.parse_expr()?)
+                } else {
+                    None
+                };
+                if !mutable && init.is_none() {
+                    return Err(Diag::at(fspan, "field saklek kudu duwe nilai wiwitan"));
+                }
+                fields.push(ClassField {
+                    name: fname,
+                    mutable,
+                    type_ann,
+                    init,
+                    access,
+                    span: fspan,
+                });
+                self.eat(&TokKind::Semicolon);
+                continue;
+            }
+            if self.check_word("gawe") {
+                let mstart = self.advance().span;
+                let item = self.parse_function(mstart, false, false, access, true)?;
+                if let ItemKind::Function(f) = item.kind {
+                    if methods.iter().any(|m: &Function| m.name == f.name) {
+                        return Err(Diag::at(f.span, format!("metode '{}' dobel", f.name)));
+                    }
+                    methods.push(f);
+                }
+                continue;
+            }
+            return Err(self.err_here("butuh field utawa metode ing golongan"));
+        }
+        self.expect(&TokKind::RBrace, "'}'")?;
+        Ok(Item {
+            exported,
+            span: start,
+            kind: ItemKind::Class(Class {
+                name,
+                parent,
+                fields,
+                methods,
+                span: start,
+            }),
+        })
+    }
+
+    fn parse_type_alias(&mut self, start: Span, exported: bool) -> Result<Item> {
+        let (name, _) = self.decl_name("jeneng tipe", false)?;
+        self.expect(&TokKind::Assign, "'='")?;
+        let target = self.parse_type_name()?;
+        self.eat(&TokKind::Semicolon);
+        Ok(Item {
+            exported,
+            span: start,
+            kind: ItemKind::TypeAlias(TypeAlias {
+                name,
+                target,
+                span: start,
+            }),
+        })
+    }
+
+    fn parse_block(&mut self) -> Result<Vec<Stmt>> {
+        self.expect(&TokKind::LBrace, "'{'")?;
+        let mut stmts = Vec::new();
+        loop {
+            if self.eat(&TokKind::Semicolon) {
+                continue;
+            }
+            if self.check(&TokKind::RBrace) {
+                self.advance();
+                break;
+            }
+            if self.at_eof() {
+                return Err(self.err_here("blok ora ditutup"));
+            }
+            stmts.push(self.parse_stmt()?);
+        }
+        Ok(stmts)
+    }
+
+    fn parse_stmt(&mut self) -> Result<Stmt> {
+        let start = self.peek().span;
+        if self.eat(&TokKind::Semicolon) {
+            return Ok(Stmt {
+                kind: StmtKind::Block(Vec::new()),
+                span: start,
+            });
+        }
+        if self.check(&TokKind::LBrace) {
+            let body = self.parse_block()?;
+            return Ok(Stmt {
+                kind: StmtKind::Block(body),
+                span: start,
+            });
+        }
+        if let Some(word) = self.peek().word().map(|s| s.to_string()) {
+            match word.as_str() {
+                "muwani" => return self.parse_var_decl(true),
+                "saklek" => return self.parse_var_decl(false),
+                "nek" => return self.parse_if(),
+                "muter" => {
+                    self.advance();
+                    let cond = self.parse_expr()?;
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::While { cond, body },
+                        span: start,
+                    });
+                }
+                "nganti" => {
+                    self.advance();
+                    let cond = self.parse_expr()?;
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::DoUntil { cond, body },
+                        span: start,
+                    });
+                }
+                "mandek" => {
+                    self.advance();
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Break,
+                        span: start,
+                    });
+                }
+                "skip" => {
+                    self.advance();
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Continue,
+                        span: start,
+                    });
+                }
+                "balek" => {
+                    self.advance();
+                    let expr = self.parse_optional_stmt_expr(start)?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Return(expr),
+                        span: start,
+                    });
+                }
+                "coba" => return self.parse_try(),
+                "ambyar" => {
+                    self.advance();
+                    let expr = self.parse_expr()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Throw(expr),
+                        span: start,
+                    });
+                }
+                "mumet" => {
+                    self.advance();
+                    let expr = self.parse_expr()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Fatal(expr),
+                        span: start,
+                    });
+                }
+                "cocok" => return self.parse_match(),
+                "gas" => {
+                    self.advance();
+                    let expr = self.parse_expr()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Gas(expr),
+                        span: start,
+                    });
+                }
+                "wis" => {
+                    self.advance();
+                    let expr = self.parse_optional_stmt_expr(start)?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Exit(expr),
+                        span: start,
+                    });
+                }
+                "gawe" | "golongan" | "tipe" | "impor" | "paket" | "ekspor"
+                | "barengan" => {
+                    return Err(Diag::at(
+                        start,
+                        format!("'{}' mung kena ing tingkat paling dhuwur", word),
+                    ));
+                }
+                "tangkep" | "akhir" | "nalika" | "lek-ora" | "nek-ora" => {
+                    return Err(Diag::at(start, format!("'{}' ora kena ing kene", word)));
+                }
+                _ => {}
+            }
+        }
+        let expr = self.parse_expr()?;
+        self.eat(&TokKind::Semicolon);
+        Ok(Stmt {
+            kind: StmtKind::Expr(expr),
+            span: start,
+        })
+    }
+
+    fn parse_optional_stmt_expr(&mut self, start: Span) -> Result<Option<Expr>> {
+        if matches!(
+            self.peek_kind(),
+            TokKind::Semicolon | TokKind::RBrace | TokKind::Eof
+        ) {
+            return Ok(None);
+        }
+        if self.peek().span.line > start.line {
+            if let Some(w) = self.peek().word() {
+                if is_stmt_start(w) {
+                    return Ok(None);
+                }
+            }
+        }
+        Ok(Some(self.parse_expr()?))
+    }
+
+    fn parse_var_decl(&mut self, mutable: bool) -> Result<Stmt> {
+        let start = self.advance().span;
+        let (name, nspan) = self.decl_name("jeneng variabel", false)?;
+        let type_ann = if self.eat(&TokKind::Colon) {
+            Some(self.parse_type_name()?)
+        } else {
+            None
+        };
+        let init = if self.eat(&TokKind::Assign) {
+            Some(self.parse_expr()?)
+        } else {
+            None
+        };
+        if !mutable && init.is_none() {
+            return Err(Diag::at(nspan, "variabel saklek kudu duwe nilai wiwitan"));
+        }
+        self.eat(&TokKind::Semicolon);
+        Ok(Stmt {
+            kind: StmtKind::VarDecl {
+                mutable,
+                name,
+                type_ann,
+                init,
+            },
+            span: start,
+        })
+    }
+
+    fn parse_if(&mut self) -> Result<Stmt> {
+        let start = self.advance().span;
+        let cond = self.parse_expr()?;
+        let then_branch = self.parse_block()?;
+        let mut branches = vec![(cond, then_branch)];
+        let mut else_branch: Option<Box<Stmt>> = None;
+        loop {
+            if self.eat_word("lek-ora") {
+                let cond = self.parse_expr()?;
+                let body = self.parse_block()?;
+                branches.push((cond, body));
+            } else if self.eat_word("nek-ora") {
+                let bstart = self.peek().span;
+                let body = self.parse_block()?;
+                else_branch = Some(Box::new(Stmt {
+                    kind: StmtKind::Block(body),
+                    span: bstart,
+                }));
+                break;
+            } else {
+                break;
+            }
+        }
+        for (cond, then_branch) in branches.into_iter().rev() {
+            let s = Stmt {
+                kind: StmtKind::If {
+                    cond,
+                    then_branch,
+                    else_branch: else_branch.take(),
+                },
+                span: start,
+            };
+            else_branch = Some(Box::new(s));
+        }
+        self.eat(&TokKind::Semicolon);
+        Ok(*else_branch.expect("cabang nek"))
+    }
+
+    fn parse_try(&mut self) -> Result<Stmt> {
+        let start = self.advance().span;
+        let body = self.parse_block()?;
+        let mut catch = None;
+        let mut finally = None;
+        if self.eat_word("tangkep") {
+            let binding = if self.check(&TokKind::LBrace) {
+                None
+            } else {
+                Some(self.decl_name("jeneng kesalahan", false)?.0)
+            };
+            let cbody = self.parse_block()?;
+            catch = Some(Catch {
+                binding,
+                body: cbody,
+            });
+        }
+        if self.eat_word("akhir") {
+            finally = Some(self.parse_block()?);
+        }
+        if self.check_word("tangkep") {
+            return Err(self.err_here("'tangkep' kudu sadurunge 'akhir'"));
+        }
+        self.eat(&TokKind::Semicolon);
+        Ok(Stmt {
+            kind: StmtKind::Try {
+                body,
+                catch,
+                finally,
+            },
+            span: start,
+        })
+    }
+
+    fn parse_match(&mut self) -> Result<Stmt> {
+        let start = self.advance().span;
+        let value = self.parse_expr()?;
+        self.expect(&TokKind::LBrace, "'{'")?;
+        let mut arms = Vec::new();
+        let mut default = None;
+        loop {
+            if self.eat(&TokKind::Semicolon) {
+                continue;
+            }
+            if self.eat(&TokKind::RBrace) {
+                break;
+            }
+            if self.at_eof() {
+                return Err(self.err_here("blok cocok ora ditutup"));
+            }
+            if self.eat_word("nalika") {
+                let mut patterns = vec![self.parse_pattern()?];
+                while self.eat(&TokKind::Comma) {
+                    if self.check(&TokKind::LBrace) {
+                        break;
+                    }
+                    patterns.push(self.parse_pattern()?);
+                }
+                let body = self.parse_block()?;
+                arms.push(MatchArm { patterns, body });
+                continue;
+            }
+            if self.eat_word("nek-ora") {
+                if default.is_some() {
+                    return Err(self.err_here("'nek-ora' ing cocok mung sepisan"));
+                }
+                default = Some(self.parse_block()?);
+                while self.eat(&TokKind::Semicolon) {}
+                self.expect(&TokKind::RBrace, "'}'")?;
+                break;
+            }
+            return Err(self.err_here("butuh 'nalika' utawa 'nek-ora' ing cocok"));
+        }
+        self.eat(&TokKind::Semicolon);
+        Ok(Stmt {
+            kind: StmtKind::Match {
+                value,
+                arms,
+                default,
+            },
+            span: start,
+        })
+    }
+
+    fn parse_pattern(&mut self) -> Result<Pattern> {
+        let negative = self.eat(&TokKind::Minus);
+        let t = self.peek().clone();
+        let pat = match &t.kind {
+            TokKind::Int(n) => {
+                self.advance();
+                Pattern::Int(if negative { -n } else { *n })
+            }
+            TokKind::Float(f) => {
+                self.advance();
+                Pattern::Float(if negative { -f } else { *f })
+            }
+            TokKind::Text(s) => {
+                if negative {
+                    return Err(Diag::at(t.span, "teks ora kena tanda minus"));
+                }
+                self.advance();
+                Pattern::Text(s.clone())
+            }
+            TokKind::Ident(w) => {
+                let w = w.clone();
+                self.advance();
+                match w.as_str() {
+                    "_" => Pattern::Wildcard,
+                    "iyo" => Pattern::Bool(true),
+                    "ora" => Pattern::Bool(false),
+                    "kosong" => Pattern::Null,
+                    _ => {
+                        return Err(Diag::at(t.span, format!("pola '{}' ora dingerteni", w)));
+                    }
+                }
+            }
+            _ => return Err(Diag::at(t.span, "pola ora valid")),
+        };
+        if negative && !matches!(pat, Pattern::Int(_) | Pattern::Float(_)) {
+            return Err(Diag::at(t.span, "tanda minus mung kanggo angka"));
+        }
+        Ok(pat)
+    }
+
+    fn parse_expr(&mut self) -> Result<Expr> {
+        self.parse_assign()
+    }
+
+    fn parse_assign(&mut self) -> Result<Expr> {
+        let left = self.parse_or()?;
+        let op = match self.peek_kind() {
+            TokKind::Assign => Some(AssignOp::Assign),
+            TokKind::PlusEq => Some(AssignOp::Add),
+            TokKind::MinusEq => Some(AssignOp::Sub),
+            TokKind::StarEq => Some(AssignOp::Mul),
+            TokKind::SlashEq => Some(AssignOp::Div),
+            TokKind::PercentEq => Some(AssignOp::Mod),
+            _ => None,
+        };
+        if let Some(op) = op {
+            self.advance();
+            if !matches!(
+                left.kind,
+                ExprKind::Ident(_) | ExprKind::Index { .. } | ExprKind::Field { .. }
+            ) {
+                return Err(Diag::at(left.span, "target assignment ora valid"));
+            }
+            let value = self.parse_assign()?;
+            let span = left.span;
+            return Ok(Expr {
+                kind: ExprKind::Assign {
+                    op,
+                    target: Box::new(left),
+                    value: Box::new(value),
+                },
+                span,
+            });
+        }
+        Ok(left)
+    }
+
+    fn parse_or(&mut self) -> Result<Expr> {
+        let mut left = self.parse_and()?;
+        while self.eat(&TokKind::OrOr) {
+            let right = self.parse_and()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Logical {
+                    op: LogicalOp::Or,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_and(&mut self) -> Result<Expr> {
+        let mut left = self.parse_bitor()?;
+        while self.eat(&TokKind::AndAnd) {
+            let right = self.parse_bitor()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Logical {
+                    op: LogicalOp::And,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_bitor(&mut self) -> Result<Expr> {
+        let mut left = self.parse_bitxor()?;
+        while self.eat(&TokKind::Pipe) {
+            let right = self.parse_bitxor()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::BitOr,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_bitxor(&mut self) -> Result<Expr> {
+        let mut left = self.parse_bitand()?;
+        while self.eat(&TokKind::Caret) {
+            let right = self.parse_bitand()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::BitXor,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_bitand(&mut self) -> Result<Expr> {
+        let mut left = self.parse_equality()?;
+        while self.eat(&TokKind::Amp) {
+            let right = self.parse_equality()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::BitAnd,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_equality(&mut self) -> Result<Expr> {
+        let mut left = self.parse_comparison()?;
+        loop {
+            let op = match self.peek_kind() {
+                TokKind::EqEq => BinOp::Eq,
+                TokKind::NotEq => BinOp::Ne,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_comparison()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_comparison(&mut self) -> Result<Expr> {
+        let mut left = self.parse_shift()?;
+        loop {
+            let op = match self.peek_kind() {
+                TokKind::Lt => BinOp::Lt,
+                TokKind::Le => BinOp::Le,
+                TokKind::Gt => BinOp::Gt,
+                TokKind::Ge => BinOp::Ge,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_shift()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_shift(&mut self) -> Result<Expr> {
+        let mut left = self.parse_add()?;
+        loop {
+            let op = match self.peek_kind() {
+                TokKind::Shl => BinOp::Shl,
+                TokKind::Shr => BinOp::Shr,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_add()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_add(&mut self) -> Result<Expr> {
+        let mut left = self.parse_mul()?;
+        loop {
+            let op = match self.peek_kind() {
+                TokKind::Plus => BinOp::Add,
+                TokKind::Minus => BinOp::Sub,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_mul()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_mul(&mut self) -> Result<Expr> {
+        let mut left = self.parse_unary()?;
+        loop {
+            let op = match self.peek_kind() {
+                TokKind::Star => BinOp::Mul,
+                TokKind::Slash => BinOp::Div,
+                TokKind::Percent => BinOp::Mod,
+                _ => break,
+            };
+            self.advance();
+            let right = self.parse_unary()?;
+            let span = left.span;
+            left = Expr {
+                kind: ExprKind::Binary {
+                    op,
+                    left: Box::new(left),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(left)
+    }
+
+    fn parse_unary(&mut self) -> Result<Expr> {
+        let start = self.peek().span;
+        if let Some(word) = self.peek().word().map(|s| s.to_string()) {
+            let prefix = match word.as_str() {
+                "alamat" | "referensi" | "opo" | "enteni" | "janji" => Some(word),
+                _ => None,
+            };
+            if let Some(word) = prefix {
+                self.advance();
+                let inner = self.parse_unary()?;
+                let kind = match word.as_str() {
+                    "alamat" => ExprKind::Address(Box::new(inner)),
+                    "referensi" => ExprKind::Deref(Box::new(inner)),
+                    "opo" => ExprKind::TypeOf(Box::new(inner)),
+                    "enteni" => ExprKind::Await(Box::new(inner)),
+                    "janji" => ExprKind::Promise(Box::new(inner)),
+                    _ => unreachable!(),
+                };
+                return Ok(Expr { kind, span: start });
+            }
+        }
+        let op = match self.peek_kind() {
+            TokKind::Minus => Some(UnOp::Neg),
+            TokKind::Plus => Some(UnOp::Pos),
+            TokKind::Bang => Some(UnOp::Not),
+            TokKind::Tilde => Some(UnOp::BitNot),
+            _ => None,
+        };
+        if let Some(op) = op {
+            self.advance();
+            let inner = self.parse_unary()?;
+            return Ok(Expr {
+                kind: ExprKind::Unary {
+                    op,
+                    expr: Box::new(inner),
+                },
+                span: start,
+            });
+        }
+        let mut expr = self.parse_postfix()?;
+        if self.eat(&TokKind::StarStar) {
+            let right = self.parse_unary()?;
+            let span = expr.span;
+            expr = Expr {
+                kind: ExprKind::Binary {
+                    op: BinOp::Pow,
+                    left: Box::new(expr),
+                    right: Box::new(right),
+                },
+                span,
+            };
+        }
+        Ok(expr)
+    }
+
+    fn parse_postfix(&mut self) -> Result<Expr> {
+        let mut expr = self.parse_primary()?;
+        loop {
+            if self.eat(&TokKind::LParen) {
+                let args = self.parse_call_args_after_lparen()?;
+                let span = expr.span;
+                expr = Expr {
+                    kind: ExprKind::Call {
+                        callee: Box::new(expr),
+                        args,
+                    },
+                    span,
+                };
+                continue;
+            }
+            if self.eat(&TokKind::LBracket) {
+                let index = self.parse_expr()?;
+                self.expect(&TokKind::RBracket, "']'")?;
+                let span = expr.span;
+                expr = Expr {
+                    kind: ExprKind::Index {
+                        object: Box::new(expr),
+                        index: Box::new(index),
+                    },
+                    span,
+                };
+                continue;
+            }
+            if self.eat(&TokKind::Dot) {
+                let (field, _) = self.raw_ident("jeneng field")?;
+                let span = expr.span;
+                expr = Expr {
+                    kind: ExprKind::Field {
+                        object: Box::new(expr),
+                        field,
+                    },
+                    span,
+                };
+                continue;
+            }
+            if self.check_word("as") || self.check_word("minangka") {
+                let checked = self.peek().is_word("minangka");
+                self.advance();
+                let target = self.parse_type_name()?;
+                let span = expr.span;
+                expr = Expr {
+                    kind: ExprKind::Cast {
+                        expr: Box::new(expr),
+                        target,
+                        checked,
+                    },
+                    span,
+                };
+                continue;
+            }
+            break;
+        }
+        Ok(expr)
+    }
+
+    fn parse_primary(&mut self) -> Result<Expr> {
+        let t = self.peek().clone();
+        let span = t.span;
+        match &t.kind {
+            TokKind::Int(n) => {
+                self.advance();
+                Ok(Expr {
+                    kind: ExprKind::Int(*n),
+                    span,
+                })
+            }
+            TokKind::Float(f) => {
+                self.advance();
+                Ok(Expr {
+                    kind: ExprKind::Float(*f),
+                    span,
+                })
+            }
+            TokKind::Text(s) => {
+                self.advance();
+                Ok(Expr {
+                    kind: ExprKind::Text(s.clone()),
+                    span,
+                })
+            }
+            TokKind::LParen => {
+                self.advance();
+                let e = self.parse_expr()?;
+                self.expect(&TokKind::RParen, "')'")?;
+                Ok(e)
+            }
+            TokKind::LBracket => {
+                self.advance();
+                let mut items = Vec::new();
+                if !self.eat(&TokKind::RBracket) {
+                    loop {
+                        items.push(self.parse_expr()?);
+                        if self.eat(&TokKind::Comma) {
+                            if self.eat(&TokKind::RBracket) {
+                                break;
+                            }
+                            continue;
+                        }
+                        self.expect(&TokKind::RBracket, "']'")?;
+                        break;
+                    }
+                }
+                Ok(Expr {
+                    kind: ExprKind::Array(items),
+                    span,
+                })
+            }
+            TokKind::LBrace => self.parse_object_literal(span),
+            TokKind::Ident(word) => {
+                let word = word.clone();
+                match word.as_str() {
+                    "iyo" => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::Bool(true),
+                            span,
+                        })
+                    }
+                    "ora" => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::Bool(false),
+                            span,
+                        })
+                    }
+                    "kosong" => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::Null,
+                            span,
+                        })
+                    }
+                    "iki" => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::This,
+                            span,
+                        })
+                    }
+                    "anyar" => {
+                        self.advance();
+                        let class = self.parse_type_name()?;
+                        self.expect(&TokKind::LParen, "'('")?;
+                        let args = self.parse_call_args_after_lparen()?;
+                        Ok(Expr {
+                            kind: ExprKind::New { class, args },
+                            span,
+                        })
+                    }
+                    "turunan" => {
+                        self.advance();
+                        if self.eat(&TokKind::Dot) {
+                            let (name, _) = self.raw_ident("jeneng metode")?;
+                            self.expect(&TokKind::LParen, "'('")?;
+                            let args = self.parse_call_args_after_lparen()?;
+                            Ok(Expr {
+                                kind: ExprKind::SuperMethod { name, args },
+                                span,
+                            })
+                        } else {
+                            self.expect(&TokKind::LParen, "'('")?;
+                            let args = self.parse_call_args_after_lparen()?;
+                            Ok(Expr {
+                                kind: ExprKind::SuperCall { args },
+                                span,
+                            })
+                        }
+                    }
+                    "omong" | "takon" | "raimu" | "dawa" | "dorong" | "buang"
+                    | "kunci" | "sabar" | "alokasi" | "bebas" | "tulis" => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::Ident(word),
+                            span,
+                        })
+                    }
+                    _ if is_reserved(&word) => Err(Diag::at(
+                        span,
+                        format!("'{}' ora kena dadi ekspresi ing kene", word),
+                    )),
+                    _ => {
+                        self.advance();
+                        Ok(Expr {
+                            kind: ExprKind::Ident(word),
+                            span,
+                        })
+                    }
+                }
+            }
+            _ => Err(Diag::at(span, "ekspresi ora valid")),
+        }
+    }
+
+    fn parse_object_literal(&mut self, span: Span) -> Result<Expr> {
+        self.expect(&TokKind::LBrace, "'{'")?;
+        let mut entries = Vec::new();
+        if !self.eat(&TokKind::RBrace) {
+            loop {
+                let key = match self.peek_kind().clone() {
+                    TokKind::Text(s) => {
+                        self.advance();
+                        s
+                    }
+                    TokKind::Ident(s) => {
+                        self.advance();
+                        s
+                    }
+                    _ => return Err(self.err_here("kunci objek kudu teks utawa jeneng")),
+                };
+                self.expect(&TokKind::Colon, "':'")?;
+                let value = self.parse_expr()?;
+                entries.push((key, value));
+                if self.eat(&TokKind::Comma) {
+                    if self.eat(&TokKind::RBrace) {
+                        break;
+                    }
+                    continue;
+                }
+                self.expect(&TokKind::RBrace, "'}'")?;
+                break;
+            }
+        }
+        Ok(Expr {
+            kind: ExprKind::Object(entries),
+            span,
+        })
+    }
+
+    fn parse_call_args_after_lparen(&mut self) -> Result<Vec<Expr>> {
+        let mut args = Vec::new();
+        if self.eat(&TokKind::RParen) {
+            return Ok(args);
+        }
+        loop {
+            args.push(self.parse_expr()?);
+            if self.eat(&TokKind::Comma) {
+                if self.eat(&TokKind::RParen) {
+                    break;
+                }
+                continue;
+            }
+            self.expect(&TokKind::RParen, "')'")?;
+            break;
+        }
+        Ok(args)
+    }
+}
+
+fn is_reserved(word: &str) -> bool {
+    matches!(
+        word,
+        "muwani"
+            | "saklek"
+            | "omong"
+            | "takon"
+            | "raimu"
+            | "nek"
+            | "lek-ora"
+            | "nek-ora"
+            | "muter"
+            | "nganti"
+            | "mandek"
+            | "skip"
+            | "gawe"
+            | "balek"
+            | "angka"
+            | "desimal"
+            | "teks"
+            | "logika"
+            | "larik"
+            | "objek"
+            | "kosong"
+            | "iyo"
+            | "ora"
+            | "coba"
+            | "tangkep"
+            | "akhir"
+            | "ambyar"
+            | "mumet"
+            | "impor"
+            | "ekspor"
+            | "paket"
+            | "golongan"
+            | "anyar"
+            | "iki"
+            | "warisan"
+            | "turunan"
+            | "pribadi"
+            | "umum"
+            | "terlindungi"
+            | "tipe"
+            | "opo"
+            | "minangka"
+            | "as"
+            | "enteni"
+            | "barengan"
+            | "janji"
+            | "alamat"
+            | "referensi"
+            | "alokasi"
+            | "bebas"
+            | "cocok"
+            | "nalika"
+            | "gas"
+            | "wis"
+            | "sabar"
+            | "dawa"
+            | "dorong"
+            | "buang"
+            | "kunci"
+            | "tulis"
+    )
+}
+
+fn is_stmt_start(word: &str) -> bool {
+    matches!(
+        word,
+        "muwani"
+            | "saklek"
+            | "nek"
+            | "muter"
+            | "nganti"
+            | "mandek"
+            | "skip"
+            | "balek"
+            | "coba"
+            | "ambyar"
+            | "mumet"
+            | "cocok"
+            | "gas"
+            | "wis"
+            | "gawe"
+            | "golongan"
+            | "tipe"
+            | "impor"
+            | "paket"
+            | "ekspor"
+            | "barengan"
+    )
+}

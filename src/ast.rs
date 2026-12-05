@@ -1,0 +1,287 @@
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub line: usize,
+    pub col: usize,
+}
+
+impl Span {
+    pub fn new(line: usize, col: usize) -> Self {
+        Span { line, col }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    Public,
+    Private,
+    Protected,
+}
+
+#[derive(Debug)]
+pub struct ModuleAst {
+    pub path: PathBuf,
+    pub package: Option<PackageDecl>,
+    pub items: Vec<Item>,
+}
+
+#[derive(Debug)]
+pub struct Item {
+    pub exported: bool,
+    pub kind: ItemKind,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub enum ItemKind {
+    Import(ImportDecl),
+    Package(PackageDecl),
+    Function(Function),
+    Class(Class),
+    TypeAlias(TypeAlias),
+    Stmt(Stmt),
+}
+
+#[derive(Debug)]
+pub struct PackageDecl {
+    pub name: String,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct ImportDecl {
+    pub path: String,
+    pub alias: Option<String>,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct Function {
+    pub name: String,
+    pub params: Vec<Param>,
+    pub ret_type: Option<String>,
+    pub body: Vec<Stmt>,
+    pub is_async: bool,
+    pub access: Access,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct Param {
+    pub name: String,
+    pub type_ann: Option<String>,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct Class {
+    pub name: String,
+    pub parent: Option<String>,
+    pub fields: Vec<ClassField>,
+    pub methods: Vec<Function>,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct ClassField {
+    pub name: String,
+    pub mutable: bool,
+    pub type_ann: Option<String>,
+    pub init: Option<Expr>,
+    pub access: Access,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct TypeAlias {
+    pub name: String,
+    pub target: String,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub struct Stmt {
+    pub kind: StmtKind,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub enum StmtKind {
+    VarDecl {
+        mutable: bool,
+        name: String,
+        type_ann: Option<String>,
+        init: Option<Expr>,
+    },
+    Block(Vec<Stmt>),
+    If {
+        cond: Expr,
+        then_branch: Vec<Stmt>,
+        else_branch: Option<Box<Stmt>>,
+    },
+    While {
+        cond: Expr,
+        body: Vec<Stmt>,
+    },
+    DoUntil {
+        cond: Expr,
+        body: Vec<Stmt>,
+    },
+    Break,
+    Continue,
+    Return(Option<Expr>),
+    Try {
+        body: Vec<Stmt>,
+        catch: Option<Catch>,
+        finally: Option<Vec<Stmt>>,
+    },
+    Throw(Expr),
+    Fatal(Expr),
+    Match {
+        value: Expr,
+        arms: Vec<MatchArm>,
+        default: Option<Vec<Stmt>>,
+    },
+    Gas(Expr),
+    Exit(Option<Expr>),
+    Expr(Expr),
+}
+
+#[derive(Debug)]
+pub struct Catch {
+    pub binding: Option<String>,
+    pub body: Vec<Stmt>,
+}
+
+#[derive(Debug)]
+pub struct MatchArm {
+    pub patterns: Vec<Pattern>,
+    pub body: Vec<Stmt>,
+}
+
+#[derive(Debug)]
+pub enum Pattern {
+    Wildcard,
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Text(String),
+}
+
+#[derive(Debug)]
+pub struct Expr {
+    pub kind: ExprKind,
+    pub span: Span,
+}
+
+#[derive(Debug)]
+pub enum ExprKind {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Text(String),
+    Ident(String),
+    Array(Vec<Expr>),
+    Object(Vec<(String, Expr)>),
+    Unary {
+        op: UnOp,
+        expr: Box<Expr>,
+    },
+    Binary {
+        op: BinOp,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+    Logical {
+        op: LogicalOp,
+        left: Box<Expr>,
+        right: Box<Expr>,
+    },
+    Assign {
+        op: AssignOp,
+        target: Box<Expr>,
+        value: Box<Expr>,
+    },
+    Call {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+    },
+    Index {
+        object: Box<Expr>,
+        index: Box<Expr>,
+    },
+    Field {
+        object: Box<Expr>,
+        field: String,
+    },
+    New {
+        class: String,
+        args: Vec<Expr>,
+    },
+    SuperCall {
+        args: Vec<Expr>,
+    },
+    SuperMethod {
+        name: String,
+        args: Vec<Expr>,
+    },
+    This,
+    Cast {
+        expr: Box<Expr>,
+        target: String,
+        checked: bool,
+    },
+    TypeOf(Box<Expr>),
+    Await(Box<Expr>),
+    Promise(Box<Expr>),
+    Address(Box<Expr>),
+    Deref(Box<Expr>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Neg,
+    Pos,
+    Not,
+    BitNot,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+    Pow,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    BitAnd,
+    BitOr,
+    BitXor,
+    Shl,
+    Shr,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogicalOp {
+    And,
+    Or,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AssignOp {
+    Assign,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+}
