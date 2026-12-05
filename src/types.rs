@@ -667,6 +667,28 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn require_text(&self, ty: &Ty, span: Span, what: &str) -> Result<()> {
+        if matches!(ty, Ty::Teks | Ty::Unknown) {
+            Ok(())
+        } else {
+            Err(self.err(
+                span,
+                format!("{} butuh teks, dudu {}", what, ty.name(self.program)),
+            ))
+        }
+    }
+
+    fn require_numeric(&self, ty: &Ty, span: Span, what: &str) -> Result<()> {
+        if ty.is_numeric() {
+            Ok(())
+        } else {
+            Err(self.err(
+                span,
+                format!("{} butuh angka, dudu {}", what, ty.name(self.program)),
+            ))
+        }
+    }
+
     fn class_chain(&self, mut key: ClassKey) -> Vec<ClassKey> {
         let mut out = Vec::new();
         let mut guard = std::collections::HashSet::new();
@@ -1956,6 +1978,219 @@ impl<'a> Checker<'a> {
                         ));
                     }
                 }
+            }
+            // Teks
+            "gedhe" | "cilik" | "trim" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Teks
+            }
+            "pecah" => {
+                arity(2, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                self.require_text(&tys[1], args[1].span, name)?;
+                Ty::Larik(Box::new(Ty::Teks))
+            }
+            "gabung" => {
+                arity(2, self)?;
+                match &tys[0] {
+                    Ty::Larik(_) | Ty::Unknown => {}
+                    other => {
+                        return Err(self.err(
+                            args[0].span,
+                            format!("gabung butuh larik, dudu {}", other.name(self.program)),
+                        ));
+                    }
+                }
+                self.require_text(&tys[1], args[1].span, name)?;
+                Ty::Teks
+            }
+            "ganti" => {
+                arity(3, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_text(t, args[i].span, name)?;
+                }
+                Ty::Teks
+            }
+            "golek" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_text(t, args[i].span, name)?;
+                }
+                Ty::Angka
+            }
+            "wiwiti" | "pungkasan" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_text(t, args[i].span, name)?;
+                }
+                Ty::Logika
+            }
+            "angka_dari" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Angka
+            }
+            "desimal_dari" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Desimal
+            }
+            // Numerik
+            "akar" => {
+                arity(1, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                Ty::Desimal
+            }
+            "mutlak" => {
+                arity(1, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                match tys[0] {
+                    Ty::Angka => Ty::Angka,
+                    Ty::Desimal => Ty::Desimal,
+                    _ => Ty::Unknown,
+                }
+            }
+            "lantai" | "langit" | "bulat" => {
+                arity(1, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                Ty::Angka
+            }
+            "min" | "maks" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_numeric(t, args[i].span, name)?;
+                }
+                numeric_join(&tys[0], &tys[1])
+            }
+            "sin" | "cos" | "tan" | "log" | "exp" => {
+                arity(1, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                Ty::Desimal
+            }
+            // Koleksi
+            "urut" | "balik" => {
+                arity(1, self)?;
+                match &tys[0] {
+                    Ty::Larik(t) => Ty::Larik(t.clone()),
+                    Ty::Unknown => Ty::Unknown,
+                    other => {
+                        return Err(self.err(
+                            args[0].span,
+                            format!("{} butuh larik, dudu {}", name, other.name(self.program)),
+                        ));
+                    }
+                }
+            }
+            "indeks" => {
+                arity(2, self)?;
+                match &tys[0] {
+                    Ty::Larik(t) => {
+                        if !t.is_unknown() && !tys[1].is_unknown() {
+                            self.check_assignable(&tys[1], t, args[1].span, "nilai sing digoleki")?;
+                        }
+                    }
+                    Ty::Unknown => {}
+                    other => {
+                        return Err(self.err(
+                            args[0].span,
+                            format!("indeks butuh larik, dudu {}", other.name(self.program)),
+                        ));
+                    }
+                }
+                Ty::Angka
+            }
+            "ana_kunci" | "buang_kunci" => {
+                arity(2, self)?;
+                match &tys[0] {
+                    Ty::Objek | Ty::Instance(_) | Ty::Unknown => {}
+                    other => {
+                        return Err(self.err(
+                            args[0].span,
+                            format!("{} butuh objek, dudu {}", name, other.name(self.program)),
+                        ));
+                    }
+                }
+                self.require_text(&tys[1], args[1].span, name)?;
+                Ty::Logika
+            }
+            "jupuk" => {
+                arity(2, self)?;
+                match &tys[0] {
+                    Ty::Objek | Ty::Instance(_) | Ty::Unknown => {}
+                    other => {
+                        return Err(self.err(
+                            args[0].span,
+                            format!("jupuk butuh objek, dudu {}", other.name(self.program)),
+                        ));
+                    }
+                }
+                self.require_text(&tys[1], args[1].span, name)?;
+                Ty::Unknown
+            }
+            // Berkas lan lingkungan
+            "waca_berkas" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Teks
+            }
+            "tulis_berkas" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_text(t, args[i].span, name)?;
+                }
+                Ty::Kosong
+            }
+            "ana_berkas" | "busak_berkas" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Logika
+            }
+            "argumen" => {
+                arity(0, self)?;
+                Ty::Larik(Box::new(Ty::Teks))
+            }
+            "env" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Unknown
+            }
+            "set_env" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    self.require_text(t, args[i].span, name)?;
+                }
+                Ty::Logika
+            }
+            "direktori_kerja" => {
+                arity(0, self)?;
+                Ty::Teks
+            }
+            "ganti_direktori" => {
+                arity(1, self)?;
+                self.require_text(&tys[0], args[0].span, name)?;
+                Ty::Logika
+            }
+            // Waktu lan acak
+            "wektu" | "wektu_mili" => {
+                arity(0, self)?;
+                Ty::Angka
+            }
+            "acak" => {
+                arity(0, self)?;
+                Ty::Desimal
+            }
+            "acak_rentang" => {
+                arity(2, self)?;
+                for (i, t) in tys.iter().enumerate() {
+                    if !matches!(t, Ty::Angka | Ty::Unknown) {
+                        return Err(self.err(
+                            args[i].span,
+                            format!("acak_rentang butuh angka, dudu {}", t.name(self.program)),
+                        ));
+                    }
+                }
+                Ty::Angka
             }
             _ => return Ok(None),
         };

@@ -399,7 +399,8 @@ impl<'a> Gen<'a> {
             out.push_str(&code);
         }
 
-        out.push_str("\nint main(void) {\n");
+        out.push_str("\nint main(int argc, char **argv) {\n");
+        out.push_str("    amba_set_args(argc, argv);\n");
         for &mid in &self.program.order {
             out.push_str(&format!("    amba_mod{}_init();\n", mid));
         }
@@ -1914,6 +1915,82 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 Ok(())
             }
         };
+        let call0 = match name {
+            "argumen" => Some("amba_env_argumen"),
+            "direktori_kerja" => Some("amba_env_direktori_kerja"),
+            "wektu" => Some("amba_sys_wektu"),
+            "wektu_mili" => Some("amba_sys_wektu_mili"),
+            "acak" => Some("amba_sys_acak"),
+            _ => None,
+        };
+        if let Some(f) = call0 {
+            arity(0)?;
+            return Ok(Some(self.temp_value(&format!("{}()", f))));
+        }
+
+        let call1 = match name {
+            "gedhe" => Some("amba_text_gedhe"),
+            "cilik" => Some("amba_text_cilik"),
+            "trim" => Some("amba_text_trim"),
+            "golek" => Some("amba_text_golek"),
+            "angka_dari" => Some("amba_text_angka_dari"),
+            "desimal_dari" => Some("amba_text_desimal_dari"),
+            "akar" => Some("amba_num_akar"),
+            "mutlak" => Some("amba_num_mutlak"),
+            "lantai" => Some("amba_num_lantai"),
+            "langit" => Some("amba_num_langit"),
+            "bulat" => Some("amba_num_bulat"),
+            "sin" => Some("amba_num_sin"),
+            "cos" => Some("amba_num_cos"),
+            "tan" => Some("amba_num_tan"),
+            "log" => Some("amba_num_log"),
+            "exp" => Some("amba_num_exp"),
+            "urut" => Some("amba_coll_urut"),
+            "balik" => Some("amba_coll_balik"),
+            "waca_berkas" => Some("amba_file_waca"),
+            "ana_berkas" => Some("amba_file_ana"),
+            "busak_berkas" => Some("amba_file_busak"),
+            "env" => Some("amba_env_jupuk"),
+            "ganti_direktori" => Some("amba_env_ganti_direktori"),
+            _ => None,
+        };
+        if let Some(f) = call1 {
+            arity(1)?;
+            return Ok(Some(self.temp_value(&format!("{}({})", f, argv[0]))));
+        }
+
+        let call2 = match name {
+            "pecah" => Some("amba_text_pecah"),
+            "gabung" => Some("amba_text_gabung"),
+            "wiwiti" => Some("amba_text_wiwiti"),
+            "pungkasan" => Some("amba_text_pungkasan"),
+            "min" => Some("amba_num_min"),
+            "maks" => Some("amba_num_maks"),
+            "indeks" => Some("amba_coll_indeks"),
+            "ana_kunci" => Some("amba_coll_ana_kunci"),
+            "jupuk" => Some("amba_coll_jupuk"),
+            "buang_kunci" => Some("amba_coll_buang_kunci"),
+            "tulis_berkas" => Some("amba_file_tulis"),
+            "set_env" => Some("amba_env_set"),
+            "acak_rentang" => Some("amba_sys_acak_rentang"),
+            _ => None,
+        };
+        if let Some(f) = call2 {
+            arity(2)?;
+            return Ok(Some(self.temp_value(&format!(
+                "{}({}, {})",
+                f, argv[0], argv[1]
+            ))));
+        }
+
+        if name == "ganti" {
+            arity(3)?;
+            return Ok(Some(self.temp_value(&format!(
+                "amba_text_ganti({}, {}, {})",
+                argv[0], argv[1], argv[2]
+            ))));
+        }
+
         let result = match name {
             "omong" => {
                 let arr = self.args_array(&argv);
