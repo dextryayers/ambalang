@@ -36,6 +36,12 @@ fn main() {
         "pointer.c",
         "async.c",
         "object.c",
+        "numeric.c",
+        "text.c",
+        "collection.c",
+        "file.c",
+        "env.c",
+        "system.c",
     ] {
         let path = src_root.join(module);
         let text = fs::read_to_string(&path)

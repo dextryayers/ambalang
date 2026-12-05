@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/logo.png" alt="Ambalang logo" width="200">
+  <img src="public/logo.png" alt="Ambalang logo" width="650">
 </p>
 
 <h1 align="center">Ambalang</h1>
