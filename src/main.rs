@@ -209,8 +209,8 @@ fn cmd_emit_wgsl(
     only: Option<&str>,
     output: Option<&Path>,
 ) -> std::result::Result<(), String> {
-    let program = load_program(input).map_err(|d: error::Diag| d.to_string())?;
-    let source = wgsl::generate(&program, only).map_err(|d: error::Diag| d.to_string())?;
+    let program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    let source = wgsl::generate(&program, only).map_err(|d: error::Diag| d.render())?;
     if let Some(path) = output {
         fs::write(path, source)
             .map_err(|e| format!("ora bisa nulis '{}': {e}", path.display()))?;
@@ -249,8 +249,8 @@ fn compile(input: &Path, output: &Path) -> std::result::Result<(), String> {
 }
 
 fn compile_source(input: &Path) -> std::result::Result<String, String> {
-    let program = load_program(input).map_err(|d: error::Diag| d.to_string())?;
-    codegen::generate(&program).map_err(|d: error::Diag| d.to_string())
+    let program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    codegen::generate(&program).map_err(|d: error::Diag| d.render())
 }
 
 fn cc_command(extra: &[&str]) -> Command {

@@ -447,6 +447,57 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 self.line("}".to_string());
                 result
             }
+            StmtKind::ForEach {
+                key,
+                value,
+                iterable,
+                body,
+            } => {
+                if key.is_some() {
+                    return Err(self.err(
+                        stmt.span,
+                        "kanggo karo kunci ora didhukung backend WGSL",
+                    ));
+                }
+                let ExprKind::Range {
+                    start,
+                    end,
+                    inclusive,
+                } = &iterable.kind
+                else {
+                    return Err(self.err(
+                        iterable.span,
+                        "kanggo WGSL mung ndhukung range angka",
+                    ));
+                };
+                let (start_code, start_ty) = self.expr(start)?;
+                let (end_code, end_ty) = self.expr(end)?;
+                if start_ty != WT::I32 || end_ty != WT::I32 {
+                    return Err(self.err(
+                        iterable.span,
+                        "range WGSL kudu angka bulat",
+                    ));
+                }
+                let op = if *inclusive { "<=" } else { "<" };
+                self.line(format!(
+                    "for (var v_{}: i32 = {}; v_{} {} {}; v_{} = v_{} + 1) {{",
+                    value, start_code, value, op, end_code, value, value
+                ));
+                self.indent += 1;
+                self.scopes.push(HashMap::new());
+                self.declare(value.clone(), WT::I32);
+                let mut result = Ok(());
+                for s in body {
+                    result = self.stmt(s);
+                    if result.is_err() {
+                        break;
+                    }
+                }
+                self.scopes.pop();
+                self.indent -= 1;
+                self.line("}".to_string());
+                result
+            }
             StmtKind::Break => {
                 self.line("break;".to_string());
                 Ok(())
@@ -583,18 +634,27 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 let ExprKind::Ident(name) = &callee.kind else {
                     return Err(self.err(callee.span, "panggilan WGSL mung kanggo fungsi langsung"));
                 };
-                let def = self.gen.funcs.get(name).ok_or_else(|| {
-                    self.err(callee.span, format!("fungsi '{}' ora didhukung backend WGSL", name))
-                })?;
-                if def.params.len() != args.len() {
-                    return Err(self.err(expr.span, format!("fungsi '{}' salah jumlah argumen", name)));
+                if let Some(def) = self.gen.funcs.get(name) {
+                    if def.params.len() != args.len() {
+                        return Err(self.err(
+                            expr.span,
+                            format!("fungsi '{}' salah jumlah argumen", name),
+                        ));
+                    }
+                    let mut codes = Vec::new();
+                    for (a, want) in args.iter().zip(def.params.iter()) {
+                        let (code, ty) = self.expr(a)?;
+                        codes.push(convert(&code, ty, *want));
+                    }
+                    return Ok((format!("ambalang_{}({})", name, codes.join(", ")), def.ret));
                 }
-                let mut codes = Vec::new();
-                for (a, want) in args.iter().zip(def.params.iter()) {
-                    let (code, ty) = self.expr(a)?;
-                    codes.push(convert(&code, ty, *want));
+                if let Some(result) = self.wgsl_builtin(name, args, expr.span)? {
+                    return Ok(result);
                 }
-                Ok((format!("ambalang_{}({})", name, codes.join(", ")), def.ret))
+                Err(self.err(
+                    callee.span,
+                    format!("fungsi '{}' ora didhukung backend WGSL", name),
+                ))
             }
             ExprKind::Cast { expr, target, .. } => {
                 let want = self.gen.resolve_wt(target, expr.span)?;
@@ -603,6 +663,72 @@ impl<'a, 'b> FnGen<'a, 'b> {
             }
             _ => Err(self.err(expr.span, "ekspresi iki ora didhukung backend WGSL")),
         }
+    }
+
+    fn wgsl_builtin(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<Option<(String, WT)>> {
+        let unary = match name {
+            "akar" | "mutlak" | "lantai" | "langit" | "bulat" | "sin" | "cos" | "tan"
+            | "log" | "exp" => true,
+            _ => false,
+        };
+        if unary {
+            if args.len() != 1 {
+                return Err(self.err(span, format!("{} butuh 1 argumen", name)));
+            }
+            let (code, ty) = self.expr(&args[0])?;
+            if !ty.is_numeric() {
+                return Err(self.err(args[0].span, format!("{} butuh angka", name)));
+            }
+            return Ok(Some(match name {
+                "akar" => (format!("sqrt({})", convert(&code, ty, WT::F32)), WT::F32),
+                "mutlak" => (format!("abs({})", code), ty),
+                "lantai" => (
+                    format!("i32(floor({}))", convert(&code, ty, WT::F32)),
+                    WT::I32,
+                ),
+                "langit" => (
+                    format!("i32(ceil({}))", convert(&code, ty, WT::F32)),
+                    WT::I32,
+                ),
+                "bulat" => (
+                    format!("i32(round({}))", convert(&code, ty, WT::F32)),
+                    WT::I32,
+                ),
+                "sin" => (format!("sin({})", convert(&code, ty, WT::F32)), WT::F32),
+                "cos" => (format!("cos({})", convert(&code, ty, WT::F32)), WT::F32),
+                "tan" => (format!("tan({})", convert(&code, ty, WT::F32)), WT::F32),
+                "log" => (format!("log({})", convert(&code, ty, WT::F32)), WT::F32),
+                "exp" => (format!("exp({})", convert(&code, ty, WT::F32)), WT::F32),
+                _ => unreachable!(),
+            }));
+        }
+        if name == "min" || name == "maks" {
+            if args.len() != 2 {
+                return Err(self.err(span, format!("{} butuh 2 argumen", name)));
+            }
+            let (a, at) = self.expr(&args[0])?;
+            let (b, bt) = self.expr(&args[1])?;
+            if !at.is_numeric() || !bt.is_numeric() {
+                return Err(self.err(span, format!("{} butuh angka", name)));
+            }
+            let ty = join_num(at, bt);
+            let f = if name == "min" { "min" } else { "max" };
+            return Ok(Some((
+                format!(
+                    "{}({}, {})",
+                    f,
+                    convert(&a, at, ty),
+                    convert(&b, bt, ty)
+                ),
+                ty,
+            )));
+        }
+        Ok(None)
     }
 
     fn binary(&mut self, op: BinOp, left: &Expr, right: &Expr, span: Span) -> Result<(String, WT)> {

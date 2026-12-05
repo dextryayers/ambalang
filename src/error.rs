@@ -39,6 +39,27 @@ impl Diag {
         }
         self
     }
+
+    /// Render the diagnostic with a source line and a caret when the source
+    /// file is still available.
+    pub fn render(&self) -> String {
+        let mut out = self.to_string();
+        if let (Some(path), Some(span)) = (&self.path, self.span) {
+            if let Ok(source) = std::fs::read_to_string(path) {
+                if let Some(line) = source.lines().nth(span.line.saturating_sub(1)) {
+                    let number = span.line.to_string();
+                    out.push('\n');
+                    out.push_str(&format!(" {} | {}\n", number, line));
+                    out.push_str(&format!(
+                        " {} | {}^\n",
+                        " ".repeat(number.len()),
+                        " ".repeat(span.col.saturating_sub(1))
+                    ));
+                }
+            }
+        }
+        out
+    }
 }
 
 impl fmt::Display for Diag {
