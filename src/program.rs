@@ -129,6 +129,8 @@ pub fn load_program(path: &Path) -> Result<Program> {
         order: Vec::new(),
     };
     program.finalize()?;
+    crate::types::check_program(&program)?;
+    crate::borrow::check_program(&program)?;
     Ok(program)
 }
 

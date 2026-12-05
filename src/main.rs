@@ -1,9 +1,12 @@
 mod ast;
+mod borrow;
 mod codegen;
 mod error;
+mod lang;
 mod lexer;
 mod parser;
 mod program;
+mod types;
 
 use std::env;
 use std::fs;

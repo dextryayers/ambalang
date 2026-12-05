@@ -1,10 +1,19 @@
 muwani x = 10;
-muwani p = alamat x;
-omong(referensi p);
-tulis(p, 20);
+{
+    muwani p = pinjam x;
+    omong(referensi p);
+}
+
+{
+    muwani q = pinjam muwani x;
+    tulis(q, 20);
+    omong(referensi q);
+}
 omong(x);
 
-muwani mem = alokasi(8);
-omong(opo mem);
-bebas(mem);
+baku {
+    muwani mentah = alokasi(8);
+    omong(opo mentah);
+    bebas(mentah);
+}
 omong("memori dibebasake");

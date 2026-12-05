@@ -33,9 +33,9 @@ omong(i);
 
 nek total > 100 {
     omong("gedhe");
-} lek-ora total > 20 {
+} lekora total > 20 {
     omong("sedhengan");
-} nek-ora {
+} nekora {
     omong("cilik");
 }
 

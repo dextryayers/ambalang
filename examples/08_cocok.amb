@@ -15,7 +15,7 @@ gawe kategori(x): teks {
         nalika kosong {
             balek "kosong";
         }
-        nek-ora {
+        nekora {
             balek "liya";
         }
     }
