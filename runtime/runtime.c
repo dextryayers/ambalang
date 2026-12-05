@@ -58,11 +58,11 @@ struct AmbaString {
     const char *data;
 };
 
-typedef struct {
+struct AmbaArray {
     size_t len;
     size_t cap;
     AmbaValue *data;
-} AmbaArray;
+};
 
 typedef struct {
     char *key;

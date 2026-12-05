@@ -1,0 +1,15 @@
+paket math;
+
+ekspor saklek jawaban = 42;
+
+ekspor gawe pinggih(n: angka): angka {
+    balek n * 2;
+}
+
+ekspor gawe tambah(a: angka, b: angka): angka {
+    balek a + b;
+}
+
+gawe rahasia(): angka {
+    balek 99;
+}

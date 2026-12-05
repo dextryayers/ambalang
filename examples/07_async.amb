@@ -1,0 +1,12 @@
+barengan gawe kerja(n: angka): angka {
+    sabar(30);
+    balek n * 2;
+}
+
+muwani p = kerja(21);
+omong("karya diwiwiti");
+omong("asil: " + enteni p);
+
+muwani q = janji(5);
+omong("janji langsung: " + enteni q);
+omong("jenis: " + opo p);

@@ -1,0 +1,32 @@
+coba {
+    omong("awal");
+    ambyar("rusak saka program");
+    omong("ora bakal dicetak");
+} tangkep e {
+    omong("ketangkep: " + e);
+} akhir {
+    omong("akhir wis mlaku");
+}
+
+gawe bali_try(): angka {
+    coba {
+        balek 7;
+    } akhir {
+        omong("akhir sadurunge bali");
+    }
+}
+omong(bali_try());
+
+muwani i = 0;
+muter i < 3 {
+    i += 1;
+    coba {
+        nek i == 2 {
+            mandek;
+        }
+        omong("loop " + i);
+    } akhir {
+        omong("final loop " + i);
+    }
+}
+omong("sawise loop " + i);

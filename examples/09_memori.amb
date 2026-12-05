@@ -1,0 +1,10 @@
+muwani x = 10;
+muwani p = alamat x;
+omong(referensi p);
+tulis(p, 20);
+omong(x);
+
+muwani mem = alokasi(8);
+omong(opo mem);
+bebas(mem);
+omong("memori dibebasake");

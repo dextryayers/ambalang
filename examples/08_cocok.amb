@@ -1,0 +1,29 @@
+gawe kategori(x): teks {
+    cocok x {
+        nalika 1 {
+            balek "siji";
+        }
+        nalika 2, 3 {
+            balek "loro utawa telu";
+        }
+        nalika "amba" {
+            balek "teks amba";
+        }
+        nalika iyo {
+            balek "bener";
+        }
+        nalika kosong {
+            balek "kosong";
+        }
+        nek-ora {
+            balek "liya";
+        }
+    }
+}
+
+omong(kategori(1));
+omong(kategori(3));
+omong(kategori("amba"));
+omong(kategori(iyo));
+omong(kategori(kosong));
+omong(kategori(99));

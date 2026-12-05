@@ -1,0 +1,25 @@
+muwani a = 2;
+saklek b = 3;
+omong(a + b * 4);
+omong(10 / 3);
+omong(10 % 3);
+a += 5;
+omong(a);
+
+muwani xs = [1, 2, 3];
+dorong(xs, 4);
+omong(xs[3]);
+omong(dawa(xs));
+xs[0] = 9;
+omong(xs[0]);
+
+gawe pinggih(n: angka): angka {
+    balek n * 2;
+}
+omong(pinggih(21));
+
+muwani o = {jeneng: "Amba", umur: 3};
+omong(o.jeneng);
+omong(o["umur"]);
+o.umur = 4;
+omong(o.umur);

@@ -1,0 +1,44 @@
+muwani i = 0;
+muwani total = 0;
+muter i < 5 {
+    total += i;
+    i += 1;
+}
+omong(total);
+
+i = 0;
+muter i < 10 {
+    i += 1;
+    nek i == 7 {
+        mandek;
+    }
+}
+omong(i);
+
+i = 0;
+muter i < 5 {
+    i += 1;
+    nek i == 3 {
+        skip;
+    }
+    total += i;
+}
+omong(total);
+
+i = 0;
+nganti i >= 3 {
+    i += 1;
+}
+omong(i);
+
+nek total > 100 {
+    omong("gedhe");
+} lek-ora total > 20 {
+    omong("sedhengan");
+} nek-ora {
+    omong("cilik");
+}
+
+omong(iyo && ora);
+omong(iyo || ora);
+omong(!iyo);

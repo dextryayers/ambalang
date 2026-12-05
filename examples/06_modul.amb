@@ -1,0 +1,6 @@
+impor "pustaka/math.amb" minangka mt;
+
+omong(mt.jawaban);
+omong(mt.pinggih(21));
+omong(mt.tambah(2, 3));
+omong(pinggih(5));

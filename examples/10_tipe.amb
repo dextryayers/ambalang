@@ -1,0 +1,11 @@
+tipe AngkaAnyar = angka;
+
+muwani n: AngkaAnyar = "42" as angka;
+omong(n + 1);
+omong(opo n);
+omong(n minangka angka);
+omong(3.9 as angka);
+omong(12 as teks);
+omong(iyo as teks);
+omong(1 as logika);
+omong(kosong as teks);

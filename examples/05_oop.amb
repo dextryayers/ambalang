@@ -1,0 +1,45 @@
+golongan Kewan {
+    umum muwani jeneng: teks = "?";
+    umum saklek kaki: angka = 4;
+    pribadi muwani rahasia: teks = "diam";
+
+    umum gawe anyar(j: teks) {
+        iki.jeneng = j;
+    }
+
+    umum gawe suara(): teks {
+        balek iki.jeneng + " nggawe swara";
+    }
+
+    umum gawe info(): teks {
+        balek iki.suara() + " (" + iki.kaki + " sikil)";
+    }
+}
+
+golongan Kucing warisan Kewan {
+    umum muwani warna: teks = "ireng";
+
+    umum gawe anyar(j: teks, w: teks) {
+        turunan(j);
+        iki.warna = w;
+    }
+
+    umum gawe suara(): teks {
+        balek iki.jeneng + " ngeong";
+    }
+
+    umum gawe info_induk(): teks {
+        balek turunan.info();
+    }
+}
+
+muwani k = anyar Kewan("Umum");
+omong(k.suara());
+omong(k.info());
+
+muwani c = anyar Kucing("Tom", "abu");
+omong(c.suara());
+omong(c.info());
+omong(c.info_induk());
+c.warna = "putih";
+omong(c.warna);
