@@ -18,7 +18,7 @@ static AmbaValue amba_input(int argc, AmbaValue *argv) {
     }
     char *line = NULL;
     size_t cap = 0;
-    ssize_t n = getline(&line, &cap, stdin);
+    long long n = amba_read_line(&line, &cap, stdin);
     if (n < 0) {
         free(line);
         return amba_null();
@@ -33,11 +33,7 @@ static AmbaValue amba_input(int argc, AmbaValue *argv) {
 
 static AmbaValue amba_sleep(AmbaValue ms) {
     long long n = amba_integer(ms, "sabar");
-    if (n < 0) n = 0;
-    struct timespec ts;
-    ts.tv_sec = n / 1000;
-    ts.tv_nsec = (n % 1000) * 1000000LL;
-    nanosleep(&ts, NULL);
+    amba_sleep_ms(n);
     return amba_null();
 }
 

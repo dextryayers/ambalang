@@ -6,10 +6,11 @@ static uint64_t amba_rng_state = 0;
 
 static uint64_t amba_rng_next(void) {
     if (amba_rng_state == 0) {
-        struct timespec ts;
-        clock_gettime(CLOCK_REALTIME, &ts);
-        amba_rng_state = (uint64_t)ts.tv_sec ^ ((uint64_t)ts.tv_nsec << 21) ^
-                         ((uint64_t)getpid() << 42);
+        long long sec = 0;
+        long nsec = 0;
+        amba_wall_time(&sec, &nsec);
+        amba_rng_state = (uint64_t)sec ^ ((uint64_t)nsec << 21) ^
+                         ((uint64_t)amba_process_id() << 42);
         if (amba_rng_state == 0) {
             amba_rng_state = 0x9e3779b97f4a7c15ULL;
         }
@@ -27,9 +28,7 @@ static AmbaValue amba_sys_wektu(void) {
 }
 
 static AmbaValue amba_sys_wektu_mili(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    return amba_int((long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+    return amba_int(amba_wall_millis());
 }
 
 static AmbaValue amba_sys_acak(void) {

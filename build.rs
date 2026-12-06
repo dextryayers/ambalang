@@ -26,6 +26,7 @@ fn main() {
     .expect("gagal menyusun header runtime");
 
     for module in [
+        "platform.c",
         "value.c",
         "error.c",
         "string.c",

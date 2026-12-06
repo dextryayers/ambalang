@@ -352,11 +352,14 @@ fn compile_source(input: &Path) -> std::result::Result<String, String> {
     codegen::generate(&program).map_err(|d: error::Diag| d.render())
 }
 
-fn cc_command(extra: &[&str], debug: bool) -> Command {
+fn c_compiler() -> String {
     // Windows ora duwe `cc`; MinGW-w64 nyedhiyakake `gcc` lan winpthreads.
     let default_cc = if cfg!(windows) { "gcc" } else { "cc" };
-    let cc = env::var("CC").unwrap_or_else(|_| default_cc.to_string());
-    let mut cmd = Command::new(cc);
+    env::var("CC").unwrap_or_else(|_| default_cc.to_string())
+}
+
+fn cc_command(extra: &[&str], debug: bool) -> Command {
+    let mut cmd = Command::new(c_compiler());
     cmd.arg("-std=gnu11");
     if !cfg!(target_os = "macos") {
         cmd.arg("-pthread");
@@ -630,7 +633,7 @@ fn cmd_new(dir: &Path) -> std::result::Result<(), String> {
 fn cmd_doctor() -> std::result::Result<(), String> {
     println!("ambalang {}", cli::VERSION);
     println!("  platform   : {} {}", env::consts::OS, env::consts::ARCH);
-    let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let cc = c_compiler();
     let cc_ok = match Command::new(&cc).arg("--version").output() {
         Ok(out) if out.status.success() => {
             let first = String::from_utf8_lossy(&out.stdout)
@@ -646,23 +649,7 @@ fn cmd_doctor() -> std::result::Result<(), String> {
             false
         }
     };
-    let python = Command::new("python3")
-        .args([
-            "-c",
-            "import sysconfig, os; lib=sysconfig.get_config_var('LDLIBRARY'); d=sysconfig.get_config_var('LIBDIR'); p=os.path.join(d or '', lib or ''); print(p if lib and os.path.exists(p) else '')",
-        ])
-        .output();
-    match python {
-        Ok(out) if out.status.success() => {
-            let lib = String::from_utf8_lossy(&out.stdout).trim().to_string();
-            if lib.is_empty() {
-                println!("  python     : ora ana libpython (jembatan py_* mati)");
-            } else {
-                println!("  python     : {} (jembatan py_*)", lib);
-            }
-        }
-        _ => println!("  python     : ora ditemokake (jembatan py_* mati)"),
-    }
+    println!("  python     : {}", python_status());
     println!("  std        : {} modul ditanam", pustaka::MODULES.len());
     if let Ok(path) = env::current_exe() {
         println!("  executable : {}", path.display());

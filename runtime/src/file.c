@@ -42,7 +42,7 @@ static AmbaValue amba_file_tulis(AmbaValue path, AmbaValue content) {
 
 static AmbaValue amba_file_ana(AmbaValue path) {
     AmbaString *p = amba_text_arg(path, "ana_berkas");
-    return amba_logika(access(p->data, F_OK) == 0);
+    return amba_logika(amba_file_exists(p->data));
 }
 
 static AmbaValue amba_file_busak(AmbaValue path) {

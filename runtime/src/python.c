@@ -101,6 +101,15 @@ static void amba_py_load(void) {
         "python39.dll",
         "python38.dll",
         "python3.dll",
+#elif defined(__APPLE__)
+        "libpython3.14.dylib",
+        "libpython3.13.dylib",
+        "libpython3.12.dylib",
+        "libpython3.11.dylib",
+        "libpython3.10.dylib",
+        "libpython3.9.dylib",
+        "libpython3.8.dylib",
+        "libpython3.dylib",
 #else
         "libpython3.14.so.1.0",
         "libpython3.13.so.1.0",

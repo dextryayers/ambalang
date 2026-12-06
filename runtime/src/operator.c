@@ -268,7 +268,7 @@ static AmbaValue amba_contains(AmbaValue container, AmbaValue needle) {
             return amba_logika(1);
         }
         return amba_logika(
-            memmem(hay->data, hay->len, part->data, part->len) != NULL);
+            amba_memmem(hay->data, hay->len, part->data, part->len) != NULL);
     }
     amba_throw_text("operasi 'ing' butuh larik, teks, utawa objek");
 }

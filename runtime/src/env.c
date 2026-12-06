@@ -27,30 +27,20 @@ static AmbaValue amba_env_jupuk(AmbaValue name) {
 static AmbaValue amba_env_set(AmbaValue name, AmbaValue value) {
     AmbaString *n = amba_text_arg(name, "set_env");
     AmbaString *v = amba_text_arg(value, "set_env");
-    return amba_logika(setenv(n->data, v->data, 1) == 0);
+    return amba_logika(amba_set_env(n->data, v->data) == 0);
 }
 
 static AmbaValue amba_env_direktori_kerja(void) {
-    size_t cap = 256;
-    for (;;) {
-        char *buf = (char *)malloc(cap);
-        if (!buf) {
-            amba_throw_text("memori entek");
-        }
-        if (getcwd(buf, cap) != NULL) {
-            AmbaValue out = amba_text(buf);
-            free(buf);
-            return out;
-        }
-        free(buf);
-        if (errno != ERANGE) {
-            amba_throw_text("ora bisa njupuk direktori kerja");
-        }
-        cap *= 2;
+    char *buf = amba_working_dir();
+    if (buf == NULL) {
+        amba_throw_text("ora bisa njupuk direktori kerja");
     }
+    AmbaValue out = amba_text(buf);
+    free(buf);
+    return out;
 }
 
 static AmbaValue amba_env_ganti_direktori(AmbaValue path) {
     AmbaString *p = amba_text_arg(path, "ganti_direktori");
-    return amba_logika(chdir(p->data) == 0);
+    return amba_logika(amba_change_dir(p->data) == 0);
 }

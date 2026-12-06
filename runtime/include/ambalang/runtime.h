@@ -17,8 +17,8 @@
 #include <sys/wait.h>
 #endif
 #include <time.h>
-#include <unistd.h>
 
+#include "ambalang/platform.h"
 #include "ambalang/value.h"
 #include "ambalang/string.h"
 #include "ambalang/array.h"
