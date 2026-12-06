@@ -293,13 +293,12 @@ impl<'a> Gen<'a> {
         for (p, t) in f.params.iter().zip(def.params.iter()) {
             gen.scopes[0].insert(p.name.clone(), *t);
         }
-        let mut body = None;
         for stmt in &f.body {
             if let Err(d) = gen.stmt(stmt) {
                 return Err(d);
             }
         }
-        body = Some(gen.lines.join("\n"));
+        let body = gen.lines.join("\n");
         let mut out = String::new();
         out.push_str(&format!(
             "fn ambalang_{}({}) -> {} {{\n",
@@ -307,7 +306,6 @@ impl<'a> Gen<'a> {
             params.join(", "),
             def.ret.wgsl()
         ));
-        let body = body.unwrap();
         out.push_str(&body);
         if !body.ends_with('\n') {
             out.push('\n');

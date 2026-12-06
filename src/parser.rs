@@ -145,7 +145,7 @@ impl Parser {
                 if package.is_some() {
                     return Err(Diag::at(start, "paket wis dideklarasikake"));
                 }
-                package = Some(PackageDecl { name, span: start });
+                package = Some(PackageDecl { name });
                 self.eat(&TokKind::Semicolon);
                 continue;
             }
@@ -211,7 +211,6 @@ impl Parser {
                     }
                     items.push(Item {
                         exported: true,
-                        span: stmt.span,
                         kind: ItemKind::Stmt(stmt),
                     });
                     continue;
@@ -222,7 +221,6 @@ impl Parser {
             let stmt = self.parse_stmt()?;
             items.push(Item {
                 exported: false,
-                span: stmt.span,
                 kind: ItemKind::Stmt(stmt),
             });
         }
@@ -257,7 +255,6 @@ impl Parser {
         self.eat(&TokKind::Semicolon);
         Ok(Item {
             exported: false,
-            span: start,
             kind: ItemKind::Import(ImportDecl {
                 path,
                 alias,
@@ -291,7 +288,6 @@ impl Parser {
         };
         Ok(Item {
             exported,
-            span: start,
             kind: ItemKind::Function(Function {
                 name,
                 params,
@@ -444,7 +440,6 @@ impl Parser {
         self.expect(&TokKind::RBrace, "'}'")?;
         Ok(Item {
             exported,
-            span: start,
             kind: ItemKind::Class(Class {
                 name,
                 parent,
@@ -479,7 +474,6 @@ impl Parser {
             }
             variants.push(EnumVariant {
                 name: vname,
-                span: vspan,
             });
             if self.eat(&TokKind::Comma) {
                 continue;
@@ -489,7 +483,6 @@ impl Parser {
         }
         Ok(Item {
             exported,
-            span: start,
             kind: ItemKind::Enum(EnumDecl {
                 name,
                 variants,
@@ -505,7 +498,6 @@ impl Parser {
         self.eat(&TokKind::Semicolon);
         Ok(Item {
             exported,
-            span: start,
             kind: ItemKind::TypeAlias(TypeAlias {
                 name,
                 target,
@@ -1708,10 +1700,10 @@ impl Parser {
                 let TokKind::Ident(name) = self.peek_kind().clone() else {
                     unreachable!();
                 };
-                let span = self.advance().span;
+                self.advance();
                 self.expect(&TokKind::Colon, "':'")?;
                 let value = self.parse_expr()?;
-                named.push(NamedArg { name, value, span });
+                named.push(NamedArg { name, value });
             } else {
                 if !named.is_empty() {
                     return Err(self.err_here(

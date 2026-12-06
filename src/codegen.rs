@@ -61,9 +61,6 @@ struct GlobalRef {
 
 struct GlobalInfo {
     c_name: String,
-    module: usize,
-    item: usize,
-    mutable: bool,
     type_ann: Option<String>,
     span: Span,
 }
@@ -77,7 +74,6 @@ struct MethodInfo {
 }
 
 struct ClassInfo {
-    id: usize,
     key: ClassKey,
     name: String,
     c_name: String,
@@ -87,14 +83,12 @@ struct ClassInfo {
 }
 
 struct EnumInfo {
-    key: EnumKey,
     name: String,
     c_name: String,
     variants: Vec<(String, i64)>,
 }
 
 struct FuncInfo {
-    id: usize,
     c_name: String,
     body_name: Option<String>,
     module: usize,
@@ -103,7 +97,6 @@ struct FuncInfo {
     method_index: Option<usize>,
     min_arity: usize,
     max_arity: i64,
-    is_async: bool,
     is_method: bool,
     label: String,
     span: Span,
@@ -159,7 +152,6 @@ impl<'a> Gen<'a> {
                     let c_name = format!("amba_c{}", cid);
                     let init_name = format!("amba_cf{}", cid);
                     g.classes.push(ClassInfo {
-                        id: cid,
                         key: ClassKey {
                             module: mid,
                             item: idx,
@@ -187,10 +179,6 @@ impl<'a> Gen<'a> {
                         g.next_enum_value += 1;
                     }
                     g.enums.push(EnumInfo {
-                        key: EnumKey {
-                            module: mid,
-                            item: idx,
-                        },
                         name: e.name.clone(),
                         c_name,
                         variants,
@@ -221,7 +209,6 @@ impl<'a> Gen<'a> {
                     };
                     let (min_arity, max_arity) = arity_bounds(&f.params);
                     g.functions.push(FuncInfo {
-                        id,
                         c_name,
                         body_name,
                         module: mid,
@@ -230,7 +217,6 @@ impl<'a> Gen<'a> {
                         method_index: None,
                         min_arity,
                         max_arity,
-                        is_async: f.is_async,
                         is_method: false,
                         label: f.name.clone(),
                         span: f.span,
@@ -254,7 +240,6 @@ impl<'a> Gen<'a> {
                 let c_name = format!("amba_f{}", id);
                 let (min_arity, max_arity) = arity_bounds(&method.params);
                 g.functions.push(FuncInfo {
-                    id,
                     c_name,
                     body_name: None,
                     module: key.module,
@@ -263,7 +248,6 @@ impl<'a> Gen<'a> {
                     method_index: Some(mi),
                     min_arity,
                     max_arity,
-                    is_async: false,
                     is_method: true,
                     label: format!("{}.{}", class_name, method.name),
                     span: method.span,
@@ -309,16 +293,13 @@ impl<'a> Gen<'a> {
         for mid in 0..program.modules.len() {
             for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
                 if let ItemKind::Stmt(Stmt {
-                    kind: StmtKind::VarDecl { mutable, type_ann, .. },
+                    kind: StmtKind::VarDecl { type_ann, .. },
                     span,
                 }) = &item.kind
                 {
                     let gid = g.globals.len();
                     g.globals.push(GlobalInfo {
                         c_name: format!("amba_g{}", gid),
-                        module: mid,
-                        item: idx,
-                        mutable: *mutable,
                         type_ann: type_ann.clone(),
                         span: *span,
                     });

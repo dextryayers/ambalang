@@ -155,6 +155,7 @@ pub fn is_builtin_function(word: &str) -> bool {
 
 /// Nama tipe dasar. Kontekstual: hanya bermakna di posisi tipe dan tidak
 /// menghalangi penggunaan sebagai nama variabel.
+#[cfg(test)]
 pub fn is_builtin_type_name(word: &str) -> bool {
     matches!(
         word,

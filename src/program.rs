@@ -106,7 +106,6 @@ pub enum ResolvedType {
 pub struct ImportBinding {
     pub alias: String,
     pub target: usize,
-    pub span: Span,
 }
 
 #[derive(Debug)]
@@ -273,11 +272,7 @@ impl Loader {
                 )
                 .with_path(&key));
             }
-            self.modules[id].imports.push(ImportBinding {
-                alias,
-                target,
-                span,
-            });
+            self.modules[id].imports.push(ImportBinding { alias, target });
         }
 
         self.stack.pop();
@@ -536,10 +531,6 @@ impl Program {
         &self.modules[mid].path
     }
 
-    pub fn package(&self, mid: usize) -> &str {
-        &self.modules[mid].package
-    }
-
     pub fn item(&self, mid: usize, idx: usize) -> &Item {
         &self.modules[mid].ast.items[idx]
     }
@@ -564,13 +555,6 @@ impl Program {
     pub fn enumeration(&self, key: EnumKey) -> Option<&EnumDecl> {
         match &self.modules[key.module].ast.items[key.item].kind {
             ItemKind::Enum(e) => Some(e),
-            _ => None,
-        }
-    }
-
-    pub fn class_from_symbol(&self, sym: Symbol) -> Option<ClassKey> {
-        match sym {
-            Symbol::Class { module, item } => Some(ClassKey { module, item }),
             _ => None,
         }
     }

@@ -30,13 +30,11 @@ pub struct ModuleAst {
 pub struct Item {
     pub exported: bool,
     pub kind: ItemKind,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
 pub enum ItemKind {
     Import(ImportDecl),
-    Package(PackageDecl),
     Function(Function),
     Class(Class),
     Enum(EnumDecl),
@@ -47,7 +45,6 @@ pub enum ItemKind {
 #[derive(Clone, Debug)]
 pub struct PackageDecl {
     pub name: String,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
@@ -108,7 +105,6 @@ pub struct EnumDecl {
 #[derive(Clone, Debug)]
 pub struct EnumVariant {
     pub name: String,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
@@ -189,7 +185,6 @@ pub struct Catch {
 pub struct NamedArg {
     pub name: String,
     pub value: Expr,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]

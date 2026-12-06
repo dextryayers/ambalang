@@ -25,7 +25,6 @@ struct VarState {
 
 struct Scope {
     id: usize,
-    parent: Option<usize>,
     vars: HashMap<String, VarState>,
 }
 
@@ -37,14 +36,11 @@ struct BorrowRec {
     mutable: bool,
     owner: Option<(usize, String)>,
     stamp: usize,
-    span: Span,
 }
 
 struct Meta {
     rec_id: usize,
     root_scope: usize,
-    root: String,
-    mutable: bool,
 }
 
 pub fn check_program(program: &Program) -> Result<()> {
@@ -167,7 +163,6 @@ impl<'a> BorrowChecker<'a> {
         }
         self.scopes.push(Scope {
             id: 0,
-            parent: None,
             vars,
         });
         self.next_scope = 1;
@@ -182,7 +177,6 @@ impl<'a> BorrowChecker<'a> {
         self.parents.insert(id, parent);
         self.scopes.push(Scope {
             id,
-            parent,
             vars: HashMap::new(),
         });
     }
@@ -491,14 +485,8 @@ impl<'a> BorrowChecker<'a> {
                     mutable: *mutable,
                     owner: None,
                     stamp: self.stamp,
-                    span: expr.span,
                 });
-                Ok(Some(Meta {
-                    rec_id: id,
-                    root_scope,
-                    root,
-                    mutable: *mutable,
-                }))
+                Ok(Some(Meta { rec_id: id, root_scope }))
             }
             ExprKind::Assign { op, target, value } => {
                 self.check_assign(*op, target, value)?;
