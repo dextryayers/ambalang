@@ -1,0 +1,50 @@
+// Pustaka standar tambahan: geometri, statistik, heap, LRU, hex, URL,
+// validasi, lan template.
+impor "std/math/geometry.amb" minangka geo;
+impor "std/math/stats.amb" minangka st;
+impor "std/collections/heap.amb" minangka hp;
+impor "std/collections/lru.amb" minangka lru;
+impor "std/encoding/hex.amb" minangka hex;
+impor "std/net/url.amb" minangka url;
+impor "std/validasi.amb" minangka val;
+impor "std/text/template.amb" minangka tpl;
+
+omong("jarak: " + geo.jarak(0, 0, 3, 4));
+omong("jembar bunder: " + geo.jembar_bunder(1.0));
+omong("jembar poligon: " + geo.jembar_poligon([[0, 0], [4, 0], [4, 3], [0, 3]]));
+
+omong("rata: " + st.rata([1, 2, 3, 4]));
+omong("simpangan baku: " + st.simpangan_baku([2, 4, 4, 4, 5, 5, 7, 9]));
+omong("persentil 50: " + st.persentil([1, 2, 3, 4, 5], 50.0));
+omong("korelasi: " + st.korelasi([1, 2, 3], [2, 4, 6]));
+
+muwani h = anyar hp.TumpukanCilik();
+h.lebokake(5);
+h.lebokake(1);
+h.lebokake(3);
+omong("heap: " + h.jupuk() + "," + h.jupuk() + "," + h.jupuk());
+
+muwani c = anyar lru.Lru(2);
+c.simpen("a", 1);
+c.simpen("b", 2);
+omong("lru a: " + c.jupuk("a"));
+c.simpen("c", 3);
+omong("lru b: " + c.jupuk("b"));
+omong("lru kunci: " + gabung(c.kunci(), ","));
+
+omong("hex: " + hex.encode([0, 15, 255, 16]));
+omong("unhex: " + hex.decode("00ff10"));
+omong("url: " + url.encode("a b&c=d"));
+omong("urldec: " + url.decode("a%20b%26c"));
+omong("query: " + url.build_query({a: "1", b: "x y"}));
+muwani q = url.parse_query("a=1&b=x%20y");
+omong("q.a: " + q.a);
+
+omong("email: " + val.email("amba@jawa.id"));
+omong("email salah: " + val.email("amba@"));
+omong("angka: " + val.angka_bulat("-42"));
+omong("url valid: " + val.url("https://contoh.id/x"));
+
+omong(tpl.render("Halo {jeneng}, skor {skor}!", {jeneng: "Amba", skor: 9}));
+omong(tpl.render("kurung {{x}} lan {ora}", {}));
+omong(tpl.html("<a & b>"));

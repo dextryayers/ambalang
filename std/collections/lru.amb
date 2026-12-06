@@ -1,0 +1,57 @@
+paket std_lru;
+
+// Cache LRU: isi paling anyar ana ing mburi larik urutan.
+ekspor golongan Lru {
+    pribadi muwani kapasitas: angka;
+    pribadi muwani isi: objek = {};
+    pribadi muwani urutan: larik = [];
+
+    umum gawe anyar(kapasitas: angka) {
+        iki.kapasitas = kapasitas;
+    }
+
+    umum gawe jupuk(kunci: teks) {
+        nek !ana_kunci(iki.isi, kunci) {
+            balek kosong;
+        }
+        iki.tandhani(kunci);
+        balek iki.isi[kunci];
+    }
+
+    umum gawe simpen(kunci: teks, nilai) {
+        nek ana_kunci(iki.isi, kunci) {
+            iki.isi[kunci] = nilai;
+        } nekora {
+            nek iki.kapasitas <= 0 {
+                balek iki;
+            }
+            nek dawa(iki.urutan) >= iki.kapasitas {
+                muwani tuwa = iki.urutan[0];
+                iki.urutan = iki.urutan[1..dawa(iki.urutan)];
+                buang_kunci(iki.isi, tuwa);
+            }
+            iki.isi[kunci] = nilai;
+        }
+        iki.tandhani(kunci);
+        balek iki;
+    }
+
+    umum gawe kunci(): larik {
+        balek iki.urutan;
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.urutan);
+    }
+
+    pribadi gawe tandhani(kunci: teks) {
+        muwani urutan_anyar = [];
+        kanggo k ing iki.urutan {
+            nek k != kunci {
+                dorong(urutan_anyar, k);
+            }
+        }
+        dorong(urutan_anyar, kunci);
+        iki.urutan = urutan_anyar;
+    }
+}

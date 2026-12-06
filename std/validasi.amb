@@ -1,0 +1,86 @@
+paket std_validasi;
+
+ekspor gawe sepi(x): logika {
+    nek x == kosong {
+        balek iyo;
+    }
+    nek opo x == "teks" {
+        balek dawa(trim(x)) == 0;
+    }
+    nek opo x == "larik" {
+        balek dawa(x) == 0;
+    }
+    balek ora;
+}
+
+ekspor gawe ora_kosong(x): logika {
+    balek !sepi(x);
+}
+
+ekspor gawe email(x: teks): logika {
+    nek golek(x, " ") >= 0 {
+        balek ora;
+    }
+    muwani pos = golek(x, "@");
+    nek pos <= 0 {
+        balek ora;
+    }
+    muwani domain = x[pos + 1..dawa(x)];
+    nek dawa(domain) == 0 || golek(domain, "@") >= 0 {
+        balek ora;
+    }
+    balek golek(domain, ".") > 0 && !wiwiti(domain, ".") && !pungkasan(domain, ".");
+}
+
+ekspor gawe url(x: teks): logika {
+    nek !(wiwiti(x, "http://") || wiwiti(x, "https://")) {
+        balek ora;
+    }
+    muwani sisa = x;
+    nek wiwiti(x, "https://") {
+        sisa = x[8..dawa(x)];
+    } nekora {
+        sisa = x[7..dawa(x)];
+    }
+    balek dawa(sisa) > 0 && golek(sisa, " ") < 0;
+}
+
+ekspor gawe angka_bulat(x: teks): logika {
+    muwani n = dawa(x);
+    nek n == 0 {
+        balek ora;
+    }
+    muwani mulai = 0;
+    nek x[0..1] == "-" || x[0..1] == "+" {
+        mulai = 1;
+    }
+    nek mulai == n {
+        balek ora;
+    }
+    kanggo i ing mulai..n {
+        muwani akhir1 = i + 1;
+        muwani k = kode_karakter(x[i..akhir1]);
+        nek k < 48 || k > 57 {
+            balek ora;
+        }
+    }
+    balek iyo;
+}
+
+ekspor gawe rentang(x, paling_cilik, paling_gedhe): logika {
+    balek x >= paling_cilik && x <= paling_gedhe;
+}
+
+ekspor gawe dawa_ing(x, paling_cilik, paling_gedhe): logika {
+    muwani n = dawa(x);
+    balek n >= paling_cilik && n <= paling_gedhe;
+}
+
+ekspor gawe salah_siji(x, daftar: larik): logika {
+    kanggo p ing daftar {
+        nek x == p {
+            balek iyo;
+        }
+    }
+    balek ora;
+}

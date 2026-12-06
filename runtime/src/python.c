@@ -349,15 +349,7 @@ static AmbaValue amba_py_to_value(PyObject *o) {
 }
 
 static PyObject *amba_py_builtin(const char *name) {
-    PyObject *main = amba_py_import("__main__");
-    if (main == NULL) {
-        amba_py_raise();
-    }
-    PyObject *dict = amba_py_getattr(main, "__dict__");
-    if (dict == NULL) {
-        amba_py_raise();
-    }
-    PyObject *builtins = amba_py_getattr(dict, "__builtins__");
+    PyObject *builtins = amba_py_import("builtins");
     if (builtins == NULL) {
         amba_py_raise();
     }
@@ -366,8 +358,6 @@ static PyObject *amba_py_builtin(const char *name) {
         amba_py_raise();
     }
     if (amba_py_decref != NULL) {
-        amba_py_decref(main);
-        amba_py_decref(dict);
         amba_py_decref(builtins);
     }
     return fn;
@@ -377,15 +367,22 @@ static AmbaValue amba_py_run(AmbaValue code, int want_value) {
     amba_py_require();
     PyObject *fn = amba_py_builtin(want_value ? "eval" : "exec");
     PyObject *arg = amba_py_unicode_from(amba_py_text(code, want_value ? "py_eval" : "py_eksekusi"));
-    PyObject *tuple = amba_py_tuple_new(1);
-    if (arg == NULL || tuple == NULL) {
+    PyObject *globals = amba_py_dict_new();
+    PyObject *builtins = amba_py_import("builtins");
+    PyObject *tuple = amba_py_tuple_new(2);
+    if (arg == NULL || globals == NULL || builtins == NULL || tuple == NULL) {
         amba_py_raise();
     }
+    amba_py_dict_set(globals, "__builtins__", builtins);
+    amba_py_dict_set(globals, "__name__", amba_py_unicode_from("__main__"));
     amba_py_tuple_set(tuple, 0, arg);
+    amba_py_tuple_set(tuple, 1, globals);
     PyObject *res = amba_py_call(fn, tuple, NULL);
     if (amba_py_decref != NULL) {
         amba_py_decref(fn);
         amba_py_decref(tuple);
+        amba_py_decref(globals);
+        amba_py_decref(builtins);
     }
     if (res == NULL) {
         amba_py_raise();

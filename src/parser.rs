@@ -1,15 +1,23 @@
+use std::collections::HashSet;
+
 use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::lang;
 use crate::lexer::{TokKind, Token};
 
 pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
-    Parser { toks: tokens, pos: 0 }.parse_module()
+    Parser {
+        toks: tokens,
+        pos: 0,
+        py_names: HashSet::new(),
+    }
+    .parse_module()
 }
 
 struct Parser {
     toks: Vec<Token>,
     pos: usize,
+    py_names: HashSet<String>,
 }
 
 impl Parser {
@@ -219,11 +227,13 @@ impl Parser {
             });
         }
 
-        Ok(ModuleAst {
+        let mut module = ModuleAst {
             path: std::path::PathBuf::new(),
             package,
             items,
-        })
+        };
+        crate::pyffi::rewrite_module(&mut module, &self.py_names);
+        Ok(module)
     }
 
     fn parse_import(&mut self) -> Result<Item> {
@@ -675,6 +685,9 @@ impl Parser {
                         span: start,
                     });
                 }
+                "impor_py" => {
+                    return self.parse_py_import();
+                }
                 "gawe" | "golongan" | "pilihan" | "tipe" | "impor" | "paket"
                 | "ekspor" | "barengan" => {
                     return Err(Diag::at(
@@ -734,6 +747,46 @@ impl Parser {
             }
         }
         Ok(Some(self.parse_expr()?))
+    }
+
+    fn parse_py_import(&mut self) -> Result<Stmt> {
+        let start = self.advance().span;
+        let module = match self.peek_kind().clone() {
+            TokKind::Text(s) => {
+                self.advance();
+                s
+            }
+            _ => return Err(self.err_here("butuh jeneng modul teks sawise 'impor_py'")),
+        };
+        let alias = if self.eat_word("minangka") {
+            self.decl_name("alias Python", false)?.0
+        } else {
+            module.rsplit('.').next().unwrap_or(&module).to_string()
+        };
+        self.eat(&TokKind::Semicolon);
+        self.py_names.insert(alias.clone());
+        let call = Expr {
+            kind: ExprKind::Call {
+                callee: Box::new(Expr {
+                    kind: ExprKind::Ident("py_impor".to_string()),
+                    span: start,
+                }),
+                args: vec![Expr {
+                    kind: ExprKind::Text(module),
+                    span: start,
+                }],
+            },
+            span: start,
+        };
+        Ok(Stmt {
+            kind: StmtKind::VarDecl {
+                mutable: false,
+                name: alias,
+                type_ann: None,
+                init: Some(call),
+            },
+            span: start,
+        })
     }
 
     fn parse_var_decl(&mut self, mutable: bool) -> Result<Stmt> {

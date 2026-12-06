@@ -1,0 +1,66 @@
+paket std_geometry;
+
+ekspor saklek PI = 3.141592653589793;
+
+ekspor gawe jarak(x1, y1, x2, y2) {
+    muwani dx = x2 - x1;
+    muwani dy = y2 - y1;
+    balek akar(dx * dx + dy * dy);
+}
+
+ekspor gawe jarak_manhattan(x1, y1, x2, y2) {
+    balek mutlak(x2 - x1) + mutlak(y2 - y1);
+}
+
+ekspor gawe jembar_bunder(r) {
+    balek PI * r * r;
+}
+
+ekspor gawe keliling_bunder(r) {
+    balek 2.0 * PI * r;
+}
+
+ekspor gawe jembar_segi_telu(a, b, c) {
+    muwani s = (a + b + c) / 2.0;
+    balek akar(s * (s - a) * (s - b) * (s - c));
+}
+
+ekspor gawe hipotenusa(a, b) {
+    balek akar(a * a + b * b);
+}
+
+ekspor gawe derajat_menyang_radian(d) {
+    balek d * PI / 180.0;
+}
+
+ekspor gawe radian_menyang_derajat(r) {
+    balek r * 180.0 / PI;
+}
+
+ekspor gawe normalake_sudut(d) {
+    muwani hasil = d % 360.0;
+    nek hasil < 0.0 {
+        hasil += 360.0;
+    }
+    balek hasil;
+}
+
+ekspor gawe titik_ing_bunder(x, y, cx, cy, r): logika {
+    balek jarak(x, y, cx, cy) <= r;
+}
+
+// titik = [[x, y], [x, y], ...]
+ekspor gawe jembar_poligon(titik) {
+    muwani n = dawa(titik);
+    nek n < 3 {
+        balek 0.0;
+    }
+    muwani total = 0.0;
+    muwani i = 0;
+    muter i < n {
+        muwani j = (i + 1) % n;
+        total += titik[i][0] * titik[j][1] - titik[j][0] * titik[i][1];
+        i += 1;
+    }
+    balek mutlak(total) / 2.0;
+}

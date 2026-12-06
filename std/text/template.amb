@@ -1,0 +1,51 @@
+paket std_template;
+
+// Render `{kunci}` saka objek. `{{` lan `}}` dadi kurung literal.
+ekspor gawe render(template: teks, data: objek): teks {
+    muwani hasil = "";
+    muwani i = 0;
+    muter i < dawa(template) {
+        muwani akhir1 = i + 1;
+        muwani c = template[i..akhir1];
+        muwani sabanjure = "";
+        nek i + 1 < dawa(template) {
+            muwani akhir2 = i + 2;
+            sabanjure = template[akhir1..akhir2];
+        }
+        nek c == "{" && sabanjure == "{" {
+            hasil += "{";
+            i += 2;
+        } lekora c == "}" && sabanjure == "}" {
+            hasil += "}";
+            i += 2;
+        } lekora c == "{" {
+            muwani tutup = golek(template[i..dawa(template)], "}");
+            nek tutup < 0 {
+                hasil += c;
+                i += 1;
+            } nekora {
+                muwani akhir_kunci = i + tutup;
+                muwani kunci_nama = trim(template[akhir1..akhir_kunci]);
+                muwani nilai = jupuk(data, kunci_nama);
+                nek nilai == kosong {
+                    hasil += "{" + kunci_nama + "}";
+                } nekora {
+                    hasil += "" + nilai;
+                }
+                i += tutup + 1;
+            }
+        } nekora {
+            hasil += c;
+            i += 1;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe html(x: teks): teks {
+    muwani hasil = ganti(x, "&", "&amp;");
+    hasil = ganti(hasil, "<", "&lt;");
+    hasil = ganti(hasil, ">", "&gt;");
+    hasil = ganti(hasil, "\"", "&quot;");
+    balek hasil;
+}

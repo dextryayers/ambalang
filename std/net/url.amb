@@ -1,0 +1,79 @@
+paket std_url;
+
+// Encoding iki kanggo teks ASCII; karakter non-ASCII dikirim minangka
+// byte pisanan saka encoding UTF-8-e.
+ekspor gawe encode(x: teks): teks {
+    muwani hasil = "";
+    kanggo c ing x {
+        muwani k = kode_karakter(c);
+        nek (k >= 48 && k <= 57) || (k >= 65 && k <= 90) ||
+            (k >= 97 && k <= 122) || k == 45 || k == 46 || k == 95 || k == 126 {
+            hasil += c;
+        } nekora {
+            muwani h = "0123456789ABCDEF";
+            muwani dhuwur = (k / 16) as angka;
+            muwani ngisor = k % 16;
+            muwani akhir_dhuwur = dhuwur + 1;
+            muwani akhir_ngisor = ngisor + 1;
+            hasil += "%" + h[dhuwur..akhir_dhuwur] + h[ngisor..akhir_ngisor];
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe decode(x: teks): teks {
+    muwani hasil = "";
+    muwani i = 0;
+    muter i < dawa(x) {
+        muwani akhir1 = i + 1;
+        muwani c = x[i..akhir1];
+        nek c == "%" && i + 2 < dawa(x) {
+            muwani akhir3 = i + 3;
+            muwani byte = angka_hex(x[akhir1..akhir3]);
+            hasil += byte_dari(byte);
+            i += 3;
+        } lekora c == "+" {
+            hasil += " ";
+            i += 1;
+        } nekora {
+            hasil += c;
+            i += 1;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe parse_query(q: teks): objek {
+    muwani hasil = {};
+    kanggo pasangan ing pecah(q, "&") {
+        nek dawa(pasangan) == 0 {
+            skip;
+        }
+        muwani bagian = pecah(pasangan, "=");
+        muwani kunci_nama = decode(bagian[0]);
+        muwani nilai = "";
+        nek dawa(bagian) > 1 {
+            nilai = decode(gabung(bagian[1..dawa(bagian)], "="));
+        }
+        hasil[kunci_nama] = nilai;
+    }
+    balek hasil;
+}
+
+ekspor gawe build_query(params: objek): teks {
+    muwani bagian = [];
+    kanggo k ing kunci(params) {
+        dorong(bagian, encode(k) + "=" + encode(params[k]));
+    }
+    balek gabung(bagian, "&");
+}
+
+gawe angka_hex(x: teks): angka {
+    muwani h = "0123456789ABCDEF";
+    muwani dhuwur = golek(h, gedhe(x[0..1]));
+    muwani ngisor = golek(h, gedhe(x[1..2]));
+    nek dhuwur < 0 || ngisor < 0 {
+        ambyar("escape URL ora valid: " + x);
+    }
+    balek dhuwur * 16 + ngisor;
+}

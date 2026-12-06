@@ -1,0 +1,60 @@
+paket std_hex;
+
+ekspor saklek DIGIT = "0123456789abcdef";
+
+ekspor gawe encode(bytes: larik): teks {
+    muwani hasil = "";
+    kanggo b ing bytes {
+        muwani n = b as angka;
+        nek n < 0 || n > 255 {
+            ambyar("byte kudu 0..255");
+        }
+        muwani dhuwur = (n / 16) as angka;
+        muwani ngisor = n % 16;
+        muwani akhir_dhuwur = dhuwur + 1;
+        muwani akhir_ngisor = ngisor + 1;
+        hasil += DIGIT[dhuwur..akhir_dhuwur];
+        hasil += DIGIT[ngisor..akhir_ngisor];
+    }
+    balek hasil;
+}
+
+ekspor gawe decode(teks_hex: teks): larik {
+    muwani bersih = cilik(trim(teks_hex));
+    nek dawa(bersih) % 2 != 0 {
+        ambyar("hex kudu dawane genep");
+    }
+    muwani hasil = [];
+    muwani i = 0;
+    muter i < dawa(bersih) {
+        muwani akhir1 = i + 1;
+        muwani akhir2 = i + 2;
+        muwani dhuwur = nilai_digit(bersih[i..akhir1]);
+        muwani ngisor = nilai_digit(bersih[akhir1..akhir2]);
+        dorong(hasil, dhuwur * 16 + ngisor);
+        i += 2;
+    }
+    balek hasil;
+}
+
+ekspor gawe rupakaken(x: teks): teks {
+    muwani hasil = "";
+    kanggo c ing x {
+        muwani k = kode_karakter(c);
+        muwani dhuwur = (k / 16) as angka;
+        muwani ngisor = k % 16;
+        muwani akhir_dhuwur = dhuwur + 1;
+        muwani akhir_ngisor = ngisor + 1;
+        hasil += DIGIT[dhuwur..akhir_dhuwur];
+        hasil += DIGIT[ngisor..akhir_ngisor];
+    }
+    balek hasil;
+}
+
+gawe nilai_digit(c: teks): angka {
+    muwani pos = golek(DIGIT, cilik(c));
+    nek pos < 0 {
+        ambyar("digit hex ora valid: " + c);
+    }
+    balek pos;
+}

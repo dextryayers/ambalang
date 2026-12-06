@@ -591,3 +591,52 @@ fn short_declaration_is_mutable_and_inferred() {
     let out = ok("x := 1;\nx += 2;\nomong(x);\nomong(\"${x}\");\n");
     assert_eq!(out, "3\n3\n");
 }
+
+#[test]
+fn extended_stdlib_modules_work() {
+    let path = format!(
+        "{}/examples/18_pustaka_luwih.amb",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let out = Command::new(bin()).arg("run").arg(&path).output().expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    for expected in [
+        "jarak: 5.0",
+        "rata: 2.5",
+        "heap: 1,3,5",
+        "lru b: kosong",
+        "hex: 000fff10",
+        "unhex: [0, 255, 16]",
+        "email: iyo",
+        "Halo Amba, skor 9!",
+    ] {
+        assert!(stdout.contains(expected), "ora ana '{expected}' ing:\n{stdout}");
+    }
+}
+
+fn libpython_tersedia() -> bool {
+    let out = Command::new("python3")
+        .args([
+            "-c",
+            "import sysconfig, os; lib=sysconfig.get_config_var('LDLIBRARY'); d=sysconfig.get_config_var('LIBDIR'); print(bool(lib and os.path.exists(os.path.join(d or '', lib))))",
+        ])
+        .output();
+    matches!(out, Ok(out) if out.status.success() && String::from_utf8_lossy(&out.stdout).trim() == "True")
+}
+
+#[test]
+fn python_bridge_imports_and_calls_real_modules() {
+    if !libpython_tersedia() {
+        eprintln!("dilewati: libpython ora kasedhiya");
+        return;
+    }
+    let out = ok(
+        "muwani json = py_impor(\"json\");\nmuwani data = py_panggil(json, \"loads\", [\"{\\\"a\\\": 1}\"]);\nomong(py_nilai(py_ambil(data, \"a\")));\nomong(py_nilai(py_panggil(json, \"dumps\", [{x: 1}])));\n",
+    );
+    assert_eq!(out, "1\n{\"x\": 1}\n");
+}

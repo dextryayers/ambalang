@@ -54,7 +54,8 @@ rules, module loader, type checker, and borrow checker.
 | Typing | Static checking with inference and gradual `Unknown` |
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
-| Standard library | 28 embedded Ambalang modules under `std/` |
+| Standard library | 36 embedded Ambalang modules under `std/` |
+| Python interop | Optional `py_*` bridge to the real CPython runtime and its ecosystem |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
 | Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
 | Ergonomics | `${...}` text interpolation, REPL, project scaffold, test runner, AST dump, debug builds |
@@ -101,13 +102,18 @@ both the C and WGSL backends.
 
 - **Rust:** stable toolchain with edition 2021 support. Tested with Rust 1.85.
 - **C compiler:** `cc` (GCC or Clang) with GNU C11 support.
-- **System libraries:** pthreads and libm.
+- **System libraries:** pthreads, libm, and libdl on Linux.
+- **Python (optional):** a CPython 3 shared library (`libpython3.x.so`) enables
+  the `py_*` bridge. The interpreter and its packages are only loaded when a
+  program uses those built-ins.
 - **Platform:** Linux is the primary target.
 
 On Debian or Ubuntu:
 
 ```sh
 sudo apt install build-essential
+# optional, for the Python bridge:
+sudo apt install python3
 ```
 
 No external Rust crates are required.
@@ -836,6 +842,47 @@ them.
 | `acak()` | Random decimal in `[0, 1)`. |
 | `acak_rentang(min, max)` | Random integer in `[min, max)`. |
 
+### Python Bridge
+
+The `py_*` built-ins embed the real CPython runtime through `dlopen`, so any
+installed Python module (standard library or pip package) can be imported and
+called. Python objects are referenced through integer handles, and values are
+converted between the two runtimes:
+
+| Ambalang | Python |
+| --- | --- |
+| `angka` | `int` |
+| `desimal` | `float` |
+| `logika` | `bool` |
+| `teks` | `str` |
+| `larik` | `list` |
+| `objek` | `dict` |
+| `kosong` | `None` |
+
+| Built-in | Description |
+| --- | --- |
+| `py_impor(nama)` | Import a module; returns a handle. |
+| `py_panggil(handle, nama, args)` | Call an attribute with an array of arguments. |
+| `py_ambil(handle, nama)` | Read an attribute or dictionary key. |
+| `py_set(handle, nama, nilai)` | Write an attribute or dictionary key. |
+| `py_nilai(handle)` | Convert a Python value to an Ambalang value. |
+| `py_teks(handle)` | Convert a Python value with `str()`. |
+| `py_eval(kode)` | Evaluate an expression; returns a handle. |
+| `py_eksekusi(kode)` | Execute statements for their side effects. |
+| `py_lepas(handle)` | Drop a handle and release its reference. |
+
+```amb
+muwani json = py_impor("json");
+muwani data = py_panggil(json, "loads", ["{\"a\": 1}"]);
+omong(py_nilai(py_ambil(data, "a")));
+py_lepas(json);
+```
+
+If `libpython` is not present, calling a `py_*` built-in raises a normal
+Ambalang error that `coba`/`tangkep` can catch. Set `AMBALANG_PYTHON_LIB` to
+an explicit shared-library path when automatic discovery fails. The bridge is
+intended for single-threaded use.
+
 ## Standard Library
 
 The standard library is written in Ambalang and embedded into the compiler.
@@ -866,6 +913,10 @@ choose their own short alias with `minangka`.
 | Module | Contents |
 | --- | --- |
 | `std/text.amb` | Capitalization, title case, repeat, padding, slicing, reversal, truncation. |
+| `std/text/template.amb` | `{kunci}` template rendering and HTML escaping. |
+| `std/validasi.amb` | Emptiness, email, URL, integer, range, and choice checks. |
+| `std/encoding/hex.amb` | Hexadecimal encoding and decoding over byte arrays. |
+| `std/net/url.amb` | URL encoding, query parsing, and query building. |
 | `std/hash.amb` | DJB2, FNV-1a, hexadecimal formatting. |
 | `std/base64.amb` | Base64 encoding and decoding over raw bytes. |
 | `std/csv.amb` | Quoted CSV parsing and serialization. |
@@ -879,6 +930,8 @@ choose their own short alias with `minangka`.
 | `std/math/random.amb` | Choice, shuffle, sampling, dice, weighted choice. |
 | `std/math/vector.amb` | Vector addition, subtraction, scaling, dot product, length, cross product. |
 | `std/math/matrix.amb` | Transpose, multiply, identity, addition, scaling. |
+| `std/math/geometry.amb` | Distance, circle and triangle area, hypotenuse, angles, polygon area. |
+| `std/math/stats.amb` | Mean, variance, standard deviation, percentile, correlation, z-score. |
 
 ### Collections
 
@@ -889,6 +942,8 @@ choose their own short alias with `minangka`.
 | `std/collections/set.amb` | `Himpunan` class with union, intersection, and difference. |
 | `std/collections/stack.amb` | `Tumpukan` class. |
 | `std/collections/queue.amb` | `Antrian` class. |
+| `std/collections/heap.amb` | `TumpukanCilik` binary min-heap. |
+| `std/collections/lru.amb` | `Lru` cache with capacity-based eviction. |
 | `std/iter.amb` | Ranges with steps, enumerate, zip, cycle, accumulate, pairing. |
 
 ### I/O and System
@@ -905,6 +960,9 @@ choose their own short alias with `minangka`.
 | `std/test.amb` | Assertions and a test summary. |
 
 `examples/14_std.amb` exercises the library end to end.
+`examples/18_pustaka_luwih.amb` exercises the geometry, statistics, heap, LRU,
+hex, URL, validation, and template modules.
+`examples/17_python.amb` demonstrates the optional Python bridge.
 
 ## Architecture
 
@@ -986,6 +1044,7 @@ runtime/src/
   file.c       file I/O built-ins
   env.c        arguments, environment, working directory
   system.c     time and randomness
+  python.c     optional CPython bridge loaded with dlopen/dlsym
 ```
 
 `build.rs` expands local header includes and concatenates the headers and C
@@ -1075,12 +1134,22 @@ ambalang/
 │   │   ├── map.amb
 │   │   ├── set.amb
 │   │   ├── stack.amb
-│   │   └── queue.amb
+│   │   ├── queue.amb
+│   │   ├── heap.amb
+│   │   └── lru.amb
 │   ├── math/
 │   │   ├── basic.amb
 │   │   ├── random.amb
 │   │   ├── vector.amb
-│   │   └── matrix.amb
+│   │   ├── matrix.amb
+│   │   ├── geometry.amb
+│   │   └── stats.amb
+│   ├── encoding/
+│   │   └── hex.amb
+│   ├── net/
+│   │   └── url.amb
+│   ├── text/
+│   │   └── template.amb
 │   ├── io/
 │   │   ├── console.amb
 │   │   ├── file.amb
@@ -1088,6 +1157,7 @@ ambalang/
 │   ├── system/
 │   │   └── environment.amb
 │   ├── text.amb
+│   ├── validasi.amb
 │   ├── iter.amb
 │   ├── hash.amb
 │   ├── base64.amb
@@ -1124,7 +1194,8 @@ ambalang/
 │       ├── collection.c
 │       ├── file.c
 │       ├── env.c
-│       └── system.c
+│       ├── system.c
+│       └── python.c
 ├── examples/
 │   ├── 01_halo.amb
 │   ├── ...
@@ -1134,6 +1205,8 @@ ambalang/
 │   ├── 14_std.amb
 │   ├── 15_pilihan.amb
 │   ├── 16_gaya.amb
+│   ├── 17_python.amb
+│   ├── 18_pustaka_luwih.amb
 │   └── pustaka/math.amb
 ├── shaders/
 │   ├── compute/
@@ -1175,6 +1248,8 @@ ambalang/
 | `examples/14_std.amb` | The embedded `std/` library across core, text, math, collections, I/O, encoding, and system modules. |
 | `examples/15_pilihan.amb` | Nominal enums, variant access, and exhaustive-style matching. |
 | `examples/16_gaya.amb` | Mixed style: `:=`, `${...}` interpolation, Python-style iteration, Lua-style tables. |
+| `examples/17_python.amb` | The optional Python bridge: import, call, convert, and release handles. |
+| `examples/18_pustaka_luwih.amb` | Geometry, statistics, heap, LRU, hex, URL, validation, and template modules. |
 
 Run all examples:
 
@@ -1282,8 +1357,11 @@ Ambalang deliberately chooses a few conservative positions:
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
-- The embedded standard library is still small and evolving; there is no
+- The embedded standard library (36 modules) is still growing; there is no
   package manager, language server, or formatter.
+- The Python bridge requires a CPython shared library at runtime, is
+  single-threaded, and exposes handles rather than automatic reference
+  counting; call `py_lepas` for long-lived objects.
 - Debugging is source-level through `--debug` builds and external tools such as
   `gdb`/`lldb`; there is no built-in interactive debugger or breakpoint UI.
 - `check` invokes the C compiler after the front end.
