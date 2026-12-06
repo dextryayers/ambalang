@@ -9,7 +9,7 @@ ekspor gawe slug(x: teks): teks {
         nek alfanumerik {
             hasil += c;
             pungkasan_sep = ora;
-        } nekora nek !pungkasan_sep {
+        } lekora !pungkasan_sep {
             hasil += "-";
             pungkasan_sep = iyo;
         }

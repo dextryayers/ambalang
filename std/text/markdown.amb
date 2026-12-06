@@ -1,0 +1,117 @@
+paket std_markdown;
+
+// Konverter Markdown minimal menyang HTML: judul, tebal, miring, kode,
+// dhaptar, lan paragraf.
+
+ekspor gawe menyang_html(md: teks): teks {
+    muwani baris = pecah(md, "\n");
+    muwani hasil = "";
+    muwani ing_dhaptar = ora;
+    coli b ing baris {
+        muwani t = trim(b);
+        nek dawa(t) == 0 {
+            nek ing_dhaptar {
+                hasil += "</ul>\n";
+                ing_dhaptar = ora;
+            }
+            skip;
+        }
+        nek wiwiti(t, "- ") || wiwiti(t, "* ") {
+            nek !ing_dhaptar {
+                hasil += "<ul>\n";
+                ing_dhaptar = iyo;
+            }
+            hasil += "<li>" + inline(t[2..dawa(t)]) + "</li>\n";
+            skip;
+        }
+        nek ing_dhaptar {
+            hasil += "</ul>\n";
+            ing_dhaptar = ora;
+        }
+        muwani tingkat = judul_tingkat(t);
+        nek tingkat > 0 {
+            muwani isi = trim(t[tingkat + 1..dawa(t)]);
+            hasil += "<h${tingkat}>${inline(isi)}</h${tingkat}>\n";
+        } nekora {
+            hasil += "<p>${inline(t)}</p>\n";
+        }
+    }
+    nek ing_dhaptar {
+        hasil += "</ul>\n";
+    }
+    balek hasil;
+}
+
+gawe judul_tingkat(t: teks): angka {
+    muwani n = 0;
+    muter n < dawa(t) && n < 6 {
+        muwani sawise = n + 1;
+        nek t[n..sawise] != "#" {
+            mandek;
+        }
+        n += 1;
+    }
+    nek n > 0 && n < dawa(t) {
+        muwani akhir_n = n + 1;
+        nek t[n..akhir_n] == " " {
+            balek n;
+        }
+    }
+    balek 0;
+}
+
+gawe inline(x: teks): teks {
+    muwani hasil = ganti(x, "&", "&amp;");
+    hasil = ganti(hasil, "<", "&lt;");
+    hasil = ganti(hasil, ">", "&gt;");
+    hasil = ganti_kode(hasil);
+    hasil = pasangan(hasil, "**", "<strong>", "</strong>");
+    hasil = pasangan(hasil, "*", "<em>", "</em>");
+    balek hasil;
+}
+
+gawe ganti_kode(x: teks): teks {
+    muwani hasil = "";
+    muwani mbukak = ora;
+    coli c ing x {
+        nek c == "`" {
+            nek mbukak {
+                hasil += "</code>";
+            } nekora {
+                hasil += "<code>";
+            }
+            mbukak = !mbukak;
+        } nekora {
+            hasil += c;
+        }
+    }
+    nek mbukak {
+        hasil += "</code>";
+    }
+    balek hasil;
+}
+
+gawe pasangan(x: teks, tandha: teks, buka: teks, tutup: teks): teks {
+    muwani hasil = "";
+    muwani sisa = x;
+    muwani buka_sabanjure = iyo;
+    muter iyo {
+        muwani pos = golek(sisa, tandha);
+        nek pos < 0 {
+            hasil += sisa;
+            mandek;
+        }
+        hasil += sisa[0..pos];
+        nek buka_sabanjure {
+            hasil += buka;
+        } nekora {
+            hasil += tutup;
+        }
+        buka_sabanjure = !buka_sabanjure;
+        sisa = sisa[pos + dawa(tandha)..dawa(sisa)];
+    }
+    nek !buka_sabanjure {
+        hasil += tutup;
+    }
+    balek hasil;
+}

@@ -150,7 +150,7 @@ static AmbaValue amba_op_bitnot(AmbaValue a) {
     return amba_int(~amba_integer(a, "~"));
 }
 
-static int amba_equal(AmbaValue a, AmbaValue b) {
+static int amba_equal_depth(AmbaValue a, AmbaValue b, int depth) {
     int handled = 0;
     int py_eq = amba_py_equal(a, b, &handled);
     if (handled) {
@@ -173,9 +173,37 @@ static int amba_equal(AmbaValue a, AmbaValue b) {
         AmbaString *y = (AmbaString *)b.as.ptr;
         return x->len == y->len && memcmp(x->data, y->data, x->len) == 0;
     }
+    case AMBA_LARIK: {
+        if (a.as.ptr == b.as.ptr) return 1;
+        if (depth >= 32) return 0;
+        AmbaArray *x = (AmbaArray *)a.as.ptr;
+        AmbaArray *y = (AmbaArray *)b.as.ptr;
+        if (x->len != y->len) return 0;
+        for (size_t i = 0; i < x->len; i++) {
+            if (!amba_equal_depth(x->data[i], y->data[i], depth + 1)) return 0;
+        }
+        return 1;
+    }
+    case AMBA_OBJEK: {
+        if (a.as.ptr == b.as.ptr) return 1;
+        if (depth >= 32) return 0;
+        AmbaMap *x = (AmbaMap *)a.as.ptr;
+        AmbaMap *y = (AmbaMap *)b.as.ptr;
+        if (x->len != y->len) return 0;
+        for (size_t i = 0; i < x->len; i++) {
+            AmbaValue *slot = amba_map_get(y, x->entries[i].key, x->entries[i].klen);
+            if (slot == NULL) return 0;
+            if (!amba_equal_depth(x->entries[i].value, *slot, depth + 1)) return 0;
+        }
+        return 1;
+    }
     default:
         return a.as.ptr == b.as.ptr;
     }
+}
+
+static int amba_equal(AmbaValue a, AmbaValue b) {
+    return amba_equal_depth(a, b, 0);
 }
 
 static int amba_compare(AmbaValue a, AmbaValue b, const char *op) {

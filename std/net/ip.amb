@@ -55,7 +55,7 @@ ekspor gawe iku_pribadi(x: teks): logika {
     balek o[0] == 127;
 }
 
-ekspor gawe ing_cidr(alamat: teks, jaringan: teks, prefix: angka): logika {
+ekspor gawe ing_cidr(alamat_ip: teks, jaringan: teks, prefix: angka): logika {
     nek prefix < 0 || prefix > 32 {
         ambyar("prefix CIDR kudu 0..32");
     }
@@ -65,7 +65,7 @@ ekspor gawe ing_cidr(alamat: teks, jaringan: teks, prefix: angka): logika {
     } nekora {
         topeng = (4294967295 / pangkat2(32 - prefix)) * pangkat2(32 - prefix);
     }
-    balek (menang_angka(menyang_angka(alamat)) & topeng) == (menang_angka(menyang_angka(jaringan)) & topeng);
+    balek (menang_angka(menyang_angka(alamat_ip)) & topeng) == (menang_angka(menyang_angka(jaringan)) & topeng);
 }
 
 gawe menang_angka(n: angka): angka {
