@@ -1,0 +1,80 @@
+paket std_caesar;
+
+// Sandi klasik kanggo sinau lan obfuskasi entheng - dudu kriptografi aman.
+
+ekspor gawe caesar(x: teks, geser: angka): teks {
+    muwani hasil = "";
+    coli c ing x {
+        muwani k = kode_karakter(c);
+        nek k >= 97 && k <= 122 {
+            hasil += karakter_dari(97 + ((k - 97 + geser) % 26 + 26) % 26);
+        } lekora k >= 65 && k <= 90 {
+            hasil += karakter_dari(65 + ((k - 65 + geser) % 26 + 26) % 26);
+        } nekora {
+            hasil += c;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe bongkar_caesar(x: teks, geser: angka): teks {
+    balek caesar(x, -geser);
+}
+
+ekspor gawe vigenere(x: teks, kunci: teks): teks {
+    nek dawa(kunci) == 0 {
+        ambyar("kunci vigenere ora kena kosong");
+    }
+    muwani hasil = "";
+    muwani j = 0;
+    coli c ing x {
+        muwani k = kode_karakter(c);
+        muwani akhir_j = (j % dawa(kunci)) + 1;
+        muwani geser = kode_karakter(kunci[j % dawa(kunci)..akhir_j]) - 97;
+        nek k >= 97 && k <= 122 {
+            hasil += karakter_dari(97 + ((k - 97 + geser) % 26 + 26) % 26);
+            j += 1;
+        } lekora k >= 65 && k <= 90 {
+            hasil += karakter_dari(65 + ((k - 65 + geser) % 26 + 26) % 26);
+            j += 1;
+        } nekora {
+            hasil += c;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe bongkar_vigenere(x: teks, kunci: teks): teks {
+    nek dawa(kunci) == 0 {
+        ambyar("kunci vigenere ora kena kosong");
+    }
+    muwani hasil = "";
+    muwani j = 0;
+    coli c ing x {
+        muwani k = kode_karakter(c);
+        muwani akhir_j = (j % dawa(kunci)) + 1;
+        muwani geser = kode_karakter(kunci[j % dawa(kunci)..akhir_j]) - 97;
+        nek k >= 97 && k <= 122 {
+            hasil += karakter_dari(97 + ((k - 97 - geser) % 26 + 26) % 26);
+            j += 1;
+        } lekora k >= 65 && k <= 90 {
+            hasil += karakter_dari(65 + ((k - 65 - geser) % 26 + 26) % 26);
+            j += 1;
+        } nekora {
+            hasil += c;
+        }
+    }
+    balek hasil;
+}
+
+// XOR byte-wise karo kunci; balek larik byte (0..255).
+ekspor gawe xor_bytes(data: larik, kunci: larik): larik {
+    nek dawa(kunci) == 0 {
+        ambyar("kunci xor ora kena kosong");
+    }
+    muwani hasil = [];
+    coli i, b ing data {
+        dorong(hasil, (b as angka) ^ (kunci[i % dawa(kunci)] as angka));
+    }
+    balek hasil;
+}

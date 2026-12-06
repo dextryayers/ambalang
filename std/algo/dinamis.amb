@@ -1,0 +1,173 @@
+paket std_algo_dinamis;
+
+// Subsequence paling dawa (LCS) antarane rong teks.
+ekspor gawe lcs(a: teks, b: teks): teks {
+    muwani n = dawa(a);
+    muwani m = dawa(b);
+    muwani tabel = tabel_2d(n + 1, m + 1, 0);
+    muwani i = 1;
+    muter i <= n {
+        muwani j = 1;
+        muter j <= m {
+            muwani akhir_i = i;
+            muwani akhir_j = j;
+            nek a[i - 1..akhir_i] == b[j - 1..akhir_j] {
+                tabel[i][j] = tabel[i - 1][j - 1] + 1;
+            } lekora tabel[i - 1][j] >= tabel[i][j - 1] {
+                tabel[i][j] = tabel[i - 1][j];
+            } nekora {
+                tabel[i][j] = tabel[i][j - 1];
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    muwani hasil = "";
+    muwani x = n;
+    muwani y = m;
+    muter x > 0 && y > 0 {
+        muwani akhir_x = x;
+        muwani akhir_y = y;
+        nek a[x - 1..akhir_x] == b[y - 1..akhir_y] {
+            hasil = a[x - 1..akhir_x] + hasil;
+            x -= 1;
+            y -= 1;
+        } lekora tabel[x - 1][y] >= tabel[x][y - 1] {
+            x -= 1;
+        } nekora {
+            y -= 1;
+        }
+    }
+    balek hasil;
+}
+
+// Jarak edit Levenshtein.
+ekspor gawe jarak_edit(a: teks, b: teks): angka {
+    muwani n = dawa(a);
+    muwani m = dawa(b);
+    muwani tabel = tabel_2d(n + 1, m + 1, 0);
+    muwani i = 0;
+    muter i <= n {
+        tabel[i][0] = i;
+        i += 1;
+    }
+    muwani j = 0;
+    muter j <= m {
+        tabel[0][j] = j;
+        j += 1;
+    }
+    i = 1;
+    muter i <= n {
+        j = 1;
+        muter j <= m {
+            muwani akhir_i = i;
+            muwani akhir_j = j;
+            nek a[i - 1..akhir_i] == b[j - 1..akhir_j] {
+                tabel[i][j] = tabel[i - 1][j - 1];
+            } nekora {
+                muwani minimal = tabel[i - 1][j - 1];
+                nek tabel[i - 1][j] < minimal {
+                    minimal = tabel[i - 1][j];
+                }
+                nek tabel[i][j - 1] < minimal {
+                    minimal = tabel[i][j - 1];
+                }
+                tabel[i][j] = minimal + 1;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    balek tabel[n][m];
+}
+
+// Knapsack 0/1: bobot lan nilai sejajar, balek nilai paling dhuwur.
+ekspor gawe knapsack(bobot: larik, nilai: larik, kapasitas: angka): angka {
+    muwani tabel = [];
+    muwani w = 0;
+    muter w <= kapasitas {
+        dorong(tabel, 0);
+        w += 1;
+    }
+    muwani i = 0;
+    muter i < dawa(bobot) {
+        muwani c = kapasitas;
+        muter c >= bobot[i] {
+            muwani calon = tabel[c - bobot[i]] + nilai[i];
+            nek calon > tabel[c] {
+                tabel[c] = calon;
+            }
+            c -= 1;
+        }
+        i += 1;
+    }
+    balek tabel[kapasitas];
+}
+
+// Longest Increasing Subsequence (dawa).
+ekspor gawe lis(xs: larik): angka {
+    nek dawa(xs) == 0 {
+        balek 0;
+    }
+    muwani dp = [];
+    coli _ ing xs {
+        dorong(dp, 1);
+    }
+    muwani i = 1;
+    muter i < dawa(xs) {
+        muwani j = 0;
+        muter j < i {
+            nek xs[j] < xs[i] && dp[j] + 1 > dp[i] {
+                dp[i] = dp[j] + 1;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    muwani maksimal = 1;
+    coli x ing dp {
+        nek x > maksimal {
+            maksimal = x;
+        }
+    }
+    balek maksimal;
+}
+
+ekspor gawe koin(pecahan: larik, total: angka): angka {
+    muwani tabel = [];
+    muwani i = 0;
+    muter i <= total {
+        dorong(tabel, total + 1);
+        i += 1;
+    }
+    tabel[0] = 0;
+    muwani t = 1;
+    muter t <= total {
+        coli c ing pecahan {
+            nek c <= t && tabel[t - c] + 1 < tabel[t] {
+                tabel[t] = tabel[t - c] + 1;
+            }
+        }
+        t += 1;
+    }
+    nek tabel[total] > total {
+        balek -1;
+    }
+    balek tabel[total];
+}
+
+gawe tabel_2d(baris: angka, kolom: angka, isi): larik {
+    muwani tabel = [];
+    muwani i = 0;
+    muter i < baris {
+        muwani r = [];
+        muwani j = 0;
+        muter j < kolom {
+            dorong(r, isi);
+            j += 1;
+        }
+        dorong(tabel, r);
+        i += 1;
+    }
+    balek tabel;
+}

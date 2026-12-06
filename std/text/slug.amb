@@ -1,0 +1,58 @@
+paket std_slug;
+
+ekspor gawe slug(x: teks): teks {
+    muwani hasil = "";
+    muwani pungkasan_sep = iyo;
+    coli c ing cilik(x) {
+        muwani k = kode_karakter(c);
+        muwani alfanumerik = (k >= 48 && k <= 57) || (k >= 97 && k <= 122);
+        nek alfanumerik {
+            hasil += c;
+            pungkasan_sep = ora;
+        } nekora nek !pungkasan_sep {
+            hasil += "-";
+            pungkasan_sep = iyo;
+        }
+    }
+    muter dawa(hasil) > 0 && hasil[dawa(hasil) - 1..dawa(hasil)] == "-" {
+        hasil = hasil[0..dawa(hasil) - 1];
+    }
+    balek hasil;
+}
+
+ekspor gawe ular(x: teks): teks {
+    balek ganti(slug(x), "-", "_");
+}
+
+ekspor gawe kebab(x: teks): teks {
+    balek slug(x);
+}
+
+ekspor gawe unta(x: teks): teks {
+    muwani bagian = pecah(slug(x), "-");
+    muwani hasil = "";
+    coli i, b ing bagian {
+        nek i == 0 {
+            hasil += b;
+        } nekora {
+            hasil += kapital_ascii(b);
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe pascal(x: teks): teks {
+    muwani bagian = pecah(slug(x), "-");
+    muwani hasil = "";
+    coli b ing bagian {
+        hasil += kapital_ascii(b);
+    }
+    balek hasil;
+}
+
+gawe kapital_ascii(x: teks): teks {
+    nek dawa(x) == 0 {
+        balek x;
+    }
+    balek gedhe(x[0..1]) + x[1..dawa(x)];
+}

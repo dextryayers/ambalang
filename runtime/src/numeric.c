@@ -52,6 +52,10 @@ static AmbaValue amba_num_tan(AmbaValue v) {
     return amba_des(tan(amba_number(v, "tan")));
 }
 
+static AmbaValue amba_num_atan2(AmbaValue y, AmbaValue x) {
+    return amba_des(atan2(amba_number(y, "atan2"), amba_number(x, "atan2")));
+}
+
 static AmbaValue amba_num_log(AmbaValue v) {
     return amba_des(log(amba_number(v, "log")));
 }

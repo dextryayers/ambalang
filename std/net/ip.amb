@@ -1,0 +1,96 @@
+paket std_ip;
+
+ekspor gawe valid(x: teks): logika {
+    coba {
+        oktet(x);
+        balek iyo;
+    } tangkep e {
+        balek ora;
+    }
+}
+
+ekspor gawe oktet(x: teks): larik {
+    muwani bagian = pecah(trim(x), ".");
+    nek dawa(bagian) != 4 {
+        ambyar("IPv4 kudu 4 oktet: " + x);
+    }
+    muwani hasil = [];
+    coli b ing bagian {
+        nek !angka_bulat(b) {
+            ambyar("oktet dudu angka: " + b);
+        }
+        muwani n = angka_dari(b);
+        nek n < 0 || n > 255 {
+            ambyar("oktet metu saka 0..255: " + b);
+        }
+        dorong(hasil, n);
+    }
+    balek hasil;
+}
+
+ekspor gawe menyang_angka(x: teks): angka {
+    muwani o = oktet(x);
+    balek o[0] * 16777216 + o[1] * 65536 + o[2] * 256 + o[3];
+}
+
+ekspor gawe saka_angka(n: angka): teks {
+    muwani a = (n / 16777216) % 256;
+    muwani b = (n / 65536) % 256;
+    muwani c = (n / 256) % 256;
+    muwani d = n % 256;
+    balek "${a}.${b}.${c}.${d}";
+}
+
+ekspor gawe iku_pribadi(x: teks): logika {
+    muwani o = oktet(x);
+    nek o[0] == 10 {
+        balek iyo;
+    }
+    nek o[0] == 172 && o[1] >= 16 && o[1] <= 31 {
+        balek iyo;
+    }
+    nek o[0] == 192 && o[1] == 168 {
+        balek iyo;
+    }
+    balek o[0] == 127;
+}
+
+ekspor gawe ing_cidr(alamat: teks, jaringan: teks, prefix: angka): logika {
+    nek prefix < 0 || prefix > 32 {
+        ambyar("prefix CIDR kudu 0..32");
+    }
+    muwani topeng = 0;
+    nek prefix == 0 {
+        topeng = 0;
+    } nekora {
+        topeng = (4294967295 / pangkat2(32 - prefix)) * pangkat2(32 - prefix);
+    }
+    balek (menang_angka(menyang_angka(alamat)) & topeng) == (menang_angka(menyang_angka(jaringan)) & topeng);
+}
+
+gawe menang_angka(n: angka): angka {
+    balek n & 4294967295;
+}
+
+gawe pangkat2(n: angka): angka {
+    muwani hasil = 1;
+    muwani i = 0;
+    muter i < n {
+        hasil *= 2;
+        i += 1;
+    }
+    balek hasil;
+}
+
+gawe angka_bulat(x: teks): logika {
+    nek dawa(x) == 0 {
+        balek ora;
+    }
+    coli c ing x {
+        muwani k = kode_karakter(c);
+        nek k < 48 || k > 57 {
+            balek ora;
+        }
+    }
+    balek iyo;
+}

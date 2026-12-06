@@ -1,0 +1,70 @@
+paket std_trie;
+
+// Trie kanggo panyimpenan lan panggolekan tembung kanthi awalan.
+ekspor golongan Trie {
+    pribadi muwani akar: objek = {anak: {}, rampung: ora};
+    pribadi muwani cacah_tembung: angka = 0;
+
+    umum gawe anyar() {
+    }
+
+    umum gawe pasang(tembung: teks) {
+        muwani node = iki.akar;
+        coli c ing tembung {
+            nek !ana_kunci(node["anak"], c) {
+                node["anak"][c] = {anak: {}, rampung: ora};
+            }
+            node = node["anak"][c];
+        }
+        nek !node["rampung"] {
+            node["rampung"] = iyo;
+            iki.cacah_tembung += 1;
+        }
+        balek iki;
+    }
+
+    umum gawe ana(tembung: teks): logika {
+        muwani node = iki.cari_node(tembung);
+        nek node == kosong {
+            balek ora;
+        }
+        balek node["rampung"];
+    }
+
+    umum gawe wiwitan(awalan: teks): logika {
+        balek iki.cari_node(awalan) != kosong;
+    }
+
+    umum gawe ukuran(): angka {
+        balek iki.cacah_tembung;
+    }
+
+    umum gawe kabeh_kanthi(awalan: teks): larik {
+        muwani hasil = [];
+        muwani node = iki.cari_node(awalan);
+        nek node != kosong {
+            iki.kumpulake(node, awalan, hasil);
+        }
+        balek hasil;
+    }
+
+    pribadi gawe cari_node(s: teks) {
+        muwani node = iki.akar;
+        coli c ing s {
+            nek !ana_kunci(node["anak"], c) {
+                balek kosong;
+            }
+            node = node["anak"][c];
+        }
+        balek node;
+    }
+
+    pribadi gawe kumpulake(node, awalan: teks, hasil: larik) {
+        nek node["rampung"] {
+            dorong(hasil, awalan);
+        }
+        coli c ing kunci(node["anak"]) {
+            iki.kumpulake(node["anak"][c], awalan + c, hasil);
+        }
+    }
+}

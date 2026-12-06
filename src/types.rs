@@ -2513,6 +2513,12 @@ impl<'a> Checker<'a> {
                 self.require_numeric(&tys[0], args[0].span, name)?;
                 Ty::Desimal
             }
+            "atan2" => {
+                arity(2, self)?;
+                self.require_numeric(&tys[0], args[0].span, name)?;
+                self.require_numeric(&tys[1], args[1].span, name)?;
+                Ty::Desimal
+            }
             // Koleksi
             "urut" | "balik" => {
                 arity(1, self)?;

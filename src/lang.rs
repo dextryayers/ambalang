@@ -109,6 +109,7 @@ pub fn is_builtin_function(word: &str) -> bool {
             | "sin"
             | "cos"
             | "tan"
+            | "atan2"
             | "log"
             | "exp"
             // koleksi

@@ -2303,6 +2303,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "pungkasan" => Some("amba_text_pungkasan"),
             "min" => Some("amba_num_min"),
             "maks" => Some("amba_num_maks"),
+            "atan2" => Some("amba_num_atan2"),
             "indeks" => Some("amba_coll_indeks"),
             "ana_kunci" => Some("amba_coll_ana_kunci"),
             "jupuk" => Some("amba_coll_jupuk"),

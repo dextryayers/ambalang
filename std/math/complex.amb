@@ -1,0 +1,49 @@
+paket std_complex;
+
+// Nomer kompleks minangka objek {re, im}.
+
+ekspor gawe kompleks(re, im = 0.0) {
+    balek {re: re as desimal, im: im as desimal};
+}
+
+ekspor gawe tambah(a, b) {
+    balek kompleks(a.re + b.re, a.im + b.im);
+}
+
+ekspor gawe kurang(a, b) {
+    balek kompleks(a.re - b.re, a.im - b.im);
+}
+
+ekspor gawe ping(a, b) {
+    balek kompleks(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re);
+}
+
+ekspor gawe bagi(a, b) {
+    muwani panyebut = b.re * b.re + b.im * b.im;
+    nek panyebut == 0.0 {
+        ambyar("ora kena dibagi kompleks nol");
+    }
+    balek kompleks(
+        (a.re * b.re + a.im * b.im) / panyebut,
+        (a.im * b.re - a.re * b.im) / panyebut
+    );
+}
+
+ekspor gawe konjugat(a) {
+    balek kompleks(a.re, -a.im);
+}
+
+ekspor gawe magnitudo(a) {
+    balek akar(a.re * a.re + a.im * a.im);
+}
+
+ekspor gawe sudut(a) {
+    balek atan2(a.im, a.re);
+}
+
+ekspor gawe teks(a): teks {
+    nek a.im < 0.0 {
+        balek "${a.re} - ${mutlak(a.im)}i";
+    }
+    balek "${a.re} + ${a.im}i";
+}
