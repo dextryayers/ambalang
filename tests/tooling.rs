@@ -221,6 +221,75 @@ fn debug_build_produces_a_working_binary() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+fn tool_exists(name: &str) -> bool {
+    Command::new(name)
+        .arg("--version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+/// Kompilasi silang C hasil `emit-c` kanggo Windows (MinGW) lan macOS (Zig
+/// minangka linker), yen toolchain kasebut kasedhiya ing mesin tes.
+#[test]
+fn generated_c_cross_compiles_for_windows_and_macos_when_available() {
+    let dir = temp_dir("cross");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let out = cli()
+        .arg("emit-c")
+        .arg(root().join("examples/01_halo.amb"))
+        .output()
+        .expect("emit-c");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let source = dir.join("halo.c");
+    std::fs::write(&source, out.stdout).expect("tulis C");
+
+    if tool_exists("x86_64-w64-mingw32-gcc") {
+        let exe = dir.join("halo.exe");
+        let out = Command::new("x86_64-w64-mingw32-gcc")
+            .args(["-std=gnu11", "-pthread", "-O1"])
+            .arg(&source)
+            .arg("-o")
+            .arg(&exe)
+            .arg("-lm")
+            .output()
+            .expect("mingw");
+        assert!(
+            out.status.success(),
+            "kompilasi Windows gagal:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    let zig = std::env::var("AMBALANG_ZIG")
+        .ok()
+        .filter(|z| !z.is_empty())
+        .or_else(|| tool_exists("zig").then(|| "zig".to_string()));
+    if let Some(zig) = zig {
+        let exe = dir.join("halo-macos");
+        let out = Command::new(zig)
+            .args(["cc", "-target", "aarch64-macos", "-O1"])
+            .arg(&source)
+            .arg("-o")
+            .arg(&exe)
+            .output()
+            .expect("zig");
+        assert!(
+            out.status.success(),
+            "kompilasi macOS gagal:\n{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn test_runner_reports_pass_and_fail() {
     let dir = temp_dir("runner");

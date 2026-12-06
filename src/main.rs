@@ -630,6 +630,52 @@ fn cmd_new(dir: &Path) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// Golek shared library CPython nganggo interpreter sing kasedhiya.
+/// Windows nganggo `python`/`py` lan `.dll`; macOS butuh `.dylib`.
+fn python_status() -> String {
+    if let Ok(lib) = env::var("AMBALANG_PYTHON_LIB") {
+        if !lib.is_empty() {
+            return format!("{lib} (saka AMBALANG_PYTHON_LIB, jembatan py_*)");
+        }
+    }
+    let commands: &[&str] = if cfg!(windows) {
+        &["python", "python3", "py"]
+    } else {
+        &["python3", "python"]
+    };
+    let script = r#"import os, sys, sysconfig
+lib = sysconfig.get_config_var('LDLIBRARY') or ''
+names = [lib]
+if sys.platform == 'darwin':
+    names.append('libpython%d.%d.dylib' % sys.version_info[:2])
+elif os.name == 'nt':
+    names.append('python%d%d.dll' % sys.version_info[:2])
+dirs = [sysconfig.get_config_var('LIBDIR') or '', sysconfig.get_config_var('LIBPL') or '', os.path.dirname(sys.executable), os.path.join(sys.base_prefix, 'lib'), os.path.join(sys.base_prefix, 'Lib')]
+for name in names:
+    for d in dirs:
+        p = os.path.join(d, name)
+        if name and os.path.exists(p):
+            print(p)
+            raise SystemExit
+print('')
+"#;
+    for command in commands {
+        let Ok(out) = Command::new(command).args(["-c", script]).output() else {
+            continue;
+        };
+        if !out.status.success() {
+            continue;
+        }
+        let lib = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        return if lib.is_empty() {
+            format!("{command} (ora ana libpython; jembatan py_* mati)")
+        } else {
+            format!("{lib} (jembatan py_*)")
+        };
+    }
+    "ora ditemokake (jembatan py_* mati)".to_string()
+}
+
 fn cmd_doctor() -> std::result::Result<(), String> {
     println!("ambalang {}", cli::VERSION);
     println!("  platform   : {} {}", env::consts::OS, env::consts::ARCH);
