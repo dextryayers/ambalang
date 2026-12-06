@@ -49,6 +49,7 @@ command -v wixl >/dev/null 2>&1 || {
 mkdir -p "$ROOT/dist"
 OUT=$ROOT/dist/ambalang-${VERSION}-windows-${ARCH}.msi
 wixl \
+    -a "$PLATFORM" \
     -D AppVersion="$VERSION" \
     -D BinaryPath="$(CDPATH= cd -- "$(dirname -- "$BIN")" && pwd)/$(basename -- "$BIN")" \
     -D Platform="$PLATFORM" \

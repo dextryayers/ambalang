@@ -18,7 +18,6 @@
     <Package InstallerVersion="200"
              Compressed="yes"
              InstallScope="perMachine"
-             Platform="$(var.Platform)"
              Description="Compiler basa Jawa kanthi backend C lan WGSL"/>
     <MajorUpgrade DowngradeErrorMessage="Versi Ambalang sing luwih anyar wis kapasang."/>
     <MediaTemplate EmbedCab="yes"/>

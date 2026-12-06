@@ -1,6 +1,6 @@
 # Formula Homebrew kanggo ambalang.
 #
-# Panggunaan (sawise rilis tag v0.1.26 kasedhiya):
+# Panggunaan (sawise rilis tag v0.1.27 kasedhiya):
 #   brew install --build-from-source packaging/macos/ambalang.rb
 #
 # Utawa lebokake menyang tap dhewe:
@@ -12,7 +12,7 @@
 class Ambalang < Formula
   desc "Compiler basa Jawa kanthi backend C lan WGSL"
   homepage "https://github.com/dextryayers/ambalang"
-  url "https://github.com/dextryayers/ambalang/archive/refs/tags/v0.1.26.tar.gz"
+  url "https://github.com/dextryayers/ambalang/archive/refs/tags/v0.1.27.tar.gz"
   sha256 "SKIP"
   license "MIT"
   head "https://github.com/dextryayers/ambalang.git", branch: "main"
@@ -25,6 +25,6 @@ class Ambalang < Formula
   end
 
   test do
-    assert_match "ambalang 0.1.26", shell_output("#{bin}/ambalang version")
+    assert_match "ambalang 0.1.27", shell_output("#{bin}/ambalang version")
   end
 end
