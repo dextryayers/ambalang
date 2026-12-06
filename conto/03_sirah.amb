@@ -1,0 +1,5 @@
+// Library buatan sendiri: header `.sirah` + implementasi `.amb`.
+gawe "pustaka/sapa.sirah" minangka sapa;
+
+omong(sapa.salam("Amba"));
+omong("jumlah 1..10 = " + sapa.cacah(10));

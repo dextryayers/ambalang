@@ -1,0 +1,5 @@
+// Header library: pasuryan umum, kaya .h ing C.
+paket sapa;
+
+ekspor gawe salam(jeneng: teks): teks;
+ekspor gawe cacah(n: angka): angka;

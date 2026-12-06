@@ -1,0 +1,97 @@
+paket std_algo_golek;
+
+// Pencarian: larik urut lan pola teks.
+
+ekspor gawe biner(xs: larik, target): angka {
+    muwani kiwa = 0;
+    muwani tengen = dawa(xs) - 1;
+    muter kiwa <= tengen {
+        muwani tengah = (kiwa + tengen) / 2;
+        nek xs[tengah] == target {
+            balek tengah;
+        }
+        nek xs[tengah] < target {
+            kiwa = tengah + 1;
+        } nekora {
+            tengen = tengah - 1;
+        }
+    }
+    balek -1;
+}
+
+ekspor gawe bates_ngisor(xs: larik, target): angka {
+    muwani kiwa = 0;
+    muwani tengen = dawa(xs);
+    muter kiwa < tengen {
+        muwani tengah = (kiwa + tengen) / 2;
+        nek xs[tengah] < target {
+            kiwa = tengah + 1;
+        } nekora {
+            tengen = tengah;
+        }
+    }
+    balek kiwa;
+}
+
+// Knuth-Morris-Pratt: balek indeks pisanan pola, utawa -1.
+ekspor gawe kmp(teks: teks, pola: teks): angka {
+    nek dawa(pola) == 0 {
+        balek 0;
+    }
+    muwani tabel = tabel_gagal(pola);
+    muwani i = 0;
+    muwani j = 0;
+    muter i < dawa(teks) {
+        muwani akhir_i = i + 1;
+        muwani akhir_j = j + 1;
+        nek teks[i..akhir_i] == pola[j..akhir_j] {
+            i += 1;
+            j += 1;
+            nek j == dawa(pola) {
+                balek i - j;
+            }
+        } lekora j > 0 {
+            j = tabel[j - 1];
+        } nekora {
+            i += 1;
+        }
+    }
+    balek -1;
+}
+
+ekspor gawe kabeh_kecocokan(teks: teks, pola: teks): larik {
+    muwani hasil = [];
+    muwani mulai = 0;
+    muter mulai <= dawa(teks) {
+        muwani pos = kmp(teks[mulai..dawa(teks)], pola);
+        nek pos < 0 {
+            mandek;
+        }
+        dorong(hasil, mulai + pos);
+        mulai = mulai + pos + 1;
+    }
+    balek hasil;
+}
+
+gawe tabel_gagal(pola: teks): larik {
+    muwani tabel = [];
+    coli _ ing pola {
+        dorong(tabel, 0);
+    }
+    muwani j = 0;
+    muwani i = 1;
+    muter i < dawa(pola) {
+        muwani akhir_i = i + 1;
+        muwani akhir_j = j + 1;
+        nek pola[i..akhir_i] == pola[j..akhir_j] {
+            j += 1;
+            tabel[i] = j;
+            i += 1;
+        } lekora j > 0 {
+            j = tabel[j - 1];
+        } nekora {
+            i += 1;
+        }
+    }
+    balek tabel;
+}

@@ -1,0 +1,17 @@
+// `rodok` ngimpor library Python asli; sintaks Ambalang tetep digunakake.
+coba {
+    rodok json minangka j;
+    muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
+    omong("a = " + data["a"]);
+    omong(j.dumps(data));
+
+    rodok math;
+    omong("akar 144 = " + math.sqrt(144));
+
+    rodok numpy minangka np;
+    muwani xs = np.array([1, 2, 3, 4]);
+    omong("jumlah = " + np.sum(xs));
+    omong("norm = " + np.linalg.norm(xs));
+} tangkep e {
+    omong("jembatan Python ora kasedhiya: " + e);
+}

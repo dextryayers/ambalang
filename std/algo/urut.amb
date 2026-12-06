@@ -1,0 +1,107 @@
+paket std_algo_urut;
+
+// Sawetara algoritma pangurutan, kabeh ngasilake larik anyar.
+
+ekspor gawe gelembung(xs: larik): larik {
+    muwani a = salin(xs);
+    muwani n = dawa(a);
+    muwani i = 0;
+    muter i < n {
+        muwani j = 0;
+        muter j + 1 < n - i {
+            nek a[j] > a[j + 1] {
+                tukar(a, j, j + 1);
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    balek a;
+}
+
+ekspor gawe sisip(xs: larik): larik {
+    muwani a = salin(xs);
+    muwani i = 1;
+    muter i < dawa(a) {
+        muwani nilai = a[i];
+        muwani j = i - 1;
+        muter j >= 0 && a[j] > nilai {
+            a[j + 1] = a[j];
+            j -= 1;
+        }
+        a[j + 1] = nilai;
+        i += 1;
+    }
+    balek a;
+}
+
+ekspor gawe gabung_urut(xs: larik): larik {
+    nek dawa(xs) <= 1 {
+        balek salin(xs);
+    }
+    muwani tengah = dawa(xs) / 2;
+    muwani kiwa = gabung_urut(xs[0..tengah]);
+    muwani tengen = gabung_urut(xs[tengah..dawa(xs)]);
+    muwani hasil = [];
+    muwani i = 0;
+    muwani j = 0;
+    muter i < dawa(kiwa) && j < dawa(tengen) {
+        nek kiwa[i] <= tengen[j] {
+            dorong(hasil, kiwa[i]);
+            i += 1;
+        } nekora {
+            dorong(hasil, tengen[j]);
+            j += 1;
+        }
+    }
+    muter i < dawa(kiwa) {
+        dorong(hasil, kiwa[i]);
+        i += 1;
+    }
+    muter j < dawa(tengen) {
+        dorong(hasil, tengen[j]);
+        j += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe cepet(xs: larik): larik {
+    nek dawa(xs) <= 1 {
+        balek salin(xs);
+    }
+    muwani poros = xs[dawa(xs) / 2];
+    muwani kurang = [];
+    muwani padha = [];
+    muwani luwih = [];
+    coli x ing xs {
+        nek x < poros {
+            dorong(kurang, x);
+        } lekora x > poros {
+            dorong(luwih, x);
+        } nekora {
+            dorong(padha, x);
+        }
+    }
+    muwani hasil = cepet(kurang);
+    coli x ing padha {
+        dorong(hasil, x);
+    }
+    coli x ing cepet(luwih) {
+        dorong(hasil, x);
+    }
+    balek hasil;
+}
+
+ekspor gawe salin(xs: larik): larik {
+    muwani hasil = [];
+    coli x ing xs {
+        dorong(hasil, x);
+    }
+    balek hasil;
+}
+
+gawe tukar(a: larik, i: angka, j: angka) {
+    muwani t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+}

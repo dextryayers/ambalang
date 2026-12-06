@@ -660,3 +660,85 @@ fn graph_bitset_fraction_and_automation_work() {
     );
     assert_eq!(out, "a,b,c\na,b,c\n2\n5/6\nsaka-shell\n");
 }
+
+#[test]
+fn sirah_header_pairs_with_amb_implementation() {
+    let dir = std::env::temp_dir().join(format!(
+        "ambalang-sirah-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(
+        dir.join("mtk.sirah"),
+        "paket mtk;\nekspor gawe tambah(a: angka, b: angka): angka;\n",
+    )
+    .expect("tulis header");
+    std::fs::write(
+        dir.join("mtk.amb"),
+        "gawe tambah(a: angka, b: angka): angka {\n    balek a + b;\n}\n",
+    )
+    .expect("tulis implementasi");
+    let main = dir.join("main.amb");
+    std::fs::write(&main, "gawe \"mtk.sirah\" minangka m;\nomong(m.tambah(2, 3));\n")
+        .expect("tulis main");
+    let out = Command::new(bin()).arg("run").arg(&main).output().expect("run");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "5\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sirah_requires_matching_implementation() {
+    let dir = std::env::temp_dir().join(format!(
+        "ambalang-sirah-err-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(
+        dir.join("lib.sirah"),
+        "ekspor gawe f(a: angka): angka;\n",
+    )
+    .expect("tulis header");
+    let main = dir.join("main.amb");
+    std::fs::write(&main, "gawe \"lib.sirah\" minangka l;\nomong(l.f(1));\n").expect("tulis main");
+
+    let out = Command::new(bin()).arg("check").arg(&main).output().expect("check");
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("butuh implementasi"), "{err}");
+
+    std::fs::write(
+        dir.join("lib.amb"),
+        "gawe f(a: teks): teks {\n    balek a;\n}\n",
+    )
+    .expect("tulis implementasi salah");
+    let out = Command::new(bin()).arg("check").arg(&main).output().expect("check");
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("nanging teks"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sirah_can_be_a_header_only_library() {
+    let dir = std::env::temp_dir().join(format!(
+        "ambalang-sirah-only-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(
+        dir.join("mandiri.sirah"),
+        "paket mandiri;\nekspor gawe pinggih(n: angka): angka {\n    balek n * 2;\n}\n",
+    )
+    .expect("tulis header");
+    let main = dir.join("main.amb");
+    std::fs::write(&main, "gawe \"mandiri.sirah\" minangka m;\nomong(m.pinggih(21));\n")
+        .expect("tulis main");
+    let out = Command::new(bin()).arg("run").arg(&main).output().expect("run");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "42\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -257,6 +257,7 @@ impl<'a> Checker<'a> {
         for mid in 0..self.program.modules.len() {
             for (idx, item) in self.program.modules[mid].ast.items.iter().enumerate() {
                 match &item.kind {
+                    ItemKind::Function(f) if f.is_decl => {}
                     ItemKind::Function(f) => {
                         let sig = self.sig_for_params(
                             mid,
@@ -412,7 +413,7 @@ impl<'a> Checker<'a> {
         let mut top: Vec<(usize, usize)> = Vec::new();
         for mid in 0..self.program.modules.len() {
             for (idx, item) in self.program.modules[mid].ast.items.iter().enumerate() {
-                if matches!(item.kind, ItemKind::Function(_)) {
+                if matches!(&item.kind, ItemKind::Function(f) if !f.is_decl) {
                     top.push((mid, idx));
                 }
             }

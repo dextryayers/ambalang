@@ -1,0 +1,18 @@
+// Sintaks anyar: `coli` kanggo puteran, `:=`, lan interpolasi `${...}`.
+gawe "std/text.amb" minangka tx;
+
+jeneng := "Amba";
+skor := 7;
+
+omong("Halo, ${jeneng}! Skor: ${skor + 1}");
+
+coli i ing 1..=3 {
+    omong("iterasi ${i}: ${i * i}");
+}
+
+muwani kutha = {jeneng: "Surabaya", pulo: "Jawa"};
+coli kunci, nilai ing kutha {
+    omong("${kunci} = ${nilai}");
+}
+
+omong(tx.kapital("ambalang") + " " + tx.judul("basa jawa sing unik"));

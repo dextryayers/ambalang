@@ -209,6 +209,9 @@ impl<'a> Gen<'a> {
         for mid in 0..program.modules.len() {
             for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
                 if let ItemKind::Function(f) = &item.kind {
+                    if f.is_decl {
+                        continue;
+                    }
                     let id = g.functions.len();
                     let c_name = format!("amba_f{}", id);
                     let body_name = if f.is_async {

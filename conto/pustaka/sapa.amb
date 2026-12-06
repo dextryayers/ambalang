@@ -1,0 +1,12 @@
+// Implementasi pasangan saka sapa.sirah.
+gawe salam(jeneng: teks): teks {
+    balek "Sugeng rawuh, ${jeneng}!";
+}
+
+gawe cacah(n: angka): angka {
+    muwani total = 0;
+    coli i ing 1..=n {
+        total += i;
+    }
+    balek total;
+}

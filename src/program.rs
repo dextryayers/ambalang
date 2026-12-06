@@ -118,6 +118,9 @@ pub struct ModuleData {
     pub symbols: HashMap<String, Symbol>,
     pub exports: HashMap<String, Symbol>,
     pub loading: bool,
+    /// Deklarasi ing berkas `.sirah`: indeks item header -> (modul, item)
+    /// implementasi ing berkas `.amb` pasangane.
+    pub linked: HashMap<usize, (usize, usize)>,
 }
 
 pub struct Program {
@@ -212,8 +215,25 @@ impl Loader {
             symbols: HashMap::new(),
             exports: HashMap::new(),
             loading: true,
+            linked: HashMap::new(),
         });
         self.stack.push(id);
+
+        if key.extension().and_then(|e| e.to_str()) == Some("sirah") {
+            let impl_path = key.with_extension("amb");
+            let impl_id = if impl_path.exists() {
+                Some(self.load_file(&impl_path)?)
+            } else {
+                None
+            };
+            if let Some(impl_id) = impl_id {
+                if self.modules[impl_id].package == self.modules[id].package {
+                    self.modules[impl_id].package =
+                        format!("{}__sirah", self.modules[impl_id].package);
+                }
+            }
+            self.link_sirah(id, impl_id)?;
+        }
 
         for (raw_path, alias, span) in import_specs {
             let mut full = if Path::new(&raw_path).is_absolute() {
@@ -224,7 +244,12 @@ impl Loader {
                     .join(&raw_path)
             };
             if full.extension().is_none() {
-                full.set_extension("amb");
+                // Yen loro-lorone ana, header `.sirah` minangka pasuryan umum.
+                if full.with_extension("sirah").exists() {
+                    full.set_extension("sirah");
+                } else {
+                    full.set_extension("amb");
+                }
             }
             if !full.exists() && crate::pustaka::looks_like_std(&raw_path) {
                 full = crate::pustaka::virtual_import_path(&raw_path);
@@ -258,6 +283,97 @@ impl Loader {
         self.stack.pop();
         self.modules[id].loading = false;
         Ok(id)
+    }
+
+    /// Nyambungake deklarasi header `.sirah` karo badan fungsi ing `.amb`.
+    fn link_sirah(&mut self, header: usize, implementation: Option<usize>) -> Result<()> {
+        let mut links = HashMap::new();
+        let items = self.modules[header].ast.items.clone();
+        for (idx, item) in items.iter().enumerate() {
+            let ItemKind::Function(decl) = &item.kind else {
+                continue;
+            };
+            if !decl.is_decl {
+                continue;
+            }
+            let Some(impl_id) = implementation else {
+                return Err(Diag::at(
+                    decl.span,
+                    format!(
+                        "deklarasi '{}' butuh implementasi ing berkas '.amb' pasangan",
+                        decl.name
+                    ),
+                )
+                .with_path(&self.modules[header].path));
+            };
+            let target = self.modules[impl_id]
+                .ast
+                .items
+                .iter()
+                .position(|it| matches!(&it.kind, ItemKind::Function(f) if f.name == decl.name));
+            let Some(target) = target else {
+                return Err(Diag::at(
+                    decl.span,
+                    format!(
+                        "deklarasi '{}' ora diimplementasi ing '{}'",
+                        decl.name,
+                        self.modules[impl_id].path.display()
+                    ),
+                )
+                .with_path(&self.modules[header].path));
+            };
+            let ItemKind::Function(body) = &self.modules[impl_id].ast.items[target].kind else {
+                unreachable!();
+            };
+            if decl.params.len() != body.params.len() {
+                return Err(Diag::at(
+                    decl.span,
+                    format!(
+                        "'{}' dideklarasikake kanthi {} parameter nanging diimplementasi kanthi {}",
+                        decl.name,
+                        decl.params.len(),
+                        body.params.len()
+                    ),
+                )
+                .with_path(&self.modules[header].path));
+            }
+            for (h, b) in decl.params.iter().zip(body.params.iter()) {
+                if let (Some(ht), Some(bt)) = (&h.type_ann, &b.type_ann) {
+                    if ht != bt {
+                        return Err(Diag::at(
+                            h.span,
+                            format!(
+                                "parameter '{}' ing deklarasi '{}' yaiku {}, nanging {} ing implementasi",
+                                h.name, decl.name, ht, bt
+                            ),
+                        )
+                        .with_path(&self.modules[header].path));
+                    }
+                }
+            }
+            if let (Some(hr), Some(br)) = (&decl.ret_type, &body.ret_type) {
+                if hr != br {
+                    return Err(Diag::at(
+                        decl.span,
+                        format!(
+                            "nilai balik '{}' yaiku {}, nanging {} ing implementasi",
+                            decl.name, hr, br
+                        ),
+                    )
+                    .with_path(&self.modules[header].path));
+                }
+            }
+            if decl.is_async != body.is_async {
+                return Err(Diag::at(
+                    decl.span,
+                    format!("'{}': barengan ora cocog antarane deklarasi lan implementasi", decl.name),
+                )
+                .with_path(&self.modules[header].path));
+            }
+            links.insert(idx, (impl_id, target));
+        }
+        self.modules[header].linked = links;
+        Ok(())
     }
 }
 
@@ -302,12 +418,23 @@ impl Program {
             let mut found: Vec<(String, Symbol, Span, bool)> = Vec::new();
             for (idx, item) in self.modules[mid].ast.items.iter().enumerate() {
                 match &item.kind {
-                    ItemKind::Function(f) => found.push((
-                        f.name.clone(),
-                        Symbol::Function { module: mid, item: idx },
-                        f.span,
-                        item.exported,
-                    )),
+                    ItemKind::Function(f) => {
+                        let sym = if f.is_decl {
+                            let (module, item) = self.modules[mid].linked.get(&idx).copied().ok_or_else(
+                                || {
+                                    Diag::at(
+                                        f.span,
+                                        format!("deklarasi '{}' ora duwe implementasi", f.name),
+                                    )
+                                    .with_path(&self.modules[mid].path)
+                                },
+                            )?;
+                            Symbol::Function { module, item }
+                        } else {
+                            Symbol::Function { module: mid, item: idx }
+                        };
+                        found.push((f.name.clone(), sym, f.span, item.exported));
+                    }
                     ItemKind::Class(c) => found.push((
                         c.name.clone(),
                         Symbol::Class { module: mid, item: idx },
@@ -705,6 +832,9 @@ impl Program {
             state[mid] = 1;
             for imp in &program.modules[mid].imports {
                 visit(program, imp.target, state, order)?;
+            }
+            for (target, _) in program.modules[mid].linked.values() {
+                visit(program, *target, state, order)?;
             }
             state[mid] = 2;
             order.push(mid);

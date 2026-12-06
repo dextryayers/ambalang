@@ -66,6 +66,8 @@ pub struct Function {
     pub is_async: bool,
     pub access: Access,
     pub span: Span,
+    /// `gawe f();` tanpa badan: mung deklarasi, biasane ing berkas `.sirah`.
+    pub is_decl: bool,
 }
 
 #[derive(Clone, Debug)]

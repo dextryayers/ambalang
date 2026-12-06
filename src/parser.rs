@@ -281,7 +281,14 @@ impl Parser {
         } else {
             None
         };
-        let body = self.parse_block()?;
+        let (body, is_decl) = if self.eat(&TokKind::Semicolon) {
+            if in_class {
+                return Err(Diag::at(start, "metode kelas butuh badan"));
+            }
+            (Vec::new(), true)
+        } else {
+            (self.parse_block()?, false)
+        };
         Ok(Item {
             exported,
             span: start,
@@ -293,6 +300,7 @@ impl Parser {
                 is_async,
                 access,
                 span: start,
+                is_decl,
             }),
         })
     }
