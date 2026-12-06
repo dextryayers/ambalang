@@ -13,7 +13,8 @@ typedef enum {
     AMBA_OBJEK,
     AMBA_INSTANCE,
     AMBA_JANJI,
-    AMBA_PENUNJUK
+    AMBA_PENUNJUK,
+    AMBA_PY
 } AmbaKind;
 
 typedef struct AmbaValue AmbaValue;

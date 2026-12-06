@@ -39,6 +39,10 @@ static PyObject *(*amba_py_dict_get)(PyObject *, const char *);
 static Py_ssize_t (*amba_py_dict_size)(PyObject *);
 static int (*amba_py_dict_next)(PyObject *, Py_ssize_t *, PyObject **, PyObject **);
 static PyObject *(*amba_py_object_str)(PyObject *);
+static PyObject *(*amba_py_getitem)(PyObject *, PyObject *);
+static int (*amba_py_setitem)(PyObject *, PyObject *, PyObject *);
+static Py_ssize_t (*amba_py_length)(PyObject *);
+static int (*amba_py_richcompare)(PyObject *, PyObject *, int);
 static int (*amba_py_is_true)(PyObject *);
 static void (*amba_py_incref)(PyObject *);
 static void (*amba_py_decref)(PyObject *);
@@ -111,6 +115,10 @@ static void amba_py_load(void) {
     amba_py_dict_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyDict_Size");
     amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))dlsym(amba_py_lib, "PyDict_Next");
     amba_py_object_str = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Str");
+    amba_py_getitem = (PyObject * (*)(PyObject *, PyObject *)) dlsym(amba_py_lib, "PyObject_GetItem");
+    amba_py_setitem = (int (*)(PyObject *, PyObject *, PyObject *))dlsym(amba_py_lib, "PyObject_SetItem");
+    amba_py_length = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyObject_Length");
+    amba_py_richcompare = (int (*)(PyObject *, PyObject *, int))dlsym(amba_py_lib, "PyObject_RichCompareBool");
     amba_py_is_true = (int (*)(PyObject *))dlsym(amba_py_lib, "PyObject_IsTrue");
     amba_py_incref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_IncRef");
     amba_py_decref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_DecRef");
@@ -134,6 +142,8 @@ static void amba_py_load(void) {
         amba_py_list_get == NULL || amba_py_dict_new == NULL ||
         amba_py_dict_set == NULL || amba_py_dict_size == NULL ||
         amba_py_dict_next == NULL || amba_py_object_str == NULL ||
+        amba_py_getitem == NULL || amba_py_setitem == NULL ||
+        amba_py_length == NULL || amba_py_richcompare == NULL ||
         amba_py_err_occurred == NULL || amba_py_err_fetch == NULL ||
         amba_py_err_normalize == NULL || amba_py_err_clear == NULL ||
         amba_py_none == NULL) {
@@ -209,16 +219,20 @@ static AmbaValue amba_py_handle_new(PyObject *o) {
     }
     amba_py_handles.items[amba_py_handles.len] = o;
     amba_py_handles.len++;
-    return amba_int((long long)amba_py_handles.len);
+    AmbaValue value;
+    value.kind = AMBA_PY;
+    value.as.i = (long long)amba_py_handles.len;
+    return value;
 }
 
 static PyObject *amba_py_handle_get(AmbaValue handle) {
-    if (handle.kind != AMBA_ANGKA || handle.as.i < 1 ||
-        (size_t)handle.as.i > amba_py_handles.len ||
-        amba_py_handles.items[handle.as.i - 1] == NULL) {
+    long long index = handle.as.i;
+    if ((handle.kind != AMBA_PY && handle.kind != AMBA_ANGKA) || index < 1 ||
+        (size_t)index > amba_py_handles.len ||
+        amba_py_handles.items[index - 1] == NULL) {
         amba_throw_text("handle Python ora valid");
     }
-    return amba_py_handles.items[handle.as.i - 1];
+    return amba_py_handles.items[index - 1];
 }
 
 static const char *amba_py_text(AmbaValue v, const char *what) {
@@ -254,6 +268,8 @@ static PyObject *amba_py_from_value(AmbaValue v) {
             }
             return list;
         }
+        case AMBA_PY:
+            return amba_py_owned(amba_py_handle_get(v));
         case AMBA_OBJEK: {
             AmbaMap *m = (AmbaMap *)v.as.ptr;
             PyObject *dict = amba_py_dict_new();
@@ -502,7 +518,7 @@ static AmbaValue amba_py_teks(AmbaValue handle) {
 }
 
 static AmbaValue amba_py_lepas(AmbaValue handle) {
-    if (handle.kind == AMBA_ANGKA && handle.as.i >= 1 &&
+    if ((handle.kind == AMBA_PY || handle.kind == AMBA_ANGKA) && handle.as.i >= 1 &&
         (size_t)handle.as.i <= amba_py_handles.len) {
         PyObject *obj = amba_py_handles.items[handle.as.i - 1];
         if (obj != NULL) {
@@ -513,4 +529,169 @@ static AmbaValue amba_py_lepas(AmbaValue handle) {
         }
     }
     return amba_null();
+}
+
+/* ------------------------------------------------------------
+ * Integrasi nilai AMBA_PY menyang runtime.
+ * ------------------------------------------------------------ */
+
+static int amba_py_is(AmbaValue v) {
+    return v.kind == AMBA_PY;
+}
+
+static AmbaValue amba_py_text_value(AmbaValue v) {
+    amba_py_require();
+    PyObject *text = amba_py_object_str(amba_py_handle_get(v));
+    if (text == NULL) {
+        amba_py_raise();
+    }
+    const char *utf = amba_py_unicode_utf8(text);
+    AmbaValue out = amba_text(utf != NULL ? utf : "");
+    if (amba_py_decref != NULL) {
+        amba_py_decref(text);
+    }
+    return out;
+}
+
+static int amba_py_truthy_value(AmbaValue v) {
+    amba_py_require();
+    if (amba_py_is_true == NULL) {
+        return 1;
+    }
+    int truth = amba_py_is_true(amba_py_handle_get(v));
+    if (truth < 0) {
+        amba_py_raise();
+    }
+    return truth;
+}
+
+static AmbaValue amba_py_index_get(AmbaValue obj, AmbaValue idx) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(obj);
+    PyObject *key = amba_py_from_value(idx);
+    PyObject *res = amba_py_getitem(target, key);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(key);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    return amba_py_handle_new(res);
+}
+
+static AmbaValue amba_py_index_set(AmbaValue obj, AmbaValue idx, AmbaValue val) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(obj);
+    PyObject *key = amba_py_from_value(idx);
+    PyObject *value = amba_py_from_value(val);
+    int status = amba_py_setitem(target, key, value);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(key);
+        amba_py_decref(value);
+    }
+    if (status != 0) {
+        amba_py_raise();
+    }
+    return val;
+}
+
+static AmbaValue amba_py_field_get(AmbaValue obj, const char *name) {
+    amba_py_require();
+    PyObject *value = amba_py_getattr(amba_py_handle_get(obj), name);
+    if (value == NULL) {
+        amba_py_raise();
+    }
+    return amba_py_handle_new(value);
+}
+
+static AmbaValue amba_py_field_set(AmbaValue obj, const char *name, AmbaValue val) {
+    amba_py_require();
+    PyObject *value = amba_py_from_value(val);
+    int status = amba_py_setattr(amba_py_handle_get(obj), name, value);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(value);
+    }
+    if (status != 0) {
+        amba_py_raise();
+    }
+    return val;
+}
+
+static AmbaValue amba_py_method_call(AmbaValue obj, const char *name, int argc,
+                                     AmbaValue *argv) {
+    amba_py_require();
+    PyObject *callable = amba_py_getattr(amba_py_handle_get(obj), name);
+    if (callable == NULL) {
+        amba_py_raise();
+    }
+    PyObject *tuple = amba_py_tuple_new((Py_ssize_t)argc);
+    if (tuple == NULL) {
+        amba_py_raise();
+    }
+    for (int i = 0; i < argc; i++) {
+        PyObject *item = amba_py_from_value(argv[i]);
+        if (amba_py_tuple_set(tuple, (Py_ssize_t)i, item) != 0) {
+            amba_py_raise();
+        }
+    }
+    PyObject *res = amba_py_call(callable, tuple, NULL);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(callable);
+        amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    fflush(stdout);
+    fflush(stderr);
+    return amba_py_handle_new(res);
+}
+
+static long long amba_py_len(AmbaValue v) {
+    amba_py_require();
+    Py_ssize_t len = amba_py_length(amba_py_handle_get(v));
+    if (len < 0) {
+        amba_py_raise();
+    }
+    return (long long)len;
+}
+
+static long long amba_py_iter_len(AmbaValue v) {
+    return amba_py_len(v);
+}
+
+static AmbaValue amba_py_iter_value(AmbaValue v, long long i) {
+    amba_py_require();
+    PyObject *key = amba_py_long_from(i);
+    if (key == NULL) {
+        amba_py_raise();
+    }
+    PyObject *res = amba_py_getitem(amba_py_handle_get(v), key);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(key);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    return amba_py_handle_new(res);
+}
+
+static int amba_py_equal(AmbaValue a, AmbaValue b, int *handled) {
+    if (a.kind != AMBA_PY && b.kind != AMBA_PY) {
+        *handled = 0;
+        return 0;
+    }
+    *handled = 1;
+    amba_py_require();
+    PyObject *pa = amba_py_from_value(a);
+    PyObject *pb = amba_py_from_value(b);
+    int eq = amba_py_richcompare(pa, pb, 2);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(pa);
+        amba_py_decref(pb);
+    }
+    if (eq < 0) {
+        amba_py_raise();
+    }
+    return eq;
 }

@@ -23,5 +23,6 @@
 #include "ambalang/async.h"
 #include "ambalang/object.h"
 #include "ambalang/error.h"
+#include "ambalang/python.h"
 
 #endif /* AMBALANG_RUNTIME_H */
