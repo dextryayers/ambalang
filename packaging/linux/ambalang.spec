@@ -5,6 +5,8 @@ Summary:        Compiler basa Jawa kanthi backend C lan WGSL
 License:        MIT
 URL:            https://github.com/dextryayers/ambalang
 Source0:        %{name}-%{version}.tar.gz
+# Binary saka cargo wis distrip; ora ana debuginfo kapisah.
+%global debug_package %{nil}
 Requires:       glibc
 Recommends:     gcc
 Recommends:     python3
@@ -23,7 +25,7 @@ install -Dm644 ambalang.1 %{buildroot}%{_mandir}/man1/ambalang.1
 
 %files
 %{_bindir}/ambalang
-%{_mandir}/man1/ambalang.1
+%{_mandir}/man1/ambalang.1*
 
 %changelog
 * Sun Dec 06 2026 Ambalang Developers <ytaniipid@gmail.com> - 0.1.26-1

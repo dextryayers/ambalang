@@ -64,8 +64,9 @@ try {
             "aarch64" { "arm64" }
             default { "x64" }
         }
+        $Win64 = if ($Platform -eq "x86") { "no" } else { "yes" }
         $Obj = Join-Path $Dist "ambalang.wixobj"
-        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
         & $Light.Source -nologo -o (Join-Path $Dist "ambalang-$Version-windows-$Arch.msi") $Obj
     } else {
         Write-Warning "WiX Toolset (candle/light) ora ditemokake; .msi dilewati"

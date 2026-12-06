@@ -4,20 +4,8 @@
        candle -dAppVersion=0.1.26 -dBinaryPath=... -dOutputDir=... ambalang.wxs
        light -o dist\ambalang-0.1.26-windows-x86_64.msi ambalang.wixobj -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
-  <?ifndef AppVersion?>
-    <?define AppVersion = "0.1.26"?>
-  <?endif?>
-  <?ifndef BinaryPath?>
-    <?define BinaryPath = "..\..\target\release\ambalang.exe"?>
-  <?endif?>
-  <?ifndef Platform?>
-    <?define Platform = "x64"?>
-  <?endif?>
-  <?if $(var.Platform) = "x86"?>
-    <?define Win64 = "no"?>
-  <?else?>
-    <?define Win64 = "yes"?>
-  <?endif?>
+  <!-- Variabel diwenehake dening build.ps1 utawa wixl -D:
+       AppVersion, BinaryPath, Platform (x64/x86/arm64), Win64 (yes/no). -->
 
   <Product Id="*"
            Name="Ambalang"

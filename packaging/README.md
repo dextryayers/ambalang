@@ -19,6 +19,30 @@ Kabeh installer kanggo ambalang 0.1.26. Saben format dibangun saka binary
 
 Asil kabeh skrip dilebokake ing `dist/`.
 
+## Artefak Nyata (0.1.26)
+
+Kabangun lan diverifikasi ing mesin Linux iki:
+
+```text
+dist/ambalang_0.1.26-1_amd64.deb
+dist/ambalang_0.1.26-1_arm64.deb
+dist/ambalang_0.1.26-1_i386.deb
+dist/ambalang-0.1.26-1.x86_64.rpm
+dist/ambalang-0.1.26-1.aarch64.rpm
+dist/ambalang-0.1.26-1.i686.rpm
+dist/ambalang-0.1.26-linux-x86_64.tar.gz
+dist/ambalang-0.1.26-linux-aarch64.tar.gz
+dist/ambalang-0.1.26-linux-i686.tar.gz
+dist/ambalang-0.1.26-windows-x86_64-setup.exe   (NSIS)
+dist/ambalang-0.1.26-windows-i686-setup.exe     (NSIS)
+dist/ambalang-0.1.26-windows-x86_64.msi         (wixl)
+dist/ambalang-0.1.26-windows-i686.msi           (wixl)
+```
+
+`.dmg` lan `.pkg` ora bisa dibangun saka Linux: `hdiutil` lan `pkgbuild` mung
+ana ing macOS, lan binary macOS mbutuhake Apple SDK. Skrip `macos/build-*.sh`
+lan workflow rilis wis siyap kanggo mbangun ing CI macOS.
+
 ## Dhukungan Platform
 
 | OS | Arsitektur | Cara |

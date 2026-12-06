@@ -185,6 +185,7 @@ supported platform. All artifacts land in `dist/` and keep version 0.1.26.
 | Linux (Alpine) | `APKBUILD` | `abuild -r` |
 | Linux (semua) | `.AppImage` | `packaging/linux/build-appimage.sh x86_64` |
 | Windows | `.exe` (Inno Setup) | `packaging/windows/build.ps1 -Arch x86_64` |
+| Windows | `.exe` (NSIS, bisa saka Linux) | `packaging/windows/build-nsis.sh x86_64` |
 | Windows | `.msi` (WiX) | `packaging/windows/build.ps1 -Arch x86_64` |
 | macOS | `.dmg` | `packaging/macos/build-dmg.sh arm64` |
 | macOS | `.pkg` | `packaging/macos/build-pkg.sh arm64` |
@@ -207,6 +208,12 @@ Install an RPM:
 ```sh
 sudo rpm -i dist/ambalang-0.1.26-1.x86_64.rpm
 ```
+
+Built artifacts for 0.1.26 include `.deb` (amd64, arm64, i386), `.rpm`
+(x86_64, aarch64, i686), `.tar.gz`, Windows `.exe`/`.msi` (x86_64 and i686), all
+verified locally. macOS `.dmg`/`.pkg` must be built on macOS because
+`hdiutil`, `pkgbuild`, and the Apple SDK are macOS-only; the scripts and the
+release workflow are ready for that step.
 
 See `packaging/README.md` for prerequisites and notes on code signing,
 Windows C compiler requirements, and cross-architecture builds.
