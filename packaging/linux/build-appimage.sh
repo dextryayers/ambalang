@@ -9,8 +9,8 @@
 
 set -eu
 
-VERSION=0.1.26
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+VERSION=$("$ROOT/packaging/version.sh")
 ARCH=${1:-x86_64}
 BIN=${2:-$ROOT/target/release/ambalang}
 

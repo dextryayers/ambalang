@@ -11,7 +11,7 @@ ${StrRep}
 ${UnStrRep}
 
 !ifndef VERSION
-    !define VERSION "0.1.26"
+    !error "VERSION ora disetel; gunakake -DVERSION=<versi>"
 !endif
 !ifndef ARCH
     !define ARCH "x86_64"
@@ -46,6 +46,13 @@ VIAddVersionKey "FileDescription" "Compiler basa Jawa kanthi backend C lan WGSL"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "MIT"
+
+Function .onInit
+    ; Windows 32-bit ora duwe $PROGRAMFILES64.
+    ${IfNot} ${RunningX64}
+        StrCpy $INSTDIR "$PROGRAMFILES\Ambalang"
+    ${EndIf}
+FunctionEnd
 
 Section "Ambalang CLI" SecMain
     ${If} ${RunningX64}

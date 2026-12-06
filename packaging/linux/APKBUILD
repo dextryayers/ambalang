@@ -3,10 +3,10 @@
 # Panggunaan (ing sistem Alpine kanthi abuild):
 #   abuild -r
 #
-# Disiapake kanggo 0.1.26; ganti sha512sums kanthi asil `abuild checksum`.
+# Disiapake kanggo rilis iki; ganti sha512sums kanthi asil `abuild checksum`.
 
 pkgname=ambalang
-pkgver=0.1.26
+pkgver=0.1.27
 pkgrel=0
 pkgdesc="Compiler basa Jawa kanthi backend C lan WGSL"
 url="https://github.com/dextryayers/ambalang"

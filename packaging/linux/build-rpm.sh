@@ -7,8 +7,8 @@
 
 set -eu
 
-VERSION=0.1.26
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+VERSION=$("$ROOT/packaging/version.sh")
 BIN=${1:-$ROOT/target/release/ambalang}
 RPM_ARCH=${2:-}
 
@@ -29,7 +29,8 @@ install -m 644 "$ROOT/packaging/linux/ambalang.1" "$STAGE/ambalang.1"
 tar czf "$TOPDIR/SOURCES/ambalang-$VERSION.tar.gz" -C "$TOPDIR/SOURCES" "ambalang-$VERSION"
 rm -rf "$STAGE"
 
-cp "$ROOT/packaging/linux/ambalang.spec" "$TOPDIR/SPECS/"
+sed "s/^Version:.*/Version:        $VERSION/" \
+    "$ROOT/packaging/linux/ambalang.spec" > "$TOPDIR/SPECS/ambalang.spec"
 set --
 if [ -n "$RPM_ARCH" ]; then
     set -- --target "$RPM_ARCH"

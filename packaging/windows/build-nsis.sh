@@ -10,10 +10,17 @@
 
 set -eu
 
-VERSION=0.1.26
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+VERSION=$("$ROOT/packaging/version.sh")
 ARCH=${1:-x86_64}
-BIN=${2:-$ROOT/target/x86_64-pc-windows-gnu/release/ambalang.exe}
+
+case "$ARCH" in
+    x86_64) TRIPLE=x86_64-pc-windows-gnu ;;
+    i686) TRIPLE=i686-pc-windows-gnu ;;
+    aarch64) TRIPLE=aarch64-pc-windows-gnullvm ;;
+    *) echo "arsitektur ora didhukung: $ARCH (x86_64, i686, aarch64)" >&2; exit 1 ;;
+esac
+BIN=${2:-$ROOT/target/$TRIPLE/release/ambalang.exe}
 
 [ -f "$BIN" ] || { echo "binary ora ditemokake: $BIN" >&2; exit 1; }
 command -v makensis >/dev/null 2>&1 || {

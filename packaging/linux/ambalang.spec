@@ -28,5 +28,6 @@ install -Dm644 ambalang.1 %{buildroot}%{_mandir}/man1/ambalang.1
 %{_mandir}/man1/ambalang.1*
 
 %changelog
-* Sun Dec 06 2026 Ambalang Developers <ytaniipid@gmail.com> - 0.1.26-1
-- Rilis 0.1.26
+* Mon Dec 07 2026 Ambalang Developers <ytaniipid@gmail.com> - 0.1.27-1
+- Rilis 0.1.27: portabilitas runtime Windows/macOS, paket lintas platform
+- Instalasi: deb, rpm, tar.gz, AppImage, exe, msi, dmg, pkg

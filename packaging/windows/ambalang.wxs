@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- WiX: installer ambalang (.msi) kanggo Windows.
-     Didefinisikake saka build.ps1:
-       candle -dAppVersion=0.1.26 -dBinaryPath=... -dOutputDir=... ambalang.wxs
-       light -o dist\ambalang-0.1.26-windows-x86_64.msi ambalang.wixobj -->
+     Didefinisikake saka build.ps1 utawa build-wixl.sh:
+       candle -dAppVersion=<versi> -dBinaryPath=... -dPlatform=x64 \
+              -dWin64=yes -dProgramFilesFolder=ProgramFiles64Folder ...
+       light -o dist\ambalang-<versi>-windows-x86_64.msi ambalang.wixobj -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- Variabel diwenehake dening build.ps1 utawa wixl -D:
-       AppVersion, BinaryPath, Platform (x64/x86/arm64), Win64 (yes/no). -->
+       AppVersion, BinaryPath, Platform (x64/x86/arm64), Win64 (yes/no),
+       ProgramFilesFolder (ProgramFiles64Folder utawa ProgramFilesFolder). -->
 
   <Product Id="*"
            Name="Ambalang"
@@ -22,7 +24,7 @@
     <MediaTemplate EmbedCab="yes"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="ProgramFiles64Folder">
+      <Directory Id="$(var.ProgramFilesFolder)">
         <Directory Id="INSTALLFOLDER" Name="Ambalang"/>
       </Directory>
     </Directory>

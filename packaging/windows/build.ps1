@@ -15,8 +15,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Version = "0.1.26"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$VersionLine = Select-String -Path (Join-Path $Root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+if (-not $VersionLine) { throw "Versi ora ditemokake ing Cargo.toml" }
+$Version = $VersionLine.Matches[0].Groups[1].Value
 $Dist = Join-Path $Root "dist"
 New-Item -ItemType Directory -Force -Path $Dist | Out-Null
 
@@ -65,8 +67,9 @@ try {
             default { "x64" }
         }
         $Win64 = if ($Platform -eq "x86") { "no" } else { "yes" }
+        $ProgramFilesFolder = if ($Platform -eq "x86") { "ProgramFilesFolder" } else { "ProgramFiles64Folder" }
         $Obj = Join-Path $Dist "ambalang.wixobj"
-        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" "-dProgramFilesFolder=$ProgramFilesFolder" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
         & $Light.Source -nologo -o (Join-Path $Dist "ambalang-$Version-windows-$Arch.msi") $Obj
     } else {
         Write-Warning "WiX Toolset (candle/light) ora ditemokake; .msi dilewati"

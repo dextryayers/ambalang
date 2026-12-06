@@ -3,7 +3,7 @@
 ;   /DAppVersion=0.1.26 /DBinaryPath=... /DOutputDir=... /DArchSuffix=x86_64
 
 #ifndef AppVersion
-#define AppVersion "0.1.26"
+#error AppVersion ora disetel; gunakake /DAppVersion=<versi>
 #endif
 #ifndef BinaryPath
 #define BinaryPath "..\..\target\release\ambalang.exe"
