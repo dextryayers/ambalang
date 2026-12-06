@@ -353,9 +353,14 @@ fn compile_source(input: &Path) -> std::result::Result<String, String> {
 }
 
 fn cc_command(extra: &[&str], debug: bool) -> Command {
-    let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    // Windows ora duwe `cc`; MinGW-w64 nyedhiyakake `gcc` lan winpthreads.
+    let default_cc = if cfg!(windows) { "gcc" } else { "cc" };
+    let cc = env::var("CC").unwrap_or_else(|_| default_cc.to_string());
     let mut cmd = Command::new(cc);
-    cmd.args(["-std=gnu11", "-pthread"]);
+    cmd.arg("-std=gnu11");
+    if !cfg!(target_os = "macos") {
+        cmd.arg("-pthread");
+    }
     if cfg!(target_os = "linux") {
         cmd.arg("-ldl");
     }
@@ -374,7 +379,11 @@ fn default_output(input: &Path) -> PathBuf {
         .and_then(|s| s.to_str())
         .filter(|s| !s.is_empty())
         .unwrap_or("a.out");
-    input.with_file_name(stem)
+    let mut out = input.with_file_name(stem);
+    if cfg!(windows) {
+        out.set_extension("exe");
+    }
+    out
 }
 
 const REPL_HELP: &str = "\

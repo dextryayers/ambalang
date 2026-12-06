@@ -3,7 +3,7 @@ coba {
     rodok json minangka j;
     muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
     omong("a = " + data["a"]);
-    omong(j.dumps(data));
+    omong(j.dumps(data, indent: 2));
 
     rodok math;
     omong("akar 144 = " + math.sqrt(144));

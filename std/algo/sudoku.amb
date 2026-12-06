@@ -81,26 +81,26 @@ ekspor gawe teks(papan: larik): teks {
 }
 
 gawe isi(papan: larik): logika {
-    muwani kosong = -1
+    muwani sel_kosong = -1
     muwani i = 0
     muter i < 81 {
         nek papan[i] == 0 {
-            kosong = i
+            sel_kosong = i
             mandek
         }
         i += 1
     }
-    nek kosong < 0 {
+    nek sel_kosong < 0 {
         balek iyo
     }
     muwani calon = 1
     muter calon <= 9 {
-        nek bisa(papan, kosong, calon) {
-            papan[kosong] = calon
+        nek bisa(papan, sel_kosong, calon) {
+            papan[sel_kosong] = calon
             nek isi(papan) {
                 balek iyo
             }
-            papan[kosong] = 0
+            papan[sel_kosong] = 0
         }
         calon += 1
     }

@@ -54,7 +54,7 @@ rules, module loader, type checker, and borrow checker.
 | Typing | Static checking with inference and gradual `Unknown` |
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
-| Standard library | 49 embedded Ambalang modules under `std/` |
+| Standard library | 61 embedded Ambalang modules under `std/` |
 | Python interop | Optional `py_*` bridge to the real CPython runtime and its ecosystem |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
 | Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
@@ -280,7 +280,9 @@ CC=clang ambalang build hello.amb
 /* block comment */
 ```
 
-Statements are separated by optional semicolons. Blocks use braces.
+Statements are separated by optional semicolons - they can be omitted
+entirely. Blocks use braces. The only place a semicolon is significant is a
+body-less declaration in a `.sirah` header (`gawe f(...): tipe;`).
 
 ### Bindings and Types
 
@@ -364,6 +366,21 @@ gawe salam(jeneng: teks): teks {
     balek "Halo, " + jeneng;
 }
 ```
+
+Calls accept named arguments, which are matched to parameter names:
+
+```amb
+gawe pesen(isi: teks, tingkat: teks = "info"): teks {
+    balek "[${tingkat}] ${isi}";
+}
+
+omong(pesen(isi: "mlaku", tingkat: "debug")); // [debug] mlaku
+omong(pesen(isi: "halo"));                    // [info] halo
+```
+
+Named arguments work for top-level functions and Python calls; class
+methods are positional. A parameter can be skipped by name only when every
+parameter after it is also omitted.
 
 `balek` returns a value. Parameter and return annotations are optional;
 unannotated return types are inferred from returned expressions where possible.
@@ -931,6 +948,9 @@ converted between the two runtimes:
 | `py_eval(kode)` | Evaluate an expression; returns a handle. |
 | `py_eksekusi(kode)` | Execute statements for their side effects. |
 | `py_lepas(handle)` | Drop a handle and release its reference. |
+| `py_panggil_kw(handle, nama, args, kwargs)` | Call an attribute with positional and keyword arguments. |
+| `py_ana(handle, nama)` | Whether an attribute exists (`hasattr`). |
+| `py_jenis(handle)` | Type name of a Python value. |
 
 Native Ambalang syntax is preferred:
 
@@ -994,7 +1014,12 @@ choose their own short alias with `minangka`.
 | `std/text/template.amb` | `{kunci}` template rendering and HTML escaping. |
 | `std/text/slug.amb` | Slug, snake, kebab, camel, and Pascal case conversion. |
 | `std/text/markdown.amb` | Minimal Markdown to HTML conversion. |
+| `std/text/wrap.amb` | Word wrapping and left/center/right alignment. |
+| `std/text/format.amb` | Thousands separators, fixed decimals, percent, ordinals, byte sizes. |
+| `std/text/roman.amb` | Roman numeral conversion both ways. |
 | `std/crypto/caesar.amb` | Caesar, Vigenere, and XOR helpers (not secure cryptography). |
+| `std/encoding/base32.amb` | Base32 encoding and decoding (RFC 4648). |
+| `std/encoding/varint.amb` | LEB128 varint encoding and decoding. |
 | `std/validasi.amb` | Emptiness, email, URL, integer, range, and choice checks. |
 | `std/encoding/hex.amb` | Hexadecimal encoding and decoding over byte arrays. |
 | `std/net/url.amb` | URL encoding, query parsing, and query building. |
@@ -1015,6 +1040,8 @@ choose their own short alias with `minangka`.
 | `std/math/stats.amb` | Mean, variance, standard deviation, percentile, correlation, z-score. |
 | `std/math/fraction.amb` | Exact fractions with add, subtract, multiply, divide, and decimal conversion. |
 | `std/math/complex.amb` | Complex numbers with arithmetic, magnitude, angle, and formatting. |
+| `std/math/number_theory.amb` | Prime sieve, factorization, modular power/inverse, phi, divisors. |
+| `std/math/interpolasi.amb` | Clamp, lerp, range mapping, smoothstep, rounding. |
 
 ### Collections
 
@@ -1030,9 +1057,14 @@ choose their own short alias with `minangka`.
 | `std/collections/graph.amb` | Directed graphs with BFS, DFS, and topological ordering. |
 | `std/collections/bitset.amb` | `BitSet` class with set, clear, test, and count. |
 | `std/collections/trie.amb` | `Trie` class with insert, lookup, prefix search, and enumeration. |
+| `std/collections/disjoint_set.amb` | `DisjointSet` union-find with path compression. |
+| `std/collections/ring.amb` | `Ring` fixed-capacity circular buffer. |
 | `std/algo/urut.amb` | Bubble, insertion, merge, and quick sort. |
 | `std/algo/golek.amb` | Binary search, lower bound, KMP, and all-match search. |
 | `std/algo/dinamis.amb` | LCS, edit distance, knapsack, LIS, and coin change. |
+| `std/algo/kompresi.amb` | Run-length encoding for text and arrays. |
+| `std/algo/regex_lite.amb` | Small regex engine: `.`, `*`, `+`, `?`, sets, anchors. |
+| `std/algo/sudoku.amb` | 9x9 Sudoku solver and validator. |
 | `std/net/ip.amb` | IPv4 validation, conversion, private ranges, and CIDR checks. |
 | `std/iter.amb` | Ranges with steps, enumerate, zip, cycle, accumulate, pairing. |
 
@@ -1305,6 +1337,7 @@ ambalang/
 │   ├── 01_gaya_anyar.amb
 │   ├── 02_python.amb
 │   ├── 03_sirah.amb
+│   ├── 04_tanpa_koma.amb
 │   └── pustaka/
 │       ├── sapa.sirah
 │       └── sapa.amb
@@ -1472,7 +1505,7 @@ Ambalang deliberately chooses a few conservative positions:
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
-- The embedded standard library (49 modules) is still growing; there is no
+- The embedded standard library (61 modules) is still growing; there is no
   package manager, language server, or formatter.
 - The Python bridge requires a CPython shared library at runtime, is
   single-threaded, and exposes handles rather than automatic reference

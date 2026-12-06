@@ -768,3 +768,61 @@ omong(ip.saka_angka(ip.menyang_angka(\"10.0.0.1\")));\n",
         "aa\n1\n2\nhalo-dunia\nHalo\n-1.0 + 0.0i\n2\namba,ambalang\niyo\n10.0.0.1\n"
     );
 }
+
+#[test]
+fn named_arguments_reorder_and_respect_defaults() {
+    let out = ok(
+        "gawe salam(jeneng: teks, sapaan: teks = \"Halo\"): teks {\n    balek \"${sapaan}, ${jeneng}!\"\n}\nomong(salam(jeneng: \"Amba\"))\nomong(salam(sapaan: \"Sugeng\", jeneng: \"Joko\"))\nomong(salam(\"Budi\", sapaan: \"Hai\"))\n",
+    );
+    assert_eq!(out, "Halo, Amba!\nSugeng, Joko!\nHai, Budi!\n");
+    let err = fail("gawe f(a: angka, b: angka) { }\nf(b: 1)\n");
+    assert!(err.contains("kudu diwenehi"), "{err}");
+}
+
+#[test]
+fn python_keyword_arguments_and_introspection_work() {
+    if !libpython_tersedia() {
+        eprintln!("dilewati: libpython ora kasedhiya");
+        return;
+    }
+    let out = ok(
+        "rodok json minangka j;\nomong(j.dumps({b: 2, a: 1}, sort_keys: iyo));\nomong(py_ana(j, \"loads\"));\nomong(py_jenis(j));\n",
+    );
+    assert_eq!(out, "{\"a\": 1, \"b\": 2}\niyo\nmodule\n");
+}
+
+#[test]
+fn number_theory_interpolation_wrap_format_roman_base32_varint_dsu_ring_compression_regex_sudoku() {
+    let out = ok(
+        "gawe \"std/math/number_theory.amb\" minangka nt;\
+gawe \"std/math/interpolasi.amb\" minangka ip;\
+gawe \"std/text/wrap.amb\" minangka wr;\
+gawe \"std/text/format.amb\" minangka fm;\
+gawe \"std/text/roman.amb\" minangka rm;\
+gawe \"std/encoding/base32.amb\" minangka b32;\
+gawe \"std/encoding/varint.amb\" minangka vi;\
+gawe \"std/collections/disjoint_set.amb\" minangka dsu;\
+gawe \"std/collections/ring.amb\" minangka ring;\
+gawe \"std/algo/kompresi.amb\" minangka kz;\
+gawe \"std/algo/regex_lite.amb\" minangka rx;\
+gawe \"std/algo/sudoku.amb\" minangka sd;\
+omong(gabung(nt.saringan(10), \",\"));\
+omong(nt.modpow(2, 10, 1000));\
+omong(ip.peta(5, 0, 10, 0, 100));\
+omong(wr.bungkus(\"a b c\", 3));\
+omong(fm.ribuan(1234));\
+omong(rm.menyang_romawi(9));\
+omong(b32.encode([72, 105]));\
+omong(vi.encode(300));\
+muwani d = anyar dsu.DisjointSet(4);\nd.gabung(0, 1);\nomong(d.sambung(0, 1));\
+muwani r = anyar ring.Ring(2);\nr.tulis(1);\nr.tulis(2);\nr.tulis(3);\nomong(r.kabeh());\
+omong(kz.rle(\"aab\"));\
+omong(rx.cocok_pola(\"ambalang\", \"b[aeiou]l\"));\
+omong(rx.kecocokan_lengkap(\"abc123\", \"[a-z]+[0-9]+\"));\
+muwani papan = [5,3,0,0,7,0,0,0,0, 6,0,0,1,9,5,0,0,0, 0,9,8,0,0,0,0,6,0, 8,0,0,0,6,0,0,0,3, 4,0,0,8,0,3,0,0,1, 7,0,0,0,2,0,0,0,6, 0,6,0,0,0,0,2,8,0, 0,0,0,4,1,9,0,0,5, 0,0,0,0,8,0,0,7,9];\nomong(sd.valid(sd.bongkar(papan)));\n",
+    );
+    assert_eq!(
+        out,
+        "2,3,5,7\n24\n50\na b\nc\n1,234\nIX\nJBUQ\n[172, 2]\niyo\n[2, 3]\n2a1b\niyo\niyo\niyo\n"
+    );
+}

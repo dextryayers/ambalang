@@ -68,7 +68,7 @@ gawe parse_atom(pola: teks): larik {
         muwani atom = {jenis: "harfiah", isi: c, kuantifier: ""}
         nek c == "\\" && i + 1 < dawa(pola) {
             muwani akhir2 = i + 2
-            atom = {jenis: "harfiah", isi: pola[akhir..akhir2], kuantifier: ""}
+            atom = {jenis: "harfiah", isi: pola[sawise..akhir2], kuantifier: ""}
             i += 2
         } lekora c == "." {
             atom = {jenis: "apa", isi: "", kuantifier: ""}
@@ -80,7 +80,7 @@ gawe parse_atom(pola: teks): larik {
                 i += 1
             } nekora {
                 muwani akhir_set = i + tutup + 1
-                atom = {jenis: "set", isi: pola[sawise..akhir_set], kuantifier: ""}
+                atom = {jenis: "set", isi: pola[i..akhir_set], kuantifier: ""}
                 i = akhir_set
             }
         } nekora {

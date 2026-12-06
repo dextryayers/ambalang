@@ -1,0 +1,20 @@
+// Titik koma iku opsional - kode iki tanpa siji wae.
+muwani jeneng = "Amba"
+muwani skor = 3
+
+gawe tambah(a: angka, b: angka): angka {
+    balek a + b
+}
+
+omong(tambah(skor, 4))
+omong("Halo, ${jeneng}")
+
+coli i ing 0..3 {
+    omong(i)
+}
+
+nek skor > 2 {
+    omong("skor gedhe")
+} nekora {
+    omong("skor cilik")
+}

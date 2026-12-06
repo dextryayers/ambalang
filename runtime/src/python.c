@@ -6,7 +6,29 @@
  * Python ora dibutuhake: kabeh simbol diselukake liwat dlsym.
  * ------------------------------------------------------------ */
 
+#ifdef _WIN32
+#include <windows.h>
+static void *amba_dl_open(const char *name) {
+    return (void *)LoadLibraryA(name);
+}
+static void *amba_dl_sym(void *lib, const char *name) {
+    return (void *)GetProcAddress((HMODULE)lib, name);
+}
+static void amba_dl_close(void *lib) {
+    FreeLibrary((HMODULE)lib);
+}
+#else
 #include <dlfcn.h>
+static void *amba_dl_open(const char *name) {
+    return dlopen(name, RTLD_NOW | RTLD_GLOBAL);
+}
+static void *amba_dl_sym(void *lib, const char *name) {
+    return dlsym(lib, name);
+}
+static void amba_dl_close(void *lib) {
+    dlclose(lib);
+}
+#endif
 
 typedef struct _object PyObject;
 typedef ptrdiff_t Py_ssize_t;
@@ -70,6 +92,16 @@ static void amba_py_load(void) {
         return;
     }
     static const char *names[] = {
+#ifdef _WIN32
+        "python314.dll",
+        "python313.dll",
+        "python312.dll",
+        "python311.dll",
+        "python310.dll",
+        "python39.dll",
+        "python38.dll",
+        "python3.dll",
+#else
         "libpython3.14.so.1.0",
         "libpython3.13.so.1.0",
         "libpython3.12.so.1.0",
@@ -78,62 +110,63 @@ static void amba_py_load(void) {
         "libpython3.9.so.1.0",
         "libpython3.8.so.1.0",
         "libpython3.so",
+#endif
         NULL,
     };
     const char *env = getenv("AMBALANG_PYTHON_LIB");
     if (env != NULL && env[0] != '\0') {
-        amba_py_lib = dlopen(env, RTLD_NOW | RTLD_GLOBAL);
+        amba_py_lib = amba_dl_open(env);
     }
     for (int i = 0; amba_py_lib == NULL && names[i] != NULL; i++) {
-        amba_py_lib = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
+        amba_py_lib = amba_dl_open(names[i]);
     }
     if (amba_py_lib == NULL) {
         amba_py_state = -1;
         return;
     }
 
-    amba_py_initialize = (void (*)(void))dlsym(amba_py_lib, "Py_Initialize");
-    amba_py_is_initialized = (int (*)(void))dlsym(amba_py_lib, "Py_IsInitialized");
-    amba_py_import = (PyObject * (*)(const char *)) dlsym(amba_py_lib, "PyImport_ImportModule");
-    amba_py_getattr = (PyObject * (*)(PyObject *, const char *)) dlsym(amba_py_lib, "PyObject_GetAttrString");
-    amba_py_setattr = (int (*)(PyObject *, const char *, PyObject *))dlsym(amba_py_lib, "PyObject_SetAttrString");
-    amba_py_call = (PyObject * (*)(PyObject *, PyObject *, PyObject *)) dlsym(amba_py_lib, "PyObject_Call");
-    amba_py_tuple_new = (PyObject * (*)(Py_ssize_t)) dlsym(amba_py_lib, "PyTuple_New");
-    amba_py_tuple_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))dlsym(amba_py_lib, "PyTuple_SetItem");
-    amba_py_unicode_from = (PyObject * (*)(const char *)) dlsym(amba_py_lib, "PyUnicode_FromString");
-    amba_py_unicode_utf8 = (const char *(*)(PyObject *))dlsym(amba_py_lib, "PyUnicode_AsUTF8");
-    amba_py_long_from = (PyObject * (*)(long long)) dlsym(amba_py_lib, "PyLong_FromLongLong");
-    amba_py_long_as = (long long (*)(PyObject *))dlsym(amba_py_lib, "PyLong_AsLongLong");
-    amba_py_float_from = (PyObject * (*)(double)) dlsym(amba_py_lib, "PyFloat_FromDouble");
-    amba_py_float_as = (double (*)(PyObject *))dlsym(amba_py_lib, "PyFloat_AsDouble");
-    amba_py_bool_from = (PyObject * (*)(long)) dlsym(amba_py_lib, "PyBool_FromLong");
-    amba_py_list_new = (PyObject * (*)(Py_ssize_t)) dlsym(amba_py_lib, "PyList_New");
-    amba_py_list_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))dlsym(amba_py_lib, "PyList_SetItem");
-    amba_py_list_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyList_Size");
-    amba_py_list_get = (PyObject * (*)(PyObject *, Py_ssize_t)) dlsym(amba_py_lib, "PyList_GetItem");
-    amba_py_dict_new = (PyObject * (*)(void))dlsym(amba_py_lib, "PyDict_New");
-    amba_py_dict_set = (int (*)(PyObject *, const char *, PyObject *))dlsym(amba_py_lib, "PyDict_SetItemString");
-    amba_py_dict_get = (PyObject * (*)(PyObject *, const char *)) dlsym(amba_py_lib, "PyDict_GetItemString");
-    amba_py_dict_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyDict_Size");
-    amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))dlsym(amba_py_lib, "PyDict_Next");
-    amba_py_object_str = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Str");
-    amba_py_has_attr = (int (*)(PyObject *, const char *))dlsym(amba_py_lib, "PyObject_HasAttrString");
-    amba_py_type_of = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Type");
-    amba_py_getitem = (PyObject * (*)(PyObject *, PyObject *)) dlsym(amba_py_lib, "PyObject_GetItem");
-    amba_py_setitem = (int (*)(PyObject *, PyObject *, PyObject *))dlsym(amba_py_lib, "PyObject_SetItem");
-    amba_py_length = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyObject_Length");
-    amba_py_richcompare = (int (*)(PyObject *, PyObject *, int))dlsym(amba_py_lib, "PyObject_RichCompareBool");
-    amba_py_is_true = (int (*)(PyObject *))dlsym(amba_py_lib, "PyObject_IsTrue");
-    amba_py_incref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_IncRef");
-    amba_py_decref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_DecRef");
-    amba_py_err_occurred = (PyObject * (*)(void)) dlsym(amba_py_lib, "PyErr_Occurred");
-    amba_py_err_fetch = (void (*)(PyObject **, PyObject **, PyObject **))dlsym(amba_py_lib, "PyErr_Fetch");
-    amba_py_err_normalize = (void (*)(PyObject **, PyObject **, PyObject **))dlsym(amba_py_lib, "PyErr_NormalizeException");
-    amba_py_err_clear = (void (*)(void))dlsym(amba_py_lib, "PyErr_Clear");
+    amba_py_initialize = (void (*)(void))amba_dl_sym(amba_py_lib, "Py_Initialize");
+    amba_py_is_initialized = (int (*)(void))amba_dl_sym(amba_py_lib, "Py_IsInitialized");
+    amba_py_import = (PyObject * (*)(const char *)) amba_dl_sym(amba_py_lib, "PyImport_ImportModule");
+    amba_py_getattr = (PyObject * (*)(PyObject *, const char *)) amba_dl_sym(amba_py_lib, "PyObject_GetAttrString");
+    amba_py_setattr = (int (*)(PyObject *, const char *, PyObject *))amba_dl_sym(amba_py_lib, "PyObject_SetAttrString");
+    amba_py_call = (PyObject * (*)(PyObject *, PyObject *, PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Call");
+    amba_py_tuple_new = (PyObject * (*)(Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyTuple_New");
+    amba_py_tuple_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))amba_dl_sym(amba_py_lib, "PyTuple_SetItem");
+    amba_py_unicode_from = (PyObject * (*)(const char *)) amba_dl_sym(amba_py_lib, "PyUnicode_FromString");
+    amba_py_unicode_utf8 = (const char *(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyUnicode_AsUTF8");
+    amba_py_long_from = (PyObject * (*)(long long)) amba_dl_sym(amba_py_lib, "PyLong_FromLongLong");
+    amba_py_long_as = (long long (*)(PyObject *))amba_dl_sym(amba_py_lib, "PyLong_AsLongLong");
+    amba_py_float_from = (PyObject * (*)(double)) amba_dl_sym(amba_py_lib, "PyFloat_FromDouble");
+    amba_py_float_as = (double (*)(PyObject *))amba_dl_sym(amba_py_lib, "PyFloat_AsDouble");
+    amba_py_bool_from = (PyObject * (*)(long)) amba_dl_sym(amba_py_lib, "PyBool_FromLong");
+    amba_py_list_new = (PyObject * (*)(Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyList_New");
+    amba_py_list_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))amba_dl_sym(amba_py_lib, "PyList_SetItem");
+    amba_py_list_size = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyList_Size");
+    amba_py_list_get = (PyObject * (*)(PyObject *, Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyList_GetItem");
+    amba_py_dict_new = (PyObject * (*)(void))amba_dl_sym(amba_py_lib, "PyDict_New");
+    amba_py_dict_set = (int (*)(PyObject *, const char *, PyObject *))amba_dl_sym(amba_py_lib, "PyDict_SetItemString");
+    amba_py_dict_get = (PyObject * (*)(PyObject *, const char *)) amba_dl_sym(amba_py_lib, "PyDict_GetItemString");
+    amba_py_dict_size = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyDict_Size");
+    amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))amba_dl_sym(amba_py_lib, "PyDict_Next");
+    amba_py_object_str = (PyObject * (*)(PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Str");
+    amba_py_has_attr = (int (*)(PyObject *, const char *))amba_dl_sym(amba_py_lib, "PyObject_HasAttrString");
+    amba_py_type_of = (PyObject * (*)(PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Type");
+    amba_py_getitem = (PyObject * (*)(PyObject *, PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_GetItem");
+    amba_py_setitem = (int (*)(PyObject *, PyObject *, PyObject *))amba_dl_sym(amba_py_lib, "PyObject_SetItem");
+    amba_py_length = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyObject_Length");
+    amba_py_richcompare = (int (*)(PyObject *, PyObject *, int))amba_dl_sym(amba_py_lib, "PyObject_RichCompareBool");
+    amba_py_is_true = (int (*)(PyObject *))amba_dl_sym(amba_py_lib, "PyObject_IsTrue");
+    amba_py_incref = (void (*)(PyObject *))amba_dl_sym(amba_py_lib, "Py_IncRef");
+    amba_py_decref = (void (*)(PyObject *))amba_dl_sym(amba_py_lib, "Py_DecRef");
+    amba_py_err_occurred = (PyObject * (*)(void)) amba_dl_sym(amba_py_lib, "PyErr_Occurred");
+    amba_py_err_fetch = (void (*)(PyObject **, PyObject **, PyObject **))amba_dl_sym(amba_py_lib, "PyErr_Fetch");
+    amba_py_err_normalize = (void (*)(PyObject **, PyObject **, PyObject **))amba_dl_sym(amba_py_lib, "PyErr_NormalizeException");
+    amba_py_err_clear = (void (*)(void))amba_dl_sym(amba_py_lib, "PyErr_Clear");
 
-    amba_py_none = (PyObject *)dlsym(amba_py_lib, "_Py_NoneStruct");
-    amba_py_true = (PyObject *)dlsym(amba_py_lib, "_Py_TrueStruct");
-    amba_py_false = (PyObject *)dlsym(amba_py_lib, "_Py_FalseStruct");
+    amba_py_none = (PyObject *)amba_dl_sym(amba_py_lib, "_Py_NoneStruct");
+    amba_py_true = (PyObject *)amba_dl_sym(amba_py_lib, "_Py_TrueStruct");
+    amba_py_false = (PyObject *)amba_dl_sym(amba_py_lib, "_Py_FalseStruct");
 
     if (amba_py_initialize == NULL || amba_py_is_initialized == NULL ||
         amba_py_import == NULL || amba_py_getattr == NULL ||
@@ -152,7 +185,7 @@ static void amba_py_load(void) {
         amba_py_err_occurred == NULL || amba_py_err_fetch == NULL ||
         amba_py_err_normalize == NULL || amba_py_err_clear == NULL ||
         amba_py_none == NULL) {
-        dlclose(amba_py_lib);
+        amba_dl_close(amba_py_lib);
         amba_py_lib = NULL;
         amba_py_state = -1;
         return;

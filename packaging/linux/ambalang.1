@@ -1,0 +1,70 @@
+.TH AMBALANG 1 "Ambalang 0.1.26" "Ambalang" "Pandhuan Pangguna"
+.SH NAME
+ambalang \- compiler basa Jawa kanthi backend C lan WGSL
+.SH SYNOPSIS
+.B ambalang
+.I printah
+.RI [ opsi ]
+.SH DESCRIPTION
+.B ambalang
+minangka compiler basa pamrograman Ambalang: basa kanthi inferensi tipe
+statis, borrow checker, lan backend C lan WGSL. Program asil kompilasi
+dijalankan minangka executable native.
+.SH COMMANDS
+.TP
+.B run \fR[\fB--debug\fR] \fIberkas.amb\fR [\fB--\fR] [\fIargumen...\fR]
+Kompilasi banjur lakokake program. Argumen sawise
+.B --
+diterusake menyang program.
+.TP
+.B build \fR[\fB--debug\fR] \fIberkas.amb\fR [\fB-o\fR \fIoutput\fR]
+Gawe executable native.
+.TP
+.B check \fIberkas.amb\fR
+Priksa front-end lan asil C nganggo compiler C.
+.TP
+.B emit-c \fIberkas.amb\fR [\fB-o\fR \fIoutput\fR]
+Tulisen program C mandiri.
+.TP
+.B emit-wgsl \fIberkas.amb\fR [\fB--fungsi\fR \fInama\fR] [\fB-o\fR \fIoutput\fR]
+Tulisen WGSL saka subset numerik.
+.TP
+.B emit-ast \fIberkas.amb\fR
+Dump AST modul utama.
+.TP
+.B repl
+Sesi interaktif.
+.TP
+.B new \fIdirektori\fR
+Gawe proyek anyar.
+.TP
+.B test \fR[\fIpath...\fR]
+Lakokake kabeh berkas
+.BR *_test.amb .
+.TP
+.B doctor
+Priksa lingkungan lan toolchain.
+.TP
+.B version
+Tampilake versi.
+.TP
+.B help
+Tampilake pandhuan.
+.SH ENVIRONMENT
+.TP
+.B CC
+Compiler C sing dipakai kanggo backend native (gawan: \fBcc\fR, utawa \fBgcc\fR ing Windows).
+.TP
+.B AMBALANG_PYTHON_LIB
+Jalur eksplisit menyang shared library CPython kanggo jembatan \fBpy_*\fR.
+.TP
+.B NO_COLOR
+Yen disetel, warna CLI dipateni.
+.SH FILES
+.TP
+.B ~/.local/bin/ambalang
+Panggonan gawan saka \fBinstall.sh\fR.
+.SH EXIT STATUS
+0 yen sukses, 1 yen ana kesalahan, utawa kode metu program sing dijalankan.
+.SH SEE ALSO
+Dokumentasi lengkap ana ing \fBREADME.md\fR ing repositori.
