@@ -1,0 +1,98 @@
+paket std_graph;
+
+// Graf berarah sederhana: objek {titik: [tetangga, ...]}.
+ekspor gawe graf(): objek {
+    balek {};
+}
+
+ekspor gawe tambah_titik(g: objek, t: teks) {
+    nek !ana_kunci(g, t) {
+        g[t] = [];
+    }
+    balek g;
+}
+
+ekspor gawe tambah_sisi(g: objek, a: teks, b: teks) {
+    tambah_titik(g, a);
+    tambah_titik(g, b);
+    dorong(g[a], b);
+    balek g;
+}
+
+ekspor gawe bfs(g: objek, mulai: teks): larik {
+    muwani dilihat = {mulai: iyo};
+    muwani antrian = [mulai];
+    muwani hasil = [];
+    muwani i = 0;
+    muter i < dawa(antrian) {
+        muwani node = antrian[i];
+        i += 1;
+        dorong(hasil, node);
+        kanggo t ing g[node] {
+            nek !ana_kunci(dilihat, t) {
+                dilihat[t] = iyo;
+                dorong(antrian, t);
+            }
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe dfs(g: objek, mulai: teks): larik {
+    muwani hasil = [];
+    muwani dilihat = {};
+    dfs_bantuan(g, mulai, dilihat, hasil);
+    balek hasil;
+}
+
+gawe dfs_bantuan(g, node, dilihat, hasil) {
+    nek ana_kunci(dilihat, node) {
+        balek;
+    }
+    dilihat[node] = iyo;
+    dorong(hasil, node);
+    kanggo t ing g[node] {
+        dfs_bantuan(g, t, dilihat, hasil);
+    }
+}
+
+// Urutan topologis kanthi algoritma Kahn; balek kosong yen ana siklus.
+ekspor gawe urutan_topologis(g: objek): larik {
+    muwani derajat = {};
+    kanggo t ing kunci(g) {
+        derajat[t] = 0;
+    }
+    kanggo t ing kunci(g) {
+        kanggo u ing g[t] {
+            nek !ana_kunci(derajat, u) {
+                derajat[u] = 0;
+            }
+            derajat[u] += 1;
+        }
+    }
+    muwani antrian = [];
+    kanggo t ing kunci(derajat) {
+        nek derajat[t] == 0 {
+            dorong(antrian, t);
+        }
+    }
+    muwani hasil = [];
+    muwani i = 0;
+    muter i < dawa(antrian) {
+        muwani node = antrian[i];
+        i += 1;
+        dorong(hasil, node);
+        nek ana_kunci(g, node) {
+            kanggo u ing g[node] {
+                derajat[u] -= 1;
+                nek derajat[u] == 0 {
+                    dorong(antrian, u);
+                }
+            }
+        }
+    }
+    nek dawa(hasil) != dawa(derajat) {
+        balek [];
+    }
+    balek hasil;
+}

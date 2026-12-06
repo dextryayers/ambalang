@@ -211,6 +211,14 @@ static void amba_fmt_value(char **out, size_t *out_len, AmbaValue v, int depth) 
     case AMBA_PENUNJUK:
         amba_buf_printf(&b, "<penunjuk %p>", v.as.ptr);
         break;
+    case AMBA_PY: {
+        AmbaValue text = amba_py_text_value(v);
+        AmbaString *s = (AmbaString *)text.as.ptr;
+        if (s != NULL) {
+            amba_buf_put(&b, s->data, s->len);
+        }
+        break;
+    }
     default:
         amba_buf_puts(&b, "<nilai>");
         break;
@@ -240,6 +248,9 @@ static void amba_print_value(FILE *f, AmbaValue v) {
 static AmbaValue amba_to_text(AmbaValue v) {
     if (v.kind == AMBA_TEKS) {
         return v;
+    }
+    if (v.kind == AMBA_PY) {
+        return amba_py_text_value(v);
     }
     char *out = NULL;
     size_t len = 0;
@@ -278,6 +289,8 @@ static int amba_truthy(AmbaValue v) {
         AmbaPointer *p = (AmbaPointer *)v.as.ptr;
         return p != NULL && (p->cell != NULL || p->raw != NULL);
     }
+    case AMBA_PY:
+        return amba_py_truthy_value(v);
     default:
         return 0;
     }

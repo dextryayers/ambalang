@@ -1,0 +1,59 @@
+paket std_otomatisasi;
+
+// Pembungkus printah shell kanggo skrip otomatisasi.
+
+ekspor gawe kode(printah: teks): angka {
+    balek jalankan(printah);
+}
+
+ekspor gawe output(printah: teks): teks {
+    balek jalankan_output(printah);
+}
+
+ekspor gawe sukses(printah: teks): logika {
+    balek jalankan(printah) == 0;
+}
+
+ekspor gawe kudu_sukses(printah: teks): teks {
+    muwani asil = output(printah);
+    muwani kode = jalankan(printah);
+    nek kode != 0 {
+        ambyar("printah gagal (" + kode + "): " + printah);
+    }
+    balek asil;
+}
+
+ekspor gawe tulis_skrip(jalur: teks, isi: teks): teks {
+    tulis_berkas(jalur, "#!/bin/sh\n" + isi + "\n");
+    jalankan("chmod +x " + jalur);
+    balek jalur;
+}
+
+// Daftar jeneng berkas ing direktori kanthi seselan tartamtu.
+ekspor gawe golek_berkas(direktori: teks, seselan: teks): larik {
+    muwani hasil = [];
+    muwani daftar = jalankan_output("ls -1 " + direktori);
+    kanggo jeneng ing pecah(daftar, "\n") {
+        muwani bersih = trim(jeneng);
+        nek dawa(bersih) > 0 && pungkasan(bersih, seselan) {
+            dorong(hasil, bersih);
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe gawe_direktori(jalur: teks) {
+    jalankan("mkdir -p " + jalur);
+}
+
+ekspor gawe mbusak(jalur: teks) {
+    jalankan("rm -rf " + jalur);
+}
+
+ekspor gawe lingkungan(jeneng: teks): teks {
+    muwani nilai = env(jeneng);
+    nek nilai == kosong {
+        balek "";
+    }
+    balek nilai as teks;
+}

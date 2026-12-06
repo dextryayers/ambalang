@@ -115,6 +115,9 @@ static AmbaValue *amba_arr_slot(AmbaArray *a, int64_t idx, int for_write) {
 }
 
 static AmbaValue amba_index_get(AmbaValue obj, AmbaValue idx) {
+    if (obj.kind == AMBA_PY) {
+        return amba_py_index_get(obj, idx);
+    }
     if (obj.kind == AMBA_LARIK) {
         AmbaArray *a = (AmbaArray *)obj.as.ptr;
         return *amba_arr_slot(a, amba_as_index(idx, "indeks larik"), 0);
@@ -142,6 +145,9 @@ static AmbaValue amba_index_get(AmbaValue obj, AmbaValue idx) {
 }
 
 static AmbaValue amba_index_set(AmbaValue obj, AmbaValue idx, AmbaValue val) {
+    if (obj.kind == AMBA_PY) {
+        return amba_py_index_set(obj, idx, val);
+    }
     if (obj.kind == AMBA_LARIK) {
         AmbaArray *a = (AmbaArray *)obj.as.ptr;
         *amba_arr_slot(a, amba_as_index(idx, "indeks larik"), 1) = val;
@@ -196,6 +202,9 @@ static AmbaValue amba_object_set(AmbaValue obj, const char *key, size_t klen,
 }
 
 static AmbaValue amba_len(AmbaValue v) {
+    if (v.kind == AMBA_PY) {
+        return amba_int(amba_py_len(v));
+    }
     if (v.kind == AMBA_TEKS) {
         return amba_int((long long)((AmbaString *)v.as.ptr)->len);
     }
@@ -250,6 +259,9 @@ static AmbaValue amba_keys(AmbaValue obj) {
 }
 
 static long long amba_iter_len(AmbaValue v) {
+    if (v.kind == AMBA_PY) {
+        return amba_py_iter_len(v);
+    }
     if (v.kind == AMBA_LARIK) {
         return (long long)((AmbaArray *)v.as.ptr)->len;
     }
@@ -263,6 +275,9 @@ static long long amba_iter_len(AmbaValue v) {
 }
 
 static AmbaValue amba_iter_key(AmbaValue v, long long i) {
+    if (v.kind == AMBA_PY) {
+        return amba_int(i);
+    }
     if (v.kind == AMBA_LARIK || v.kind == AMBA_TEKS) {
         return amba_int(i);
     }
@@ -277,6 +292,9 @@ static AmbaValue amba_iter_key(AmbaValue v, long long i) {
 }
 
 static AmbaValue amba_iter_value(AmbaValue v, long long i) {
+    if (v.kind == AMBA_PY) {
+        return amba_py_iter_value(v, i);
+    }
     if (v.kind == AMBA_LARIK) {
         AmbaArray *a = (AmbaArray *)v.as.ptr;
         if (i < 0 || (size_t)i >= a->len) {
@@ -298,6 +316,9 @@ static AmbaValue amba_iter_value(AmbaValue v, long long i) {
 }
 
 static AmbaValue amba_iter_pair(AmbaValue v, long long i) {
+    if (v.kind == AMBA_PY) {
+        return amba_py_iter_value(v, i);
+    }
     if (v.kind == AMBA_OBJEK) {
         AmbaMap *m = (AmbaMap *)v.as.ptr;
         if (i < 0 || (size_t)i >= m->len) {

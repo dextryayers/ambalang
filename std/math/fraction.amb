@@ -1,0 +1,57 @@
+paket std_fraction;
+
+ekspor gawe anyar(pembilang: angka, panyebut: angka = 1) {
+    nek panyebut == 0 {
+        ambyar("panyebut ora kena nol");
+    }
+    muwani g = gcd(mutlak(pembilang), mutlak(panyebut));
+    muwani tandha = 1;
+    nek panyebut < 0 {
+        tandha = -1;
+    }
+    balek {p: (pembilang / g) * tandha, q: mutlak(panyebut) / g};
+}
+
+ekspor gawe tambah(a, b) {
+    balek anyar(a.p * b.q + b.p * a.q, a.q * b.q);
+}
+
+ekspor gawe kurang(a, b) {
+    balek anyar(a.p * b.q - b.p * a.q, a.q * b.q);
+}
+
+ekspor gawe ping(a, b) {
+    balek anyar(a.p * b.p, a.q * b.q);
+}
+
+ekspor gawe bagi(a, b) {
+    nek b.p == 0 {
+        ambyar("ora kena dibagi pecahan nol");
+    }
+    balek anyar(a.p * b.q, a.q * b.p);
+}
+
+ekspor gawe desimal(a) {
+    balek (a.p as desimal) / (a.q as desimal);
+}
+
+ekspor gawe teks(a): teks {
+    nek a.q == 1 {
+        balek "" + a.p;
+    }
+    balek "" + a.p + "/" + a.q;
+}
+
+gawe gcd(a, b) {
+    muwani x = a;
+    muwani y = b;
+    muter y != 0 {
+        muwani t = y;
+        y = x % y;
+        x = t;
+    }
+    nek x == 0 {
+        balek 1;
+    }
+    balek x;
+}

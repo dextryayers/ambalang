@@ -640,3 +640,15 @@ fn python_bridge_imports_and_calls_real_modules() {
     );
     assert_eq!(out, "1\n{\"x\": 1}\n");
 }
+
+#[test]
+fn python_native_syntax_uses_ambalang_style() {
+    if !libpython_tersedia() {
+        eprintln!("dilewati: libpython ora kasedhiya");
+        return;
+    }
+    let out = ok(
+        "impor_py \"json\" minangka j;\nmuwani d = j.loads(\"{\\\"a\\\": 1}\");\nomong(d[\"a\"]);\nd[\"b\"] = 2;\nomong(j.dumps(d));\n",
+    );
+    assert_eq!(out, "1\n{\"a\": 1, \"b\": 2}\n");
+}

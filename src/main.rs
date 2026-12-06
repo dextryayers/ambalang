@@ -8,7 +8,6 @@ mod lexer;
 mod parser;
 mod program;
 mod pustaka;
-mod pyffi;
 mod types;
 mod wgsl;
 

@@ -82,6 +82,9 @@ static void amba_init_field(AmbaValue inst, const char *name, AmbaValue val) {
 }
 
 static AmbaValue amba_field_get(AmbaValue obj, const char *name, AmbaClass *caller) {
+    if (obj.kind == AMBA_PY) {
+        return amba_py_field_get(obj, name);
+    }
     if (obj.kind == AMBA_OBJEK) {
         AmbaMap *m = (AmbaMap *)obj.as.ptr;
         AmbaValue *slot = amba_map_get(m, name, strlen(name));
@@ -102,6 +105,9 @@ static AmbaValue amba_field_get(AmbaValue obj, const char *name, AmbaClass *call
 
 static AmbaValue amba_field_set(AmbaValue obj, const char *name, AmbaValue val,
                                 AmbaClass *caller) {
+    if (obj.kind == AMBA_PY) {
+        return amba_py_field_set(obj, name, val);
+    }
     if (obj.kind == AMBA_OBJEK) {
         amba_map_set((AmbaMap *)obj.as.ptr, name, strlen(name), val);
         return val;
@@ -181,6 +187,9 @@ static AmbaValue amba_method_call_from(AmbaValue obj, AmbaClass *start, const ch
 
 static AmbaValue amba_method_call(AmbaValue obj, const char *name, int argc,
                                   AmbaValue *argv, AmbaClass *caller) {
+    if (obj.kind == AMBA_PY) {
+        return amba_py_method_call(obj, name, argc, argv);
+    }
     if (obj.kind != AMBA_INSTANCE) {
         amba_throw_text("metode '%s' mung kanggo instance", name);
     }

@@ -151,6 +151,11 @@ static AmbaValue amba_op_bitnot(AmbaValue a) {
 }
 
 static int amba_equal(AmbaValue a, AmbaValue b) {
+    int handled = 0;
+    int py_eq = amba_py_equal(a, b, &handled);
+    if (handled) {
+        return py_eq;
+    }
     if (amba_is_num(a) && amba_is_num(b)) {
         if (a.kind == AMBA_ANGKA && b.kind == AMBA_ANGKA) return a.as.i == b.as.i;
         return amba_number(a, "==") == amba_number(b, "==");

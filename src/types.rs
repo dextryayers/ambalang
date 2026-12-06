@@ -2233,9 +2233,17 @@ impl<'a> Checker<'a> {
             checker.check_arity(name, args.len(), want, span)
         };
         let ty = match name {
-            "py_impor" | "py_eval" => {
+            "jalankan" => {
                 arity(1, self)?;
                 Ty::Angka
+            }
+            "jalankan_output" => {
+                arity(1, self)?;
+                Ty::Teks
+            }
+            "py_impor" | "py_eval" => {
+                arity(1, self)?;
+                Ty::Unknown
             }
             "py_eksekusi" | "py_lepas" => {
                 arity(1, self)?;
@@ -2251,7 +2259,7 @@ impl<'a> Checker<'a> {
             }
             "py_ambil" => {
                 arity(2, self)?;
-                Ty::Angka
+                Ty::Unknown
             }
             "py_panggil" => {
                 arity(3, self)?;
@@ -2264,7 +2272,7 @@ impl<'a> Checker<'a> {
                         ),
                     ));
                 }
-                Ty::Angka
+                Ty::Unknown
             }
             "py_set" => {
                 arity(3, self)?;

@@ -2277,6 +2277,8 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "busak_berkas" => Some("amba_file_busak"),
             "env" => Some("amba_env_jupuk"),
             "ganti_direktori" => Some("amba_env_ganti_direktori"),
+            "jalankan" => Some("amba_sys_jalankan"),
+            "jalankan_output" => Some("amba_sys_jalankan_output"),
             "py_impor" => Some("amba_py_impor"),
             "py_eval" => Some("amba_py_eval"),
             "py_eksekusi" => Some("amba_py_eksekusi"),

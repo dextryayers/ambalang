@@ -1,0 +1,56 @@
+paket std_bitset;
+
+ekspor golongan BitSet {
+    pribadi muwani bita: larik = [];
+
+    umum gawe anyar(n: angka = 0) {
+        muwani i = 0;
+        muter i < n {
+            dorong(iki.bita, ora);
+            i += 1;
+        }
+    }
+
+    umum gawe pasang(i: angka) {
+        iki.akeh(i);
+        iki.bita[i] = iyo;
+        balek iki;
+    }
+
+    umum gawe copot(i: angka) {
+        iki.akeh(i);
+        iki.bita[i] = ora;
+        balek iki;
+    }
+
+    umum gawe ana(i: angka): logika {
+        nek i < 0 || i >= dawa(iki.bita) {
+            balek ora;
+        }
+        balek iki.bita[i];
+    }
+
+    umum gawe cacah(): angka {
+        muwani total = 0;
+        kanggo b ing iki.bita {
+            nek b {
+                total += 1;
+            }
+        }
+        balek total;
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.bita);
+    }
+
+    umum gawe kabeh(): larik {
+        balek iki.bita;
+    }
+
+    pribadi gawe akeh(i: angka) {
+        muter dawa(iki.bita) <= i {
+            dorong(iki.bita, ora);
+        }
+    }
+}

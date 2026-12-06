@@ -36,6 +36,41 @@ static AmbaValue amba_sys_acak(void) {
     return amba_des((double)(amba_rng_next() >> 11) * (1.0 / 9007199254740992.0));
 }
 
+static AmbaValue amba_sys_jalankan(AmbaValue cmd) {
+    AmbaString *s = amba_text_arg(cmd, "jalankan");
+    fflush(NULL);
+    int status = system(s->data);
+    if (status < 0) {
+        amba_throw_text("ora bisa nglakokake printah: %s", s->data);
+    }
+    if (WIFEXITED(status)) {
+        return amba_int(WEXITSTATUS(status));
+    }
+    return amba_int(128 + (WIFSIGNALED(status) ? WTERMSIG(status) : 0));
+}
+
+static AmbaValue amba_sys_jalankan_output(AmbaValue cmd) {
+    AmbaString *s = amba_text_arg(cmd, "jalankan_output");
+    fflush(NULL);
+    FILE *pipe = popen(s->data, "r");
+    if (pipe == NULL) {
+        amba_throw_text("ora bisa nglakokake printah: %s", s->data);
+    }
+    AmbaBuf buf = {0};
+    char chunk[4096];
+    size_t n;
+    while ((n = fread(chunk, 1, sizeof(chunk), pipe)) > 0) {
+        amba_buf_put(&buf, chunk, n);
+    }
+    int status = pclose(pipe);
+    if (status < 0) {
+        amba_throw_text("printah gagal: %s", s->data);
+    }
+    AmbaValue out = amba_buf_to_text(buf.data != NULL ? buf.data : "", buf.len);
+    free(buf.data);
+    return out;
+}
+
 static AmbaValue amba_sys_acak_rentang(AmbaValue min, AmbaValue max) {
     long long lo = amba_integer(min, "acak_rentang");
     long long hi = amba_integer(max, "acak_rentang");

@@ -1,23 +1,15 @@
-use std::collections::HashSet;
-
 use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::lang;
 use crate::lexer::{TokKind, Token};
 
 pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
-    Parser {
-        toks: tokens,
-        pos: 0,
-        py_names: HashSet::new(),
-    }
-    .parse_module()
+    Parser { toks: tokens, pos: 0 }.parse_module()
 }
 
 struct Parser {
     toks: Vec<Token>,
     pos: usize,
-    py_names: HashSet<String>,
 }
 
 impl Parser {
@@ -227,13 +219,11 @@ impl Parser {
             });
         }
 
-        let mut module = ModuleAst {
+        Ok(ModuleAst {
             path: std::path::PathBuf::new(),
             package,
             items,
-        };
-        crate::pyffi::rewrite_module(&mut module, &self.py_names);
-        Ok(module)
+        })
     }
 
     fn parse_import(&mut self) -> Result<Item> {
@@ -764,7 +754,6 @@ impl Parser {
             module.rsplit('.').next().unwrap_or(&module).to_string()
         };
         self.eat(&TokKind::Semicolon);
-        self.py_names.insert(alias.clone());
         let call = Expr {
             kind: ExprKind::Call {
                 callee: Box::new(Expr {
