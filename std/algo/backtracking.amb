@@ -1,0 +1,47 @@
+paket std_backtracking;
+
+// Solusi n-ratu: saben solusi minangka larik kolom kanggo saben baris.
+ekspor gawe ratu(n: angka): larik {
+    muwani out = [];
+    nek n <= 0 {
+        balek out;
+    }
+    ratu_bantu(0, n, [], out);
+    balek out;
+}
+
+ekspor gawe jumlah_ratu(n: angka): angka {
+    balek dawa(ratu(n));
+}
+
+gawe ratu_bantu(baris: angka, n: angka, kolom: larik, out: larik) {
+    nek baris == n {
+        dorong(out, salin(kolom));
+        balek;
+    }
+    coli k ing 0..n {
+        nek aman(kolom, baris, k) {
+            dorong(kolom, k);
+            ratu_bantu(baris + 1, n, kolom, out);
+            buang(kolom);
+        }
+    }
+}
+
+gawe aman(kolom: larik, baris: angka, k: angka): logika {
+    coli r ing 0..dawa(kolom) {
+        muwani c = kolom[r];
+        nek c == k || mutlak(c - k) == baris - r {
+            balek ora;
+        }
+    }
+    balek iyo;
+}
+
+ekspor gawe salin(xs: larik): larik {
+    muwani out = [];
+    coli x ing xs {
+        dorong(out, x);
+    }
+    balek out;
+}

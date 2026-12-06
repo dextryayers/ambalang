@@ -1,0 +1,139 @@
+paket std_html;
+
+// Pembantu scraping HTML: njupuk title, tautan, teks ketok, lan mbuwang
+// blok script/style/komentar. Parser iki prasaja lan sengaja ora ngetrapake
+// DOM lengkap.
+
+ekspor gawe antarane(s: teks, buka: teks, tutup: teks): teks {
+    muwani cilik_s = cilik(s);
+    muwani i = golek(cilik_s, cilik(buka));
+    nek i < 0 {
+        balek "";
+    }
+    i += dawa(buka);
+    muwani j = golek(cilik_s[i..], cilik(tutup));
+    nek j < 0 {
+        balek "";
+    }
+    balek s[i..i + j];
+}
+
+ekspor gawe judul(s: teks): teks {
+    balek trim(resik_entitas(antarane(s, "<title>", "</title>")));
+}
+
+ekspor gawe resik_entitas(s: teks): teks {
+    muwani out = s;
+    out = ganti(out, "&amp;", "&");
+    out = ganti(out, "&lt;", "<");
+    out = ganti(out, "&gt;", ">");
+    out = ganti(out, "&quot;", "\"");
+    out = ganti(out, "&#39;", "'");
+    out = ganti(out, "&apos;", "'");
+    out = ganti(out, "&nbsp;", " ");
+    balek out;
+}
+
+ekspor gawe buang_blok(s: teks, tag: teks): teks {
+    muwani out = "";
+    muwani sisa = s;
+    muwani buka = "<" + tag;
+    muwani tutup = "</" + tag + ">";
+    muter iyo {
+        muwani i = golek(cilik(sisa), buka);
+        nek i < 0 {
+            out += sisa;
+            mandek;
+        }
+        out += sisa[0..i];
+        muwani j = golek(cilik(sisa[i..]), tutup);
+        nek j < 0 {
+            mandek;
+        }
+        muwani pos = i + j + dawa(tutup);
+        sisa = sisa[pos..];
+    }
+    balek out;
+}
+
+ekspor gawe buang_komentar(s: teks): teks {
+    muwani out = "";
+    muwani sisa = s;
+    muter iyo {
+        muwani i = golek(sisa, "<!--");
+        nek i < 0 {
+            out += sisa;
+            mandek;
+        }
+        out += sisa[0..i];
+        muwani j = golek(sisa[i..], "-->");
+        nek j < 0 {
+            mandek;
+        }
+        sisa = sisa[i + j + 3..];
+    }
+    balek out;
+}
+
+ekspor gawe teks_ketok(s: teks): teks {
+    muwani resik = buang_komentar(buang_blok(buang_blok(s, "script"), "style"));
+    muwani tanpa_tag = "";
+    muwani ing_tag = ora;
+    coli c ing resik {
+        nek c == "<" {
+            ing_tag = iyo;
+        }
+        nek c == ">" {
+            ing_tag = ora;
+            skip;
+        }
+        nek !ing_tag {
+            tanpa_tag += c;
+        }
+    }
+
+    muwani out = "";
+    muwani spasi = ora;
+    coli c ing tanpa_tag {
+        nek c == " " || c == "\n" || c == "\r" || c == "\t" {
+            nek !spasi {
+                out += " ";
+                spasi = iyo;
+            }
+        } nekora {
+            out += c;
+            spasi = ora;
+        }
+    }
+    balek trim(resik_entitas(out));
+}
+
+ekspor gawe pranala(s: teks): larik {
+    muwani out = [];
+    muwani sisa = s;
+    muter iyo {
+        muwani i = golek(sisa, "href=");
+        nek i < 0 {
+            mandek;
+        }
+        sisa = sisa[i + 5..];
+        nek dawa(sisa) == 0 {
+            mandek;
+        }
+        muwani kutip = sisa[0..1];
+        nek kutip != "\"" && kutip != "'" {
+            skip;
+        }
+        sisa = sisa[1..];
+        muwani j = golek(sisa, kutip);
+        nek j < 0 {
+            mandek;
+        }
+        muwani url = resik_entitas(sisa[0..j]);
+        nek dawa(url) > 0 && !(url ing out) {
+            dorong(out, url);
+        }
+        sisa = sisa[j + 1..];
+    }
+    balek out;
+}

@@ -1,0 +1,163 @@
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+fn run(source: &str) -> (bool, String, String) {
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("ambalang-std-{}-{}", std::process::id(), n));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let path = dir.join("program.amb");
+    std::fs::write(&path, source).expect("tulis sumber");
+    let out = Command::new(env!("CARGO_BIN_EXE_ambalang"))
+        .arg("run")
+        .arg(&path)
+        .output()
+        .expect("jalankan ambalang");
+    let _ = std::fs::remove_dir_all(&dir);
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    )
+}
+
+fn assert_run(source: &str) -> String {
+    let (ok, stdout, stderr) = run(source);
+    assert!(ok, "program gagal:\n{stderr}");
+    stdout
+}
+
+#[test]
+fn collections_math_and_combinatorics() {
+    let out = assert_run(
+        r#"gawe "std/collections/deque.amb" minangka dq;
+gawe "std/collections/bst.amb" minangka bst;
+gawe "std/collections/bloom.amb" minangka bl;
+gawe "std/math/bigint.amb" minangka bi;
+gawe "std/math/kombinatorik.amb" minangka kb;
+
+muwani d = anyar dq.Deque();
+d.dorong_mburi(1);
+d.dorong_mburi(2);
+d.dorong_ngarep(0);
+omong("deque=" + gabung(d.dadi_larik(), ","));
+omong("deque_jupuk=" + d.jupuk_ngarep() + "," + d.jupuk_mburi() + " sisa=" + gabung(d.dadi_larik(), ","));
+
+muwani b = anyar bst.BST();
+coli n ing [5, 3, 8, 1, 4, 9, 2] { b.lebokake(n); }
+omong("bst=" + gabung(b.urut(), ","));
+omong("bst_meta=" + b.dawa() + ":" + b.dhuwur() + ":" + (b.ngemot(4) as teks) + ":" + (b.ngemot(7) as teks));
+
+muwani f = anyar bl.Bloom(256, 3);
+f.tambah("apel");
+f.tambah("jeruk");
+omong("bloom=" + (f.isi("apel") as teks) + "," + (f.isi("jeruk") as teks) + "," + (f.isi("anggur") as teks));
+
+muwani a = bi.saka_teks("12345678901234567890");
+muwani c = bi.saka_teks("98765432109876543210");
+omong("bigint_tambah=" + bi.menyang_teks(bi.tambah(a, c)));
+omong("bigint_kali=" + bi.menyang_teks(bi.kali(bi.saka_teks("999999999"), bi.saka_teks("999999999"))));
+omong("bigint_bandhing=" + bi.bandhingake(a, c));
+omong("kombinatorik=" + kb.binomial(5, 2) + ":" + kb.permutasi(5, 2) + ":" + dawa(kb.kombinasi_larik([1, 2, 3, 4], 2)) + ":" + dawa(kb.permutasi_larik([1, 2, 3])));
+"#,
+    );
+    for want in [
+        "deque=0,1,2",
+        "deque_jupuk=0,2 sisa=1",
+        "bst=1,2,3,4,5,8,9",
+        "bst_meta=7:4:iyo:ora",
+        "bloom=iyo,iyo,ora",
+        "bigint_tambah=111111111011111111100",
+        "bigint_kali=999999998000000001",
+        "bigint_bandhing=-1",
+        "kombinatorik=10:20:6:6",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}
+
+#[test]
+fn encoding_data_and_html() {
+    let out = assert_run(
+        r#"gawe "std/encoding/base58.amb" minangka b58;
+gawe "std/data/ini.amb" minangka ini;
+gawe "std/net/html.amb" minangka html;
+gawe "std/net/http.amb" minangka http;
+
+muwani bytes = [0, 0, 1, 2, 3, 255];
+muwani enc = b58.encode(bytes);
+omong("base58=" + enc);
+omong("base58_balik=" + gabung(b58.decode(enc), ","));
+
+muwani cfg = ini.parse("[umum]\njeneng = Amba\n\n[db]\nport = 5432\n");
+omong("ini=" + cfg["umum"]["jeneng"] + ":" + ini.jupuk(cfg, "db", "port") + ":" + (ini.jupuk(cfg, "db", "user", "gawan") as teks));
+
+muwani kaca = "<html><head><title>Halo &amp; Dunia</title><style>x{}</style></head><body><a href='https://a.test/x'>A</a><a href=\"https://b.test/y\">B</a><p>teks <b>ketok</b></p></body></html>";
+omong("html=" + html.judul(kaca) + "|" + dawa(html.pranala(kaca)) + "|" + html.teks_ketok(kaca));
+omong("html_pranala=" + gabung(html.pranala(kaca), " "));
+omong("kutip=" + http.kutip_shell("a'b c"));
+"#,
+    );
+    for want in [
+        "base58=112VfYr",
+        "base58_balik=0,0,1,2,3,255",
+        "ini=Amba:5432:gawan",
+        "html=Halo & Dunia|2|Halo & DuniaABteks ketok",
+        "html_pranala=https://a.test/x https://b.test/y",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+    assert!(out.contains("kutip='a'\\''b c'"), "kutipan shell salah:\n{out}");
+}
+
+#[test]
+fn algorithms_backtracking_and_bits() {
+    let out = assert_run(
+        r#"gawe "std/algo/dijkstra.amb" minangka dj;
+gawe "std/algo/backtracking.amb" minangka bt;
+gawe "std/algo/bit.amb" minangka bit;
+
+muwani g = {a: {b: 2, c: 5}, b: {c: 1, d: 4}, c: {d: 1}};
+muwani j = dj.jarak(g, "a");
+omong("dijkstra=" + j["a"] + "," + j["b"] + "," + j["c"] + "," + j["d"]);
+omong("ratu=" + bt.jumlah_ratu(4) + "," + bt.jumlah_ratu(6));
+omong("bit=" + bit.cacah_bit(123) + "," + bit.pasang(0, 3) + "," + (bit.gagas(8, 3) as teks) + "," + bit.daya_loro_ndhuwur(9) + "," + (bit.iku_daya_loro(16) as teks));
+"#,
+    );
+    for want in ["dijkstra=0,2,3,4", "ratu=2,4", "bit=6,8,iyo,16,iyo"] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}
+
+#[test]
+fn io_buffer_tempfile_and_terminal() {
+    let out = assert_run(
+        r#"gawe "std/io/buffer.amb" minangka buf;
+gawe "std/io/tempfile.amb" minangka tmp;
+gawe "std/system/terminal.amb" minangka term;
+
+muwani b = anyar buf.Buffer();
+b.tambah("ha").tambah("lo").tambah(3);
+omong("buffer=" + b.teks() + ":" + b.dawa());
+b.kosongake();
+omong("buffer_kosong=" + b.dawa());
+
+muwani f = tmp.tulis_sauntara("isi sauntara", "tes");
+omong("temp=" + (ana_berkas(f) as teks) + ":" + waca_berkas(f));
+omong("temp_resik=" + (tmp.resik(f) as teks) + ":" + (ana_berkas(f) as teks));
+
+omong("warna=" + (term.abang("ABANG") == "\x1b[31mABANG\x1b[0m" as teks));
+"#,
+    );
+    for want in [
+        "buffer=halo3:5",
+        "buffer_kosong=0",
+        "temp=iyo:isi sauntara",
+        "temp_resik=iyo:ora",
+        "warna=iyo",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}

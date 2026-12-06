@@ -1,0 +1,37 @@
+paket std_buffer;
+
+// Pengumpul teks: gabungake potongan tanpa konkatenasi kuadratik.
+ekspor golongan Buffer {
+    pribadi muwani potongan: larik = [];
+    pribadi muwani cacah: angka = 0;
+
+    umum gawe anyar() {
+    }
+
+    umum gawe tambah(x) {
+        muwani t = "" + x;
+        dorong(iki.potongan, t);
+        iki.cacah += dawa(t);
+        balek iki;
+    }
+
+    umum gawe tambah_baris(x) {
+        iki.tambah(x);
+        iki.tambah("\n");
+        balek iki;
+    }
+
+    umum gawe teks(): teks {
+        balek gabung(iki.potongan, "");
+    }
+
+    umum gawe dawa(): angka {
+        balek iki.cacah;
+    }
+
+    umum gawe kosongake() {
+        iki.potongan = [];
+        iki.cacah = 0;
+        balek iki;
+    }
+}

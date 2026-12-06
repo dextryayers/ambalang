@@ -1,0 +1,48 @@
+paket std_dijkstra;
+
+// Graf minangka objek: {simpul: {tetangga: bobot}}.
+ekspor saklek TANPA_WATES = 999999999999;
+
+ekspor gawe jarak(graf: objek, sumber: teks): objek {
+    muwani asil = {};
+    muwani dilihat = {};
+    coli v ing kunci(graf) {
+        asil[v] = TANPA_WATES;
+        dilihat[v] = ora;
+    }
+    nek !(sumber ing asil) {
+        asil[sumber] = TANPA_WATES;
+        dilihat[sumber] = ora;
+    }
+    asil[sumber] = 0;
+
+    muter iyo {
+        muwani paling = "";
+        muwani paling_nilai = TANPA_WATES;
+        coli v ing kunci(asil) {
+            nek !dilihat[v] && asil[v] < paling_nilai {
+                paling_nilai = asil[v];
+                paling = v;
+            }
+        }
+        nek paling == "" || paling_nilai == TANPA_WATES {
+            mandek;
+        }
+        dilihat[paling] = iyo;
+        nek !(paling ing graf) {
+            skip;
+        }
+        muwani tetangga = graf[paling];
+        coli t ing kunci(tetangga) {
+            muwani kandidat = asil[paling] + tetangga[t];
+            nek !(t ing asil) {
+                asil[t] = TANPA_WATES;
+                dilihat[t] = ora;
+            }
+            nek kandidat < asil[t] {
+                asil[t] = kandidat;
+            }
+        }
+    }
+    balek asil;
+}

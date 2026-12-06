@@ -8,12 +8,12 @@
 //   ambalang run conto/05_scraping.amb -- kaca.html --json
 //
 // Sumber bisa URL http(s) utawa path berkas HTML lokal. URL dijupuk nganggo
-// `curl` liwat jalankan_output().
+// `curl` liwat jalankan_output(). Parsing ana ing std/net/html.amb.
 
 gawe "std/json.amb" minangka json;
+gawe "std/net/html.amb" minangka html;
 
 gawe kutip_shell(s: teks): teks {
-    // Bungkus siji argumen shell kanthi aman.
     balek "'" + ganti(s, "'", "'\\''") + "'";
 }
 
@@ -28,138 +28,11 @@ gawe jupuk_html(sumber: teks): teks {
     balek waca_berkas(sumber);
 }
 
-// Isi antarane rong penanda, ora peduli gedhe/cilik huruf.
-gawe antarane(s: teks, buka: teks, tutup: teks): teks {
-    muwani cilik_s = cilik(s);
-    muwani i = golek(cilik_s, cilik(buka));
-    nek i < 0 {
-        balek "";
+gawe pethik(s: teks, maks: angka): teks {
+    nek dawa(s) <= maks {
+        balek s;
     }
-    i += dawa(buka);
-    muwani j = golek(cilik_s[i..], cilik(tutup));
-    nek j < 0 {
-        balek "";
-    }
-    balek s[i..i + j];
-}
-
-gawe resik_entitas(s: teks): teks {
-    muwani out = s;
-    out = ganti(out, "&amp;", "&");
-    out = ganti(out, "&lt;", "<");
-    out = ganti(out, "&gt;", ">");
-    out = ganti(out, "&quot;", "\"");
-    out = ganti(out, "&#39;", "'");
-    out = ganti(out, "&apos;", "'");
-    out = ganti(out, "&nbsp;", " ");
-    balek out;
-}
-
-// Buang blok <tag>...</tag> (script, style, lsp).
-gawe buang_blok(s: teks, tag: teks): teks {
-    muwani out = "";
-    muwani sisa = s;
-    muwani buka = "<" + tag;
-    muwani tutup = "</" + tag + ">";
-    muter iyo {
-        muwani i = golek(cilik(sisa), buka);
-        nek i < 0 {
-            out += sisa;
-            mandek;
-        }
-        out += sisa[0..i];
-        muwani j = golek(cilik(sisa[i..]), tutup);
-        nek j < 0 {
-            mandek;
-        }
-        muwani pos = i + j + dawa(tutup);
-        sisa = sisa[pos..];
-    }
-    balek out;
-}
-
-gawe buang_komentar(s: teks): teks {
-    muwani out = "";
-    muwani sisa = s;
-    muter iyo {
-        muwani i = golek(sisa, "<!--");
-        nek i < 0 {
-            out += sisa;
-            mandek;
-        }
-        out += sisa[0..i];
-        muwani j = golek(sisa[i..], "-->");
-        nek j < 0 {
-            mandek;
-        }
-        sisa = sisa[i + j + 3..];
-    }
-    balek out;
-}
-
-// Buang tag HTML lan normalisasi spasi.
-gawe teks_ketok(s: teks): teks {
-    muwani resik = buang_komentar(buang_blok(buang_blok(s, "script"), "style"));
-    muwani tanpa_tag = "";
-    muwani ing_tag = ora;
-    coli c ing resik {
-        nek c == "<" {
-            ing_tag = iyo;
-        }
-        nek c == ">" {
-            ing_tag = ora;
-            skip;
-        }
-        nek !ing_tag {
-            tanpa_tag += c;
-        }
-    }
-
-    muwani out = "";
-    muwani spasi = ora;
-    coli c ing tanpa_tag {
-        nek c == " " || c == "\n" || c == "\r" || c == "\t" {
-            nek !spasi {
-                out += " ";
-                spasi = iyo;
-            }
-        } nekora {
-            out += c;
-            spasi = ora;
-        }
-    }
-    balek trim(resik_entitas(out));
-}
-
-// Kumpulake kabeh href sing dikutip (tunggal utawa dobel).
-gawe pranala(s: teks): larik {
-    muwani out: larik = [];
-    muwani sisa = s;
-    muter iyo {
-        muwani i = golek(sisa, "href=");
-        nek i < 0 {
-            mandek;
-        }
-        sisa = sisa[i + 5..];
-        nek dawa(sisa) == 0 {
-            mandek;
-        }
-        muwani kutip = sisa[0..1];
-        nek kutip != "\"" && kutip != "'" {
-            skip;
-        }
-        sisa = sisa[1..];
-        muwani j = golek(sisa, kutip);
-        nek j < 0 {
-            mandek;
-        }
-        muwani url = resik_entitas(sisa[0..j]);
-        nek dawa(url) > 0 && !(url ing out) {
-            dorong(out, url);
-        }
-        sisa = sisa[j + 1..];
-    }
-    balek out;
+    balek s[0..maks] + "...";
 }
 
 gawe main() {
@@ -171,10 +44,10 @@ gawe main() {
 
     muwani sumber = args[0];
     coba {
-        muwani html = jupuk_html(sumber);
-        muwani judul = trim(resik_entitas(antarane(html, "<title>", "</title>")));
-        muwani prn = pranala(html);
-        muwani teks = teks_ketok(html);
+        muwani isi = jupuk_html(sumber);
+        muwani judul = html.judul(isi);
+        muwani prn = html.pranala(isi);
+        muwani teks = html.teks_ketok(isi);
 
         nek "--pranala" ing args {
             coli p ing prn {
@@ -209,13 +82,6 @@ gawe main() {
     } tangkep e {
         raimu("gagal: " + e);
     }
-}
-
-gawe pethik(s: teks, maks: angka): teks {
-    nek dawa(s) <= maks {
-        balek s;
-    }
-    balek s[0..maks] + "...";
 }
 
 main();

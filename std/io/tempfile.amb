@@ -1,0 +1,32 @@
+paket std_tempfile;
+
+// Berkas sauntara portabel: TMPDIR/TEMP/TMP, banjur /tmp.
+
+ekspor gawe direktori_sauntara(): teks {
+    muwani dir = env("TMPDIR");
+    nek dir == kosong {
+        dir = env("TEMP");
+    }
+    nek dir == kosong {
+        dir = env("TMP");
+    }
+    nek dir == kosong {
+        dir = "/tmp";
+    }
+    balek trim(dir);
+}
+
+ekspor gawe path_sauntara(jeneng: teks = "ambalang"): teks {
+    muwani unik = wektu_mili() as teks;
+    balek direktori_sauntara() + "/" + jeneng + "-" + unik + "-" + acak_rentang(1000, 10000);
+}
+
+ekspor gawe tulis_sauntara(isi: teks, jeneng: teks = "ambalang"): teks {
+    muwani path = path_sauntara(jeneng);
+    tulis_berkas(path, isi);
+    balek path;
+}
+
+ekspor gawe resik(path: teks): logika {
+    balek busak_berkas(path);
+}

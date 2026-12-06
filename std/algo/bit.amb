@@ -1,0 +1,42 @@
+paket std_bit;
+
+ekspor gawe cacah_bit(n: angka): angka {
+    muwani x = n;
+    muwani cacah = 0;
+    muter x != 0 {
+        cacah += x & 1;
+        x = x >> 1;
+    }
+    balek cacah;
+}
+
+ekspor gawe pasang(n: angka, pos: angka): angka {
+    balek n | (1 << pos);
+}
+
+ekspor gawe copot(n: angka, pos: angka): angka {
+    balek n & ~(1 << pos);
+}
+
+ekspor gawe walik(n: angka, pos: angka): angka {
+    balek n ^ (1 << pos);
+}
+
+ekspor gawe gagas(n: angka, pos: angka): logika {
+    balek (n & (1 << pos)) != 0;
+}
+
+ekspor gawe iku_daya_loro(n: angka): logika {
+    balek n > 0 && (n & (n - 1)) == 0;
+}
+
+ekspor gawe daya_loro_ndhuwur(n: angka): angka {
+    nek n <= 1 {
+        balek 1;
+    }
+    muwani x = 1;
+    muter x < n {
+        x = x << 1;
+    }
+    balek x;
+}

@@ -1,0 +1,21 @@
+paket std_http;
+
+// Klien HTTP tipis liwat `curl`. Ora ana dependensi jaringan ing runtime;
+// curl kasedhiya ing Linux, macOS, lan Windows 10+.
+
+ekspor gawe kutip_shell(s: teks): teks {
+    balek "'" + ganti(s, "'", "'\\''") + "'";
+}
+
+ekspor gawe jupuk(url: teks): teks {
+    muwani isi = jalankan_output("curl -fsSL --max-time 20 " + kutip_shell(url));
+    nek trim(isi) == "" {
+        ambyar("HTTP: ora entuk isi saka " + url);
+    }
+    balek isi;
+}
+
+ekspor gawe jupuk_menyang(url: teks, path: teks) {
+    tulis_berkas(path, jupuk(url));
+    balek path;
+}

@@ -1,0 +1,56 @@
+paket std_ini;
+
+// Parser INI: bagean -> kunci -> nilai. Baris tanpa bagean mlebu "gawan".
+ekspor gawe parse(teks: teks): objek {
+    muwani hasil = {};
+    muwani bagean = "gawan";
+    hasil[bagean] = {};
+    coli baris ing pecah(teks, "\n") {
+        muwani b = trim(baris);
+        nek b == "" || wiwiti(b, ";") || wiwiti(b, "#") {
+            skip;
+        }
+        nek wiwiti(b, "[") && pungkasan(b, "]") {
+            bagean = trim(b[1..dawa(b) - 1]);
+            nek !(bagean ing hasil) {
+                hasil[bagean] = {};
+            }
+            skip;
+        }
+        muwani i = golek(b, "=");
+        nek i < 0 {
+            skip;
+        }
+        muwani k = trim(b[0..i]);
+        muwani v = trim(b[i + 1..]);
+        nek k != "" {
+            hasil[bagean][k] = v;
+        }
+    }
+    balek hasil;
+}
+
+ekspor gawe jupuk(data: objek, bagean: teks, kunci: teks, gawan = kosong) {
+    nek !(bagean ing data) {
+        balek gawan;
+    }
+    muwani b = data[bagean];
+    nek !(kunci ing b) {
+        balek gawan;
+    }
+    balek b[kunci];
+}
+
+ekspor gawe stringify(data: objek): teks {
+    muwani out = "";
+    coli bagean ing kunci(data) {
+        muwani isi = data[bagean];
+        nek bagean != "gawan" {
+            out += "[" + bagean + "]\n";
+        }
+        coli k ing kunci(isi) {
+            out += k + " = " + isi[k] + "\n";
+        }
+    }
+    balek out;
+}

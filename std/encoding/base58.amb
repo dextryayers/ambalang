@@ -1,0 +1,74 @@
+paket std_base58;
+
+// Base58 (alfabet Bitcoin). Digunakake kanggo alamat lan ID cekak tanpa
+// karakter sing gampang bingung (0, O, I, l).
+ekspor saklek ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+ekspor gawe encode(bytes: larik): teks {
+    muwani digit = [];
+    coli b ing bytes {
+        muwani carry = b as angka;
+        coli i ing 0..dawa(digit) {
+            muwani nilai = digit[i] * 256 + carry;
+            digit[i] = nilai % 58;
+            carry = nilai / 58;
+        }
+        muter carry > 0 {
+            dorong(digit, carry % 58);
+            carry = carry / 58;
+        }
+    }
+
+    muwani nol = 0;
+    muter nol < dawa(bytes) && (bytes[nol] as angka) == 0 {
+        nol += 1;
+    }
+    muwani out = "";
+    muter nol > 0 {
+        out += "1";
+        nol -= 1;
+    }
+    muwani i = dawa(digit) - 1;
+    muter i >= 0 {
+        muwani d = digit[i];
+        out += ALPHABET[d..d + 1];
+        i -= 1;
+    }
+    balek out;
+}
+
+ekspor gawe decode(s: teks): larik {
+    muwani out = [];
+    coli c ing s {
+        muwani pos = golek(ALPHABET, c);
+        nek pos < 0 {
+            ambyar("Base58: karakter ora valid: " + c);
+        }
+        muwani carry = pos;
+        coli i ing 0..dawa(out) {
+            muwani nilai = out[i] * 58 + carry;
+            out[i] = nilai % 256;
+            carry = nilai / 256;
+        }
+        muter carry > 0 {
+            dorong(out, carry % 256);
+            carry = carry / 256;
+        }
+    }
+
+    muwani nol = 0;
+    muter nol < dawa(s) && s[nol..nol + 1] == "1" {
+        nol += 1;
+    }
+    muwani hasil = [];
+    muter nol > 0 {
+        dorong(hasil, 0);
+        nol -= 1;
+    }
+    muwani i = dawa(out) - 1;
+    muter i >= 0 {
+        dorong(hasil, out[i]);
+        i -= 1;
+    }
+    balek hasil;
+}

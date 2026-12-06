@@ -1,0 +1,37 @@
+paket std_terminal;
+
+// Werna ANSI kanggo CLI. NO_COLOR lan TERM=dumb dihormati.
+
+ekspor gawe ndhukung_warna(): logika {
+    nek env("NO_COLOR") != kosong {
+        balek ora;
+    }
+    nek env("TERM") == "dumb" {
+        balek ora;
+    }
+    balek iyo;
+}
+
+ekspor gawe warna(kode: angka, t: teks): teks {
+    balek "\x1b[" + kode + "m" + t + "\x1b[0m";
+}
+
+ekspor gawe abang(t: teks): teks {
+    balek warna(31, t);
+}
+
+ekspor gawe ijo(t: teks): teks {
+    balek warna(32, t);
+}
+
+ekspor gawe kuning(t: teks): teks {
+    balek warna(33, t);
+}
+
+ekspor gawe biru(t: teks): teks {
+    balek warna(34, t);
+}
+
+ekspor gawe kandel(t: teks): teks {
+    balek warna(1, t);
+}
