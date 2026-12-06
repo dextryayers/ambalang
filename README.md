@@ -26,6 +26,13 @@
 > suitable for language experiments, compiler research, tooling, and small
 > programs. It is not yet production-ready for large applications.
 
+> **Disclaimer:** Ambalang is a hobby project ("projek gabut") built for fun,
+> learning, and experimentation. It is not a commercial product and is not
+> affiliated with any institution. It contains no vulgar, sexual,
+> pornographic, or hateful material, and none is welcome in the project, its
+> documentation, or its community. The goal is to build something pleasant and
+> useful, not something ugly or harmful. Be kind to other contributors.
+
 ## Why Ambalang?
 
 Ambalang explores a simple question: can a language feel culturally distinct
@@ -390,37 +397,67 @@ Only words required by the grammar are reserved.
 
 ### 6. Integer literals
 
-Decimal digits:
+Decimal digits, hexadecimal `0x`, or binary `0b`, with optional `_`
+separators:
 
 ```amb
 muwani umur = 20
-muwani gedhe = 1234567890
+muwani gedhe = 1_234_567_890
+muwani hex = 0xFF_00
+muwani biner = 0b1010_0110
 ```
+
+Integers are signed 64-bit values. A literal outside that range is a compile
+error.
 
 ### 7. Decimal literals
 
-Digits with a decimal point:
+A decimal point (only when followed by a digit) and/or an exponent:
 
 ```amb
 muwani pi = 3.14
 muwani setengah = 0.5
+muwani yuta = 1e6
+muwani cilik = 2.5e-2
+muwani longgar = 1_000.25
 ```
+
+`1..2` is a range, not a malformed decimal, because the dot is only part of a
+number when a digit follows it.
 
 ### 8. Text literals
 
-Both quote styles are accepted:
+Both quote styles are accepted and behave the same:
 
 ```amb
 muwani a = "teks"
 muwani b = 'teks uga'
 ```
 
-Escapes include `\n`, `\r`, `\t`, `\\`, `\"`, `\'`, `\$`, and `\xNN`:
+Complete escape set:
+
+| Escape | Meaning |
+| --- | --- |
+| `\n` | newline |
+| `\r` | carriage return |
+| `\t` | tab |
+| `\b` | backspace |
+| `\f` | form feed |
+| `\0` | NUL |
+| `\\` | backslash |
+| `\'` | single quote |
+| `\"` | double quote |
+| `\$` | literal dollar sign |
+| `\xNN` | code point U+00NN from exactly two hex digits |
+| `\u{...}` | Unicode code point from 1-6 hex digits |
 
 ```amb
 omong("baris siji\nbaris loro")
 omong("\x1b[31mabang\x1b[0m")
+omong("\u{2764} ambalang")
 ```
+
+An unknown escape is a compile error.
 
 ### 9. Text interpolation
 
@@ -973,6 +1010,201 @@ omong(x)
 
 `baku` permits raw-pointer creation, dereference, write, and free. It does not
 disable type checking or borrow checking.
+
+
+### 55. Type annotation syntax
+
+Annotations appear after `:` in bindings, parameters, return types, and class
+fields:
+
+```amb
+muwani x: angka = 1
+gawe f(a: teks, b: larik = []): logika { balek iyo }
+golongan K { umum muwani n: angka = 0 }
+```
+
+A type is one of the built-in names (`angka`, `desimal`, `teks`, `logika`,
+`larik`, `objek`, `kosong`, `janji`, `penunjuk`, `pinjaman`), a class name, an
+enum name, or a type alias. Arrays use the bare `larik` type; there is no
+generic annotation syntax such as `larik<teks>`. Unannotated parameters are the
+gradual `Unknown` type.
+
+### 56. Pattern grammar
+
+```text
+pola        := literal | "kosong" | jeneng | larik | objek | enum | pola "nek" ekspresi
+larik       := "[" pola ("," pola)* "]"
+objek       := "{" jeneng ":" pola ("," jeneng ":" pola)* "}"
+enum        := Jeneng "." Varian
+arm         := "nalika" pola ("," pola)* blok
+default     := "nekora" blok
+```
+
+Examples:
+
+```amb
+cocok x {
+    nalika [a, b] { omong(a + b) }
+    nalika {jeneng: j} { omong(j) }
+    nalika Warna.Ijo { omong("ijo") }
+    nalika n nek n > 10 { omong("gedhe") }
+    nalika n { omong("liya: " + n) }
+    nekora { omong("ora cocog") }
+}
+```
+
+A binding pattern may not be combined with comma-separated alternatives in the
+same arm.
+
+### 57. Module item grammar
+
+```text
+modul       := "paket" jeneng item*
+item        := "ekspor" deklarasi | deklarasi | statement
+deklarasi   := impor | fungsi | kelas | pilihan | tipe
+impor       := ("gawe" | "impor") teks ("minangka" jeneng)?
+             | "rodok" jeneng ("minangka" jeneng)?
+fungsi      := "barengan"? "gawe" jeneng "(" param* ")" (":" tipe)? blok
+             | "barengan"? "gawe" jeneng "(" param* ")" (":" tipe)? ";"
+kelas       := "golongan" jeneng ("warisan" jeneng)? "{" anggota* "}"
+pilihan     := "pilihan" jeneng "{" varian ("," varian)* ","? "}"
+tipe        := "tipe" jeneng "=" tipe
+param       := "..."? jeneng (":" tipe)? ("=" ekspresi)?
+```
+
+### 58. Statement grammar summary
+
+Every statement may be followed by an optional `;`.
+
+| Statement | Form |
+| --- | --- |
+| Expression | `ekspresi` |
+| Block | `{ statement* }` |
+| Mutable binding | `muwani jeneng (: tipe)? = ekspresi` |
+| Immutable binding | `saklek jeneng (: tipe)? = ekspresi` |
+| Short binding | `jeneng := ekspresi` |
+| Assignment | `lvalue (= += -= *= /= %=) ekspresi` |
+| Conditional | `nek ekspresi blok (lekora ekspresi blok)* (nekora blok)?` |
+| While | `muter ekspresi blok` |
+| Do-until | `nganti ekspresi blok` |
+| For-each | `coli (jeneng ",")? jeneng ing ekspresi blok` |
+| Label | `jeneng ":" statement loop` |
+| Break/continue | `mandek` / `skip` (`ing` jeneng)? |
+| Return | `balek ekspresi?` |
+| Fire-and-forget | `gas ekspresi` |
+| Exit | `wis ekspresi?` |
+| Match | `cocok ekspresi "{" arm* default? "}"` |
+| Try | `coba blok ("tangkep" jeneng blok)? ("akhir" blok)?` |
+| Throw | `ambyar ekspresi` |
+| Fatal | `mumet ekspresi` |
+| Raw block | `baku blok` |
+
+### 59. Expression grammar summary
+
+Precedence is defined in section 18. Primary forms:
+
+```text
+ekspresi := assignment
+primary  := angka | desimal | teks | "iyo" | "ora" | "kosong"
+          | jeneng | "(" ekspresi ")"
+          | "[" (ekspresi ("," ekspresi)*)? "]"
+          | "{" (jeneng ":" ekspresi ("," ...)*)? "}"
+          | "anyar" Jeneng "(" argumen* ")"
+          | "opo"/"enteni"/"janji"/"alamat"/"referensi"/"pinjam" "muwani"? ekspresi
+          | "-"/"+"/"!"/"~" ekspresi
+          | ekspresi "(" argumen* ")"
+          | ekspresi "." jeneng
+          | ekspresi "[" ekspresi (".." ekspresi?)? "]"
+```
+
+An argument is positional or named:
+
+```text
+argumen := ekspresi | jeneng ":" ekspresi
+```
+
+### 60. Class member grammar
+
+```text
+anggota := akses? "muwani"/"saklek" jeneng (":" tipe)? ("=" ekspresi)?
+         | akses? "barengan"? "gawe" "anyar" "(" param* ")" blok
+         | akses? "barengan"? "gawe" jeneng "(" param* ")" (":" tipe)? blok
+akses   := "umum" | "pribadi" | "terlindungi"
+```
+
+Inside methods, `iki` refers to the instance and `turunan(...)` calls the
+parent constructor or method.
+
+### 61. Module resolution rules
+
+- A path is resolved relative to the importing file.
+- A missing extension defaults to `.amb`.
+- When both `foo.sirah` and `foo.amb` exist, importing `"foo"` prefers the
+  header.
+- Imports beginning with `std/` resolve against the embedded registry even
+  when the working directory is elsewhere.
+- Import cycles are rejected.
+- Duplicate package names are rejected.
+- `minangka` chooses a local alias; without it the module's package name is
+  used.
+
+### 62. Operator semantics
+
+| Operator | Operands | Result |
+| --- | --- | --- |
+| `+` | number + number | numeric sum |
+| `+` | text with anything | text concatenation |
+| `+` | array + array | new concatenated array |
+| `-` `*` `/` `%` `**` | numbers | numeric result; integer `/` truncates (`7 / 2 == 3`); division or modulo by zero raises a runtime error |
+| `==` `!=` | any comparable values | equality; arrays/objects compare deeply |
+| `<` `<=` `>` `>=` | numbers or text | ordered comparison |
+| `&&` `\|\|` `!` | logical | boolean logic |
+| `&` `\|` `^` `<<` `>>` `~` | integers | bitwise operations |
+| `ing` | value, array/text/object | membership test |
+| `..` `..=` | numbers | range materialized as an array value |
+| `\|>` | value, function | inserts the value as the first argument |
+| `as` | value, type | explicit cast |
+| `=` `+=` `-=` `*=` `/=` `%=` | assignable target | assignment |
+
+### 63. Complete example
+
+```amb
+paket conto
+
+gawe "std/json.amb" minangka json
+
+pilihan Warna {
+    Abang,
+    Ijo
+}
+
+golongan Titik {
+    umum muwani x: angka = 0
+    umum muwani y: angka = 0
+
+    umum gawe anyar(x: angka = 0, y: angka = 0) {
+        iki.x = x
+        iki.y = y
+    }
+
+    umum gawe teks(): teks {
+        balek "(${iki.x}, ${iki.y})"
+    }
+}
+
+barengan gawe jumlah(a: angka, b: angka): angka {
+    sabar(1)
+    balek a + b
+}
+
+muwani t = anyar Titik(2, 3)
+muwani w: Warna = Warna.Ijo
+cocok w {
+    nalika Warna.Abang { omong("abang") }
+    nalika Warna.Ijo { omong("ijo: " + t.teks()) }
+}
+omong(json.stringify({titik: t.teks(), jumlah: enteni jumlah(2, 3)}))
+```
 
 ## Type System
 
