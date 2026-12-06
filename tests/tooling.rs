@@ -14,6 +14,7 @@ fn textmate_grammar_matches_the_language() {
     assert!(grammar.contains("\"scopeName\": \"source.ambalang\""));
     assert!(grammar.contains("\"fileTypes\": [\"amb\"]"));
     assert!(grammar.contains("lekora"));
+    assert!(grammar.contains("pilihan"));
     assert!(grammar.contains("omong"));
     assert!(grammar.contains("pinjaman"));
     assert!(!grammar.contains("lek-ora"), "grammar ora kena mulangake sintaks ambigu");

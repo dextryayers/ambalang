@@ -116,7 +116,7 @@
     "keywords": {
       "patterns": [
         {
-          "match": "\\b(muwani|saklek|gawe|golongan|tipe|impor|ekspor|paket|minangka|as|barengan|warisan|umum|pribadi|terlindungi|anyar|iki|turunan|nek|lekora|nekora|muter|kanggo|ing|nganti|mandek|skip|balek|cocok|nalika|gas|wis|coba|tangkep|akhir|ambyar|mumet|opo|enteni|janji|alamat|referensi|pinjam|baku)\\b",
+          "match": "\\b(muwani|saklek|gawe|golongan|pilihan|tipe|impor|ekspor|paket|minangka|as|barengan|warisan|umum|pribadi|terlindungi|anyar|iki|turunan|nek|lekora|nekora|muter|kanggo|ing|nganti|mandek|skip|balek|cocok|nalika|gas|wis|coba|tangkep|akhir|ambyar|mumet|opo|enteni|janji|alamat|referensi|pinjam|baku)\\b",
           "name": "keyword.control.ambalang"
         }
       ]

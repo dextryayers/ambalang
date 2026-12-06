@@ -11,10 +11,17 @@ pub struct ClassKey {
     pub item: usize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EnumKey {
+    pub module: usize,
+    pub item: usize,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum Symbol {
     Function { module: usize, item: usize },
     Class { module: usize, item: usize },
+    Enum { module: usize, item: usize },
     Global { module: usize, item: usize },
     Type { module: usize, item: usize },
 }
@@ -24,6 +31,7 @@ impl Symbol {
         match self {
             Symbol::Function { module, .. }
             | Symbol::Class { module, .. }
+            | Symbol::Enum { module, .. }
             | Symbol::Global { module, .. }
             | Symbol::Type { module, .. } => *module,
         }
@@ -33,6 +41,7 @@ impl Symbol {
         match self {
             Symbol::Function { item, .. }
             | Symbol::Class { item, .. }
+            | Symbol::Enum { item, .. }
             | Symbol::Global { item, .. }
             | Symbol::Type { item, .. } => *item,
         }
@@ -90,6 +99,7 @@ impl BuiltinType {
 pub enum ResolvedType {
     Builtin(BuiltinType),
     Class(ClassKey),
+    Enum(EnumKey),
 }
 
 #[derive(Debug)]
@@ -304,6 +314,12 @@ impl Program {
                         c.span,
                         item.exported,
                     )),
+                    ItemKind::Enum(e) => found.push((
+                        e.name.clone(),
+                        Symbol::Enum { module: mid, item: idx },
+                        e.span,
+                        item.exported,
+                    )),
                     ItemKind::TypeAlias(t) => found.push((
                         t.name.clone(),
                         Symbol::Type { module: mid, item: idx },
@@ -367,6 +383,13 @@ impl Program {
     pub fn class(&self, key: ClassKey) -> Option<&Class> {
         match &self.modules[key.module].ast.items[key.item].kind {
             ItemKind::Class(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    pub fn enumeration(&self, key: EnumKey) -> Option<&EnumDecl> {
+        match &self.modules[key.module].ast.items[key.item].kind {
+            ItemKind::Enum(e) => Some(e),
             _ => None,
         }
     }
@@ -496,6 +519,7 @@ impl Program {
     ) -> Result<ResolvedType> {
         match sym {
             Symbol::Class { module, item } => Ok(ResolvedType::Class(ClassKey { module, item })),
+            Symbol::Enum { module, item } => Ok(ResolvedType::Enum(EnumKey { module, item })),
             Symbol::Type { module, item } => {
                 let key = (module, item);
                 if !visiting.insert(key) {
@@ -561,9 +585,9 @@ impl Program {
                 ResolvedType::Class(parent) => {
                     self.validate_class(parent, visiting, done)?;
                 }
-                ResolvedType::Builtin(_) => {
+                ResolvedType::Builtin(_) | ResolvedType::Enum(_) => {
                     return Err(Diag::new(format!(
-                        "kelas '{}' ora bisa warisan saka tipe dhasar '{}'",
+                        "kelas '{}' ora bisa warisan saka '{}'",
                         class.name, parent_name
                     )));
                 }
@@ -621,7 +645,7 @@ impl Program {
         };
         match self.resolve_type(key.module, name)? {
             ResolvedType::Class(parent) => Ok(Some(parent)),
-            ResolvedType::Builtin(_) => Err(Diag::new(format!(
+            ResolvedType::Builtin(_) | ResolvedType::Enum(_) => Err(Diag::new(format!(
                 "induk kelas '{}' dudu kelas",
                 name
             ))),

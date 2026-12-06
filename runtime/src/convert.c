@@ -169,3 +169,16 @@ static AmbaValue amba_cast(AmbaValue v, const char *type, AmbaClass *cls, int ch
     amba_throw_text("tipe '%s' ora dingerteni", type);
 }
 
+
+static void amba_check_enum(AmbaValue v, const char *type,
+                            const long long *ids, size_t n,
+                            const char *what) {
+    if (v.kind == AMBA_ANGKA) {
+        for (size_t i = 0; i < n; i++) {
+            if (v.as.i == ids[i]) {
+                return;
+            }
+        }
+    }
+    amba_throw_text("%s kudu %s, dudu %s", what, type, amba_kind_name(v));
+}

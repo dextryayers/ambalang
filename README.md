@@ -55,7 +55,9 @@ rules, module loader, type checker, and borrow checker.
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
 | Standard library | 28 embedded Ambalang modules under `std/` |
-| Object model | Classes, inheritance, constructors, access modifiers |
+| Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
+| Declarations | Functions with default and variadic parameters, classes, enums, type aliases |
+| Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `kanggo`, `cocok` with guards, labeled loops |
 | Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
 | Concurrency | Promise values backed by pthreads |
 | License | MIT, as declared in `Cargo.toml` |
@@ -279,6 +281,29 @@ gawe salam(jeneng: teks): teks {
 `balek` returns a value. Parameter and return annotations are optional;
 unannotated return types are inferred from returned expressions where possible.
 
+Parameters can have defaults and the last parameter can be variadic:
+
+```amb
+gawe tambah(a: angka, b: angka = 10): angka {
+    balek a + b;
+}
+
+gawe jumlah(...xs: angka): angka {
+    muwani total = 0;
+    kanggo x ing xs {
+        total += x;
+    }
+    balek total;
+}
+
+omong(tambah(5));      // 15
+omong(jumlah(1, 2, 3)); // 6
+```
+
+A default expression may use earlier parameters. Parameters after a default
+must also have defaults. A variadic parameter must be last and is bound as an
+array inside the function.
+
 ### Control Flow
 
 ```amb
@@ -330,6 +355,45 @@ cocok x {
     }
     nekora {
         omong("liya");
+    }
+}
+```
+
+Patterns can bind values, destructure arrays and objects, and carry guards:
+
+```amb
+cocok nilai {
+    nalika [a, b] {
+        omong("loro: " + a + ", " + b);
+    }
+    nalika {jeneng: j, umur: u} {
+        omong(j + "=" + u);
+    }
+    nalika n nek n > 10 {
+        omong("gedhe " + n);
+    }
+    nalika n {
+        omong("kecil " + n);
+    }
+}
+```
+
+Binding patterns cannot be combined with comma-separated alternatives in the
+same arm.
+
+Loops can be labeled. `mandek ing <label>` and `skip ing <label>` are
+unambiguous because the label follows `ing`:
+
+```amb
+luar: kanggo i ing 0..3 {
+    dalam: kanggo j ing 0..3 {
+        nek j == 1 {
+            skip ing dalam;
+        }
+        nek i == 2 {
+            mandek ing luar;
+        }
+        omong(i + "," + j);
     }
 }
 ```
@@ -394,6 +458,38 @@ omong(k.warna);
 - `warisan` expresses inheritance.
 - `anyar` is the constructor; `iki` is `this`; `turunan` is `super`.
 - Access modifiers: `umum`, `pribadi`, `terlindungi`.
+
+### Enums
+
+```amb
+pilihan Warna {
+    Abang,
+    Ijo,
+    Biru
+}
+
+muwani w: Warna = Warna.Ijo;
+omong(w == Warna.Ijo);
+
+cocok w {
+    nalika Warna.Abang {
+        omong("abang");
+    }
+    nalika Warna.Ijo {
+        omong("ijo");
+    }
+    nekora {
+        omong("biru");
+    }
+}
+```
+
+- `pilihan` declares a nominal enum; variants are accessed as `Nama.Varian`.
+- Enums are a distinct static type, not `angka`, even though the runtime
+  currently encodes variants as integers.
+- Enum values can be annotated, compared, matched, exported, imported, and used
+  as a variable default.
+- Use `cocok` to render a human-readable variant name.
 
 ### Modules
 
@@ -841,6 +937,7 @@ This keeps the repository modular while preserving a single-file C output.
 
 - Recursion.
 - Text, arrays, objects, classes, methods, promises, pointers, and borrows.
+- `cocok`, labeled loops, and default/variadic parameters.
 - `ing` membership.
 - Async functions.
 - Unannotated numeric signatures.
@@ -951,6 +1048,7 @@ ambalang/
 │   ├── 12_wgsl.wgsl
 │   ├── 13_pustaka.amb
 │   ├── 14_std.amb
+│   ├── 15_pilihan.amb
 │   └── pustaka/math.amb
 ├── shaders/
 │   ├── compute/
@@ -990,6 +1088,7 @@ ambalang/
 | `examples/12_wgsl.amb` | Numeric functions suitable for WGSL generation. |
 | `examples/13_pustaka.amb` | Text, math, collection, time, and random built-ins. |
 | `examples/14_std.amb` | The embedded `std/` library across core, text, math, collections, I/O, encoding, and system modules. |
+| `examples/15_pilihan.amb` | Nominal enums, variant access, and exhaustive-style matching. |
 
 Run all examples:
 
@@ -1075,6 +1174,8 @@ Ambalang deliberately chooses a few conservative positions:
 - Unannotated function parameters are gradual, not fully inferred across all
   call sites.
 - No generics, traits, interfaces, or operator overloading.
+- Enum variants are encoded as integers at runtime; use `cocok` to render a
+  readable name.
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.

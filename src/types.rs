@@ -11,7 +11,7 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::lang;
-use crate::program::{BuiltinType, ClassKey, Program, ResolvedType, Symbol};
+use crate::program::{BuiltinType, ClassKey, EnumKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +26,7 @@ pub enum Ty {
     Larik(Box<Ty>),
     Objek,
     Instance(ClassKey),
+    Pilihan(EnumKey),
     Janji(Box<Ty>),
     Penunjuk,
     Pinjaman { mutable: bool, inner: Box<Ty> },
@@ -45,6 +46,10 @@ impl Ty {
             Ty::Instance(key) => program
                 .class(*key)
                 .map(|c| c.name.clone())
+                .unwrap_or_else(|| "?".to_string()),
+            Ty::Pilihan(key) => program
+                .enumeration(*key)
+                .map(|e| e.name.clone())
                 .unwrap_or_else(|| "?".to_string()),
             Ty::Janji(t) => format!("janji<{}>", t.name(program)),
             Ty::Penunjuk => "penunjuk".to_string(),
@@ -143,6 +148,8 @@ struct Checker<'a> {
     return_types: Vec<Ty>,
     unsafe_depth: usize,
     loop_depth: usize,
+    loop_labels: Vec<Option<String>>,
+    pending_label: Option<String>,
 }
 
 impl<'a> Checker<'a> {
@@ -162,6 +169,8 @@ impl<'a> Checker<'a> {
             return_types: Vec::new(),
             unsafe_depth: 0,
             loop_depth: 0,
+            loop_labels: Vec::new(),
+            pending_label: None,
         }
     }
 
@@ -199,6 +208,7 @@ impl<'a> Checker<'a> {
                 },
             },
             ResolvedType::Class(key) => Ty::Instance(key),
+            ResolvedType::Enum(key) => Ty::Pilihan(key),
         })
     }
 
@@ -346,6 +356,8 @@ impl<'a> Checker<'a> {
             self.return_types.clear();
             self.unsafe_depth = 0;
             self.loop_depth = 0;
+            self.loop_labels.clear();
+            self.pending_label = None;
             self.scopes = vec![Scope::new()];
             let items = self.program.modules[mid].ast.items.clone();
             for (idx, item) in items.iter().enumerate() {
@@ -530,6 +542,8 @@ impl<'a> Checker<'a> {
         self.unsafe_depth = 0;
         let old_loop = self.loop_depth;
         self.loop_depth = 0;
+        let old_labels = std::mem::take(&mut self.loop_labels);
+        let old_pending = self.pending_label.take();
         self.module = module;
 
         let old_scopes = std::mem::replace(&mut self.scopes, vec![Scope::new()]);
@@ -584,6 +598,8 @@ impl<'a> Checker<'a> {
         self.return_types = old_returns;
         self.unsafe_depth = old_unsafe;
         self.loop_depth = old_loop;
+        self.loop_labels = old_labels;
+        self.pending_label = old_pending;
         result?;
         Ok(inferred)
     }
@@ -938,15 +954,21 @@ impl<'a> Checker<'a> {
                         format!("syarat muter kudu logika, dudu {}", ct.name(self.program)),
                     ));
                 }
+                let label = self.pending_label.take();
+                self.loop_labels.push(label);
                 self.loop_depth += 1;
                 let r = self.check_block(body);
                 self.loop_depth -= 1;
+                self.loop_labels.pop();
                 r
             }
             StmtKind::DoUntil { cond, body } => {
+                let label = self.pending_label.take();
+                self.loop_labels.push(label);
                 self.loop_depth += 1;
                 self.check_block(body)?;
                 self.loop_depth -= 1;
+                self.loop_labels.pop();
                 let ct = self.check_expr(cond)?;
                 if !matches!(ct, Ty::Logika | Ty::Unknown) {
                     return Err(self.err(
@@ -984,9 +1006,12 @@ impl<'a> Checker<'a> {
                     result = self.declare(value, value_ty, false, stmt.span);
                 }
                 if result.is_ok() {
+                    let label = self.pending_label.take();
+                    self.loop_labels.push(label);
                     self.loop_depth += 1;
                     result = self.check_stmts(body);
                     self.loop_depth -= 1;
+                    self.loop_labels.pop();
                 }
                 self.pop_scope();
                 result
@@ -1004,6 +1029,47 @@ impl<'a> Checker<'a> {
                 } else {
                     Ok(())
                 }
+            }
+            StmtKind::BreakLabel(label) => {
+                if !self.loop_labels.iter().any(|l| l.as_deref() == Some(label)) {
+                    Err(self.err(
+                        stmt.span,
+                        format!("ora ana puteran kanthi label '{}'", label),
+                    ))
+                } else {
+                    Ok(())
+                }
+            }
+            StmtKind::ContinueLabel(label) => {
+                if !self.loop_labels.iter().any(|l| l.as_deref() == Some(label)) {
+                    Err(self.err(
+                        stmt.span,
+                        format!("ora ana puteran kanthi label '{}'", label),
+                    ))
+                } else {
+                    Ok(())
+                }
+            }
+            StmtKind::Labeled { label, body } => {
+                if !matches!(
+                    body.kind,
+                    StmtKind::While { .. } | StmtKind::ForEach { .. } | StmtKind::DoUntil { .. }
+                ) {
+                    return Err(self.err(
+                        stmt.span,
+                        "label mung kena kanggo puteran muter, kanggo, utawa nganti",
+                    ));
+                }
+                if self.loop_labels.iter().any(|l| l.as_deref() == Some(label)) {
+                    return Err(self.err(
+                        stmt.span,
+                        format!("label puteran '{}' dobel", label),
+                    ));
+                }
+                let old = self.pending_label.replace(label.clone());
+                let r = self.check_stmt(body);
+                self.pending_label = old;
+                r
             }
             StmtKind::Return(expr) => {
                 if !self.in_function {
@@ -1066,21 +1132,50 @@ impl<'a> Checker<'a> {
             } => {
                 let vt = self.check_expr(value)?;
                 for arm in arms {
+                    if arm.patterns.len() > 1
+                        && arm.patterns.iter().any(pattern_has_bind)
+                    {
+                        return Err(self.err(
+                            value.span,
+                            "pola ikatan mung kena siji saben cabang cocok",
+                        ));
+                    }
+                    let mut binds = HashMap::new();
                     for pat in &arm.patterns {
-                        let pt = pattern_ty(pat);
-                        if !self.pattern_compatible(&vt, &pt) {
-                            return Err(self.err(
-                                value.span,
-                                format!(
-                                    "pola {} ora cocok karo {}",
-                                    pt.name(self.program),
-                                    vt.name(self.program)
-                                ),
-                            ));
+                        self.check_pattern(pat, &vt, &mut binds, value.span)?;
+                    }
+                    self.push_scope();
+                    let mut result = Ok(());
+                    for (name, ty) in binds {
+                        result = self.declare(&name, ty, false, value.span);
+                        if result.is_err() {
+                            break;
                         }
                     }
-                    self.check_block(&arm.body)?;
+                    if result.is_ok() {
+                        if let Some(guard) = &arm.guard {
+                            match self.check_expr(guard) {
+                                Ok(t) if matches!(t, Ty::Logika | Ty::Unknown) => {}
+                                Ok(t) => {
+                                    result = Err(self.err(
+                                        guard.span,
+                                        format!(
+                                            "guard cocok kudu logika, dudu {}",
+                                            t.name(self.program)
+                                        ),
+                                    ));
+                                }
+                                Err(d) => result = Err(d),
+                            }
+                        }
+                    }
+                    if result.is_ok() {
+                        result = self.check_stmts(&arm.body);
+                    }
+                    self.pop_scope();
+                    result?;
                 }
+                self.check_match_exhaustive(&vt, arms, default.as_deref(), value.span)?;
                 if let Some(d) = default {
                     self.check_block(d)?;
                 }
@@ -1117,6 +1212,220 @@ impl<'a> Checker<'a> {
             return !matches!(value, Ty::Unknown) || !matches!(pat, Ty::Unknown);
         }
         self.compatible(pat, value) || self.compatible(value, pat)
+    }
+
+    fn check_match_exhaustive(
+        &self,
+        value: &Ty,
+        arms: &[MatchArm],
+        default: Option<&[Stmt]>,
+        span: Span,
+    ) -> Result<()> {
+        if default.is_some() {
+            return Ok(());
+        }
+        let catch_all = arms.iter().any(|arm| {
+            arm.guard.is_none()
+                && arm
+                    .patterns
+                    .iter()
+                    .any(|p| matches!(p, Pattern::Wildcard | Pattern::Bind(_)))
+        });
+        if catch_all {
+            return Ok(());
+        }
+        match value {
+            Ty::Pilihan(key) => {
+                let decl = self
+                    .program
+                    .enumeration(*key)
+                    .ok_or_else(|| self.err(span, "pilihan ora ditemokake"))?;
+                let mut covered = std::collections::HashSet::new();
+                for arm in arms {
+                    if arm.guard.is_some() {
+                        continue;
+                    }
+                    for pat in &arm.patterns {
+                        if let Pattern::Enum { enum_name, variant } = pat {
+                            if *enum_name == decl.name {
+                                covered.insert(variant.clone());
+                            }
+                        }
+                    }
+                }
+                let missing: Vec<String> = decl
+                    .variants
+                    .iter()
+                    .filter(|v| !covered.contains(&v.name))
+                    .map(|v| v.name.clone())
+                    .collect();
+                if missing.is_empty() {
+                    Ok(())
+                } else {
+                    Err(self.err(
+                        span,
+                        format!(
+                            "cocok ora lengkap; varian durung ditangani: {}",
+                            missing.join(", ")
+                        ),
+                    ))
+                }
+            }
+            Ty::Logika => {
+                let mut covered = std::collections::HashSet::new();
+                for arm in arms {
+                    if arm.guard.is_some() {
+                        continue;
+                    }
+                    for pat in &arm.patterns {
+                        if let Pattern::Bool(b) = pat {
+                            covered.insert(*b);
+                        }
+                    }
+                }
+                let missing: Vec<&str> = [true, false]
+                    .into_iter()
+                    .filter(|b| !covered.contains(b))
+                    .map(|b| if b { "iyo" } else { "ora" })
+                    .collect();
+                if missing.is_empty() {
+                    Ok(())
+                } else {
+                    Err(self.err(
+                        span,
+                        format!(
+                            "cocok ora lengkap; nilai durung ditangani: {}",
+                            missing.join(", ")
+                        ),
+                    ))
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn check_pattern(
+        &mut self,
+        pat: &Pattern,
+        value: &Ty,
+        binds: &mut HashMap<String, Ty>,
+        span: Span,
+    ) -> Result<()> {
+        match pat {
+            Pattern::Wildcard => Ok(()),
+            Pattern::Bind(name) => {
+                if binds.contains_key(name) {
+                    return Err(self.err(
+                        span,
+                        format!("ikatan pola '{}' dobel ing cabang iki", name),
+                    ));
+                }
+                binds.insert(name.clone(), value.clone());
+                Ok(())
+            }
+            Pattern::Array(items) => match value {
+                Ty::Larik(t) => {
+                    for item in items {
+                        self.check_pattern(item, t, binds, span)?;
+                    }
+                    Ok(())
+                }
+                Ty::Unknown => {
+                    for item in items {
+                        self.check_pattern(item, &Ty::Unknown, binds, span)?;
+                    }
+                    Ok(())
+                }
+                other => Err(self.err(
+                    span,
+                    format!(
+                        "pola larik ora cocok karo {}",
+                        other.name(self.program)
+                    ),
+                )),
+            },
+            Pattern::Object(entries) => match value {
+                Ty::Objek => {
+                    for (_, item) in entries {
+                        self.check_pattern(item, &Ty::Unknown, binds, span)?;
+                    }
+                    Ok(())
+                }
+                Ty::Instance(key) => {
+                    for (name, item) in entries {
+                        let (ty, _, _) = self.find_field(*key, name).ok_or_else(|| {
+                            self.err(
+                                span,
+                                format!("golongan iki ora duwe field '{}'", name),
+                            )
+                        })?;
+                        self.check_pattern(item, &ty, binds, span)?;
+                    }
+                    Ok(())
+                }
+                Ty::Unknown => {
+                    for (_, item) in entries {
+                        self.check_pattern(item, &Ty::Unknown, binds, span)?;
+                    }
+                    Ok(())
+                }
+                other => Err(self.err(
+                    span,
+                    format!(
+                        "pola objek ora cocok karo {}",
+                        other.name(self.program)
+                    ),
+                )),
+            },
+            Pattern::Enum { enum_name, variant } => {
+                let sym = self.symbol_for(enum_name, span)?;
+                let Some(Symbol::Enum { module, item }) = sym else {
+                    return Err(self.err(
+                        span,
+                        format!("'{}' dudu pilihan", enum_name),
+                    ));
+                };
+                let key = EnumKey { module, item };
+                let decl = self
+                    .program
+                    .enumeration(key)
+                    .ok_or_else(|| self.err(span, "pilihan ora ditemokake"))?;
+                if !decl.variants.iter().any(|v| v.name == *variant) {
+                    return Err(self.err(
+                        span,
+                        format!("pilihan '{}' ora duwe varian '{}'", enum_name, variant),
+                    ));
+                }
+                match value {
+                    Ty::Pilihan(vkey) if *vkey == key => Ok(()),
+                    Ty::Unknown => Ok(()),
+                    other => Err(self.err(
+                        span,
+                        format!(
+                            "pola {}.{} ora cocok karo {}",
+                            enum_name,
+                            variant,
+                            other.name(self.program)
+                        ),
+                    )),
+                }
+            }
+            _ => {
+                let pt = pattern_ty(pat);
+                if self.pattern_compatible(value, &pt) {
+                    Ok(())
+                } else {
+                    Err(self.err(
+                        span,
+                        format!(
+                            "pola {} ora cocok karo {}",
+                            pt.name(self.program),
+                            value.name(self.program)
+                        ),
+                    ))
+                }
+            }
+        }
     }
 
     fn root_var(&self, expr: &Expr) -> Option<String> {
@@ -1461,6 +1770,20 @@ impl<'a> Checker<'a> {
     fn field_ty(&mut self, object: &Expr, field: &str, span: Span) -> Result<Ty> {
         if let ExprKind::Ident(ns) = &object.kind {
             if self.lookup_local(ns).is_none() && self.var_info_for_name(ns).is_none() {
+                if let Some(Symbol::Enum { module, item }) = self.symbol_for(ns, span)? {
+                    let key = EnumKey { module, item };
+                    let decl = self
+                        .program
+                        .enumeration(key)
+                        .ok_or_else(|| self.err(span, "pilihan ora ditemokake"))?;
+                    if decl.variants.iter().any(|v| v.name == *field) {
+                        return Ok(Ty::Pilihan(key));
+                    }
+                    return Err(self.err(
+                        span,
+                        format!("pilihan '{}' ora duwe varian '{}'", ns, field),
+                    ));
+                }
                 if let Some(sym) = self.program.resolve_qualified(self.module, ns, field).map_err(|d| self.conv(span, d))? {
                     if let Some((ty, _)) = self.global_info(sym) {
                         return Ok(ty);
@@ -2276,12 +2599,24 @@ impl<'a> Checker<'a> {
 
 fn pattern_ty(pat: &Pattern) -> Ty {
     match pat {
-        Pattern::Wildcard => Ty::Unknown,
+        Pattern::Wildcard | Pattern::Bind(_) => Ty::Unknown,
         Pattern::Null => Ty::Null,
         Pattern::Bool(_) => Ty::Logika,
         Pattern::Int(_) => Ty::Angka,
         Pattern::Float(_) => Ty::Desimal,
         Pattern::Text(_) => Ty::Teks,
+        Pattern::Array(_) => Ty::Larik(Box::new(Ty::Unknown)),
+        Pattern::Object(_) => Ty::Objek,
+        Pattern::Enum { .. } => Ty::Unknown,
+    }
+}
+
+fn pattern_has_bind(pat: &Pattern) -> bool {
+    match pat {
+        Pattern::Bind(_) => true,
+        Pattern::Array(items) => items.iter().any(pattern_has_bind),
+        Pattern::Object(entries) => entries.iter().any(|(_, p)| pattern_has_bind(p)),
+        _ => false,
     }
 }
 
@@ -2331,6 +2666,7 @@ fn stmt_returns(stmt: &Stmt) -> bool {
     match &stmt.kind {
         StmtKind::Return(_) | StmtKind::Throw(_) | StmtKind::Fatal(_) | StmtKind::Exit(_) => true,
         StmtKind::Block(body) | StmtKind::Baku(body) => stmts_return(body),
+        StmtKind::Labeled { body, .. } => stmt_returns(body),
         StmtKind::If {
             then_branch,
             else_branch: Some(else_branch),

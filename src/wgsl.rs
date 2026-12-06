@@ -105,6 +105,12 @@ impl<'a> Gen<'a> {
                 let ret = self.resolve_wt(ret_ann, f.span)?;
                 let mut params = Vec::new();
                 for p in &f.params {
+                    if p.variadic || p.default.is_some() {
+                        return Err(self.err(
+                            p.span,
+                            "parameter default utawa variadic ora didhukung backend WGSL",
+                        ));
+                    }
                     let Some(ann) = &p.type_ann else {
                         return Err(self.err(
                             p.span,

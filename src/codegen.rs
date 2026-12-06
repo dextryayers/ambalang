@@ -1,7 +1,7 @@
 use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::lang;
-use crate::program::{BuiltinType, ClassKey, Program, ResolvedType, Symbol};
+use crate::program::{BuiltinType, ClassKey, EnumKey, Program, ResolvedType, Symbol};
 use std::collections::HashMap;
 
 const RUNTIME: &str = include_str!(concat!(env!("OUT_DIR"), "/runtime_amalgam.c"));
@@ -86,6 +86,13 @@ struct ClassInfo {
     methods: Vec<MethodInfo>,
 }
 
+struct EnumInfo {
+    key: EnumKey,
+    name: String,
+    c_name: String,
+    variants: Vec<(String, i64)>,
+}
+
 struct FuncInfo {
     id: usize,
     c_name: String,
@@ -105,9 +112,11 @@ struct FuncInfo {
 struct Gen<'a> {
     program: &'a Program,
     classes: Vec<ClassInfo>,
+    enums: Vec<EnumInfo>,
     functions: Vec<FuncInfo>,
     globals: Vec<GlobalInfo>,
     class_by_key: HashMap<ClassKey, usize>,
+    enum_by_key: HashMap<EnumKey, usize>,
     func_by_item: HashMap<(usize, usize), usize>,
     global_by_item: HashMap<(usize, usize), usize>,
     strings: Vec<Vec<u8>>,
@@ -115,6 +124,7 @@ struct Gen<'a> {
     temp_counter: usize,
     label_counter: usize,
     block_counter: usize,
+    next_enum_value: i64,
 }
 
 pub fn generate(program: &Program) -> Result<String> {
@@ -127,9 +137,11 @@ impl<'a> Gen<'a> {
         let mut g = Gen {
             program,
             classes: Vec::new(),
+            enums: Vec::new(),
             functions: Vec::new(),
             globals: Vec::new(),
             class_by_key: HashMap::new(),
+            enum_by_key: HashMap::new(),
             func_by_item: HashMap::new(),
             global_by_item: HashMap::new(),
             strings: Vec::new(),
@@ -137,6 +149,7 @@ impl<'a> Gen<'a> {
             temp_counter: 0,
             label_counter: 0,
             block_counter: 0,
+            next_enum_value: 0,
         };
 
         for mid in 0..program.modules.len() {
@@ -159,6 +172,36 @@ impl<'a> Gen<'a> {
                     });
                     g.class_by_key
                         .insert(ClassKey { module: mid, item: idx }, cid);
+                }
+            }
+        }
+
+        for mid in 0..program.modules.len() {
+            for (idx, item) in program.modules[mid].ast.items.iter().enumerate() {
+                if let ItemKind::Enum(e) = &item.kind {
+                    let eid = g.enums.len();
+                    let c_name = format!("amba_e{}", eid);
+                    let mut variants = Vec::new();
+                    for v in &e.variants {
+                        variants.push((v.name.clone(), g.next_enum_value));
+                        g.next_enum_value += 1;
+                    }
+                    g.enums.push(EnumInfo {
+                        key: EnumKey {
+                            module: mid,
+                            item: idx,
+                        },
+                        name: e.name.clone(),
+                        c_name,
+                        variants,
+                    });
+                    g.enum_by_key.insert(
+                        EnumKey {
+                            module: mid,
+                            item: idx,
+                        },
+                        eid,
+                    );
                 }
             }
         }
@@ -248,7 +291,7 @@ impl<'a> Gen<'a> {
                             .ok_or_else(|| Diag::new("kelas induk ora ditemokake"))?;
                         g.classes[cid].parent = Some(pid);
                     }
-                    ResolvedType::Builtin(_) => {
+                    ResolvedType::Builtin(_) | ResolvedType::Enum(_) => {
                         return Err(Diag::new(format!(
                             "induk kelas '{}' dudu kelas",
                             parent_name
@@ -299,6 +342,15 @@ impl<'a> Gen<'a> {
             .ok_or_else(|| Diag::new("kelas ora ditemokake"))
     }
 
+    fn enum_info(&self, key: EnumKey) -> Option<&EnumInfo> {
+        self.enum_by_key.get(&key).map(|&eid| &self.enums[eid])
+    }
+
+    fn variant_id(&self, key: EnumKey, variant: &str) -> Option<i64> {
+        self.enum_info(key)
+            .and_then(|e| e.variants.iter().find(|(n, _)| n == variant).map(|(_, id)| *id))
+    }
+
     fn resolve_type(&self, module: usize, name: &str, span: Span) -> Result<TypeRef> {
         let resolved = self
             .program
@@ -307,6 +359,10 @@ impl<'a> Gen<'a> {
         let display = match resolved {
             ResolvedType::Builtin(b) => b.name().to_string(),
             ResolvedType::Class(key) => self.class_name(key)?,
+            ResolvedType::Enum(key) => self
+                .enum_info(key)
+                .map(|e| e.name.clone())
+                .ok_or_else(|| Diag::new("pilihan ora ditemokake"))?,
         };
         Ok(TypeRef { resolved, display })
     }
@@ -408,6 +464,18 @@ impl<'a> Gen<'a> {
 
         out.push_str("\n/* ===== metadata kelas ===== */\n");
         out.push_str(&self.gen_class_metadata());
+
+        out.push_str("\n/* ===== metadata pilihan ===== */\n");
+        for e in &self.enums {
+            if !e.variants.is_empty() {
+                let ids: Vec<String> = e.variants.iter().map(|(_, id)| id.to_string()).collect();
+                out.push_str(&format!(
+                    "static const long long {}_values[] = {{ {} }};\n",
+                    e.c_name,
+                    ids.join(", ")
+                ));
+            }
+        }
 
         out.push_str("\n/* ===== fungsi ===== */\n");
         for code in func_defs {
@@ -731,6 +799,11 @@ impl<'a> Gen<'a> {
     }
 }
 
+struct PatternEmit {
+    conds: Vec<String>,
+    binds: Vec<(String, String)>,
+}
+
 #[derive(Clone)]
 struct TryCtx {
     finally: Option<Vec<Stmt>>,
@@ -750,7 +823,8 @@ struct FnGen<'g, 'p> {
     is_constructor: bool,
     ret_type: Option<TypeRef>,
     ret_span: Span,
-    loop_stack: Vec<(String, String)>,
+    loop_stack: Vec<(String, String, Option<String>)>,
+    pending_label: Option<String>,
     try_stack: Vec<TryCtx>,
     in_finally: bool,
     finally_loop_base: usize,
@@ -777,6 +851,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             ret_type: None,
             ret_span: Span::new(1, 1),
             loop_stack: Vec::new(),
+            pending_label: None,
             try_stack: Vec::new(),
             in_finally: false,
             finally_loop_base: 0,
@@ -852,6 +927,12 @@ impl<'g, 'p> FnGen<'g, 'p> {
         match ty.resolved {
             ResolvedType::Builtin(b) => format!("amba_default_value({})", c_string(b.name())),
             ResolvedType::Class(_) => "amba_null()".to_string(),
+            ResolvedType::Enum(key) => self
+                .g
+                .enum_info(key)
+                .and_then(|e| e.variants.first())
+                .map(|(_, id)| format!("amba_int({})", id))
+                .unwrap_or_else(|| "amba_null()".to_string()),
         }
     }
 
@@ -876,6 +957,20 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     value,
                     c_string(&ty.display),
                     self.g.class_c_name(cid),
+                    c_string(what)
+                ));
+            }
+            ResolvedType::Enum(key) => {
+                let info = self
+                    .g
+                    .enum_info(key)
+                    .ok_or_else(|| self.err(self.ret_span, "pilihan tipe ora ditemokake"))?;
+                self.line(format!(
+                    "amba_check_enum({}, {}, {}_values, {}, {});",
+                    value,
+                    c_string(&info.name),
+                    info.c_name,
+                    info.variants.len(),
                     c_string(what)
                 ));
             }
@@ -1049,6 +1144,14 @@ impl<'g, 'p> FnGen<'g, 'p> {
             StmtKind::DoUntil { cond, body } => self.do_until(cond, body),
             StmtKind::Break => self.break_stmt(stmt.span),
             StmtKind::Continue => self.continue_stmt(stmt.span),
+            StmtKind::BreakLabel(label) => self.jump_labeled(label, stmt.span, false),
+            StmtKind::ContinueLabel(label) => self.jump_labeled(label, stmt.span, true),
+            StmtKind::Labeled { label, body } => {
+                let old = self.pending_label.replace(label.clone());
+                let r = self.stmt(body);
+                self.pending_label = old;
+                r
+            }
             StmtKind::Return(expr) => self.return_stmt(expr.as_ref(), stmt.span),
             StmtKind::Try {
                 body,
@@ -1177,7 +1280,9 @@ impl<'g, 'p> FnGen<'g, 'p> {
         self.line(format!("{}: ;", cond_label));
         let c = self.expr(cond)?;
         self.line(format!("if (!amba_truthy({})) goto {};", c, break_label));
-        self.loop_stack.push((break_label.clone(), cont_label.clone()));
+        let label = self.pending_label.take();
+        self.loop_stack
+            .push((break_label.clone(), cont_label.clone(), label));
         self.scopes.push(HashMap::new());
         self.indent += 1;
         self.stmts(body)?;
@@ -1214,8 +1319,9 @@ impl<'g, 'p> FnGen<'g, 'p> {
         ));
         self.indent += 1;
         self.scopes.push(HashMap::new());
+        let label = self.pending_label.take();
         self.loop_stack
-            .push((break_label.clone(), cont_label.clone()));
+            .push((break_label.clone(), cont_label.clone(), label));
         if let Some(key) = key {
             let key_value = self.temp_value(&format!(
                 "amba_iter_key({}, {})",
@@ -1249,7 +1355,9 @@ impl<'g, 'p> FnGen<'g, 'p> {
         let cont_label = self.g.next_label();
         let break_label = self.g.next_label();
         self.line(format!("{}: ;", body_label));
-        self.loop_stack.push((break_label.clone(), cont_label.clone()));
+        let label = self.pending_label.take();
+        self.loop_stack
+            .push((break_label.clone(), cont_label.clone(), label));
         self.scopes.push(HashMap::new());
         self.indent += 1;
         self.stmts(body)?;
@@ -1287,6 +1395,31 @@ impl<'g, 'p> FnGen<'g, 'p> {
         }
         let target_depth = self.loop_stack.len();
         let target = self.loop_stack.last().unwrap().1.clone();
+        self.flush_finalies(Some(target_depth))?;
+        self.line(format!("goto {};", target));
+        Ok(())
+    }
+
+    fn jump_labeled(&mut self, label: &str, span: Span, is_continue: bool) -> Result<()> {
+        let pos = self
+            .loop_stack
+            .iter()
+            .rposition(|(_, _, l)| l.as_deref() == Some(label))
+            .ok_or_else(|| {
+                self.err(span, format!("ora ana puteran kanthi label '{}'", label))
+            })?;
+        let target_depth = pos + 1;
+        if self.in_finally && target_depth <= self.finally_loop_base {
+            return Err(self.err(
+                span,
+                format!("'{}' ora kena metu saka blok akhir", label),
+            ));
+        }
+        let target = if is_continue {
+            self.loop_stack[pos].1.clone()
+        } else {
+            self.loop_stack[pos].0.clone()
+        };
         self.flush_finalies(Some(target_depth))?;
         self.line(format!("goto {};", target));
         Ok(())
@@ -1460,22 +1593,38 @@ impl<'g, 'p> FnGen<'g, 'p> {
         let v = self.temp_value(&v);
         let end = self.g.next_label();
         for arm in arms {
-            let mut conds = Vec::new();
+            let mut groups = Vec::new();
+            let mut binds = Vec::new();
             for pat in &arm.patterns {
-                match pat {
-                    Pattern::Wildcard => conds.push("1".to_string()),
-                    _ => {
-                        let lit = self.pattern_value(pat)?;
-                        conds.push(format!("amba_equal({}, {})", v, lit));
-                    }
-                }
+                let emitted = self.pattern_emit(pat, &v)?;
+                let cond = if emitted.conds.is_empty() {
+                    "1".to_string()
+                } else {
+                    emitted.conds.join(" && ")
+                };
+                groups.push(cond);
+                binds.extend(emitted.binds);
             }
-            self.line(format!("if ({}) {{", conds.join(" || ")));
+            self.line(format!("if ({}) {{", groups.join(" || ")));
             self.indent += 1;
             self.scopes.push(HashMap::new());
-            self.stmts(&arm.body)?;
+            for (name, expr) in binds {
+                let t = self.temp_value(&expr);
+                self.declare_existing(&name, t, false, None, value.span)?;
+            }
+            if let Some(guard) = &arm.guard {
+                let g = self.expr(guard)?;
+                self.line(format!("if (amba_truthy({})) {{", g));
+                self.indent += 1;
+                self.stmts(&arm.body)?;
+                self.line(format!("goto {};", end));
+                self.indent -= 1;
+                self.line("}");
+            } else {
+                self.stmts(&arm.body)?;
+                self.line(format!("goto {};", end));
+            }
             self.scopes.pop();
-            self.line(format!("goto {};", end));
             self.indent -= 1;
             self.line("}");
         }
@@ -1486,6 +1635,46 @@ impl<'g, 'p> FnGen<'g, 'p> {
         }
         self.line(format!("{}: ;", end));
         Ok(())
+    }
+
+    fn pattern_emit(&mut self, pat: &Pattern, value: &str) -> Result<PatternEmit> {
+        let mut out = PatternEmit {
+            conds: Vec::new(),
+            binds: Vec::new(),
+        };
+        match pat {
+            Pattern::Wildcard => {}
+            Pattern::Bind(name) => out.binds.push((name.clone(), value.to_string())),
+            Pattern::Array(items) => {
+                out.conds
+                    .push(format!("amba_pattern_array({}, {})", value, items.len()));
+                for (i, item) in items.iter().enumerate() {
+                    let sub = format!("amba_index_get({}, amba_int({}))", value, i);
+                    let emitted = self.pattern_emit(item, &sub)?;
+                    out.conds.extend(emitted.conds);
+                    out.binds.extend(emitted.binds);
+                }
+            }
+            Pattern::Object(entries) => {
+                for (key, item) in entries {
+                    let lit = c_bytes_literal(key.as_bytes());
+                    let len = key.as_bytes().len();
+                    out.conds.push(format!(
+                        "amba_pattern_has({}, {}, {})",
+                        value, lit, len
+                    ));
+                    let sub = format!("amba_pattern_get({}, {}, {})", value, lit, len);
+                    let emitted = self.pattern_emit(item, &sub)?;
+                    out.conds.extend(emitted.conds);
+                    out.binds.extend(emitted.binds);
+                }
+            }
+            _ => {
+                let lit = self.pattern_value(pat)?;
+                out.conds.push(format!("amba_equal({}, {})", value, lit));
+            }
+        }
+        Ok(out)
     }
 
     fn pattern_value(&mut self, pat: &Pattern) -> Result<String> {
@@ -1499,6 +1688,32 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 format!("amba_teks_statis(&amba_s{})", id)
             }
             Pattern::Wildcard => "1".to_string(),
+            Pattern::Enum { enum_name, variant } => {
+                let sym = self
+                    .g
+                    .program
+                    .lookup_symbol(self.module, enum_name)
+                    .map_err(|d| self.conv_err(Span::new(1, 1), d))?;
+                let Some(Symbol::Enum { module, item }) = sym else {
+                    return Err(self.err(
+                        Span::new(1, 1),
+                        format!("'{}' dudu pilihan", enum_name),
+                    ));
+                };
+                let id = self
+                    .g
+                    .variant_id(EnumKey { module, item }, variant)
+                    .ok_or_else(|| {
+                        self.err(
+                            Span::new(1, 1),
+                            format!("pilihan '{}' ora duwe varian '{}'", enum_name, variant),
+                        )
+                    })?;
+                format!("amba_int({})", id)
+            }
+            Pattern::Bind(_) | Pattern::Array(_) | Pattern::Object(_) => {
+                unreachable!("pola non-literal ora duwe nilai literal")
+            }
         })
     }
 
@@ -1684,6 +1899,25 @@ impl<'g, 'p> FnGen<'g, 'p> {
                             if *checked { 1 } else { 0 }
                         )))
                     }
+                    ResolvedType::Enum(key) => {
+                        let info = self
+                            .g
+                            .enum_info(key)
+                            .ok_or_else(|| self.err(span, "pilihan ora ditemokake"))?;
+                        let name = info.name.clone();
+                        let c_name = info.c_name.clone();
+                        let count = info.variants.len();
+                        let t = self.temp_value(&v);
+                        self.line(format!(
+                            "amba_check_enum({}, {}, {}_values, {}, {});",
+                            t,
+                            c_string(&name),
+                            c_name,
+                            count,
+                            c_string("cast")
+                        ));
+                        Ok(t)
+                    }
                 }
             }
             ExprKind::TypeOf(inner) => {
@@ -1736,6 +1970,21 @@ impl<'g, 'p> FnGen<'g, 'p> {
     fn field_value(&mut self, object: &Expr, field: &str, span: Span) -> Result<String> {
         if let ExprKind::Ident(ns) = &object.kind {
             if !self.has_value_name(ns)? {
+                if let Some(Symbol::Enum { module, item }) = self
+                    .g
+                    .program
+                    .lookup_symbol(self.module, ns)
+                    .map_err(|d| self.conv_err(span, d))?
+                {
+                    let key = EnumKey { module, item };
+                    let id = self.g.variant_id(key, field).ok_or_else(|| {
+                        self.err(
+                            span,
+                            format!("pilihan '{}' ora duwe varian '{}'", ns, field),
+                        )
+                    })?;
+                    return Ok(format!("amba_int({})", id));
+                }
                 if let Some(sym) = self.module_symbol(ns, field, span)? {
                     return match sym {
                         Symbol::Global { .. } => {
@@ -1766,7 +2015,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
         let ty = self.type_ref(class, span)?;
         let key = match ty.resolved {
             ResolvedType::Class(key) => key,
-            ResolvedType::Builtin(_) => {
+            ResolvedType::Builtin(_) | ResolvedType::Enum(_) => {
                 return Err(self.err(span, format!("'{}' dudu golongan", class)));
             }
         };
@@ -2304,6 +2553,7 @@ fn stmt_has_try(stmt: &Stmt) -> bool {
         | StmtKind::ForEach { body, .. }
         | StmtKind::DoUntil { body, .. }
         | StmtKind::Baku(body) => body.iter().any(stmt_has_try),
+        StmtKind::Labeled { body, .. } => stmt_has_try(body),
         StmtKind::Match { arms, default, .. } => {
             arms.iter().any(|a| a.body.iter().any(stmt_has_try))
                 || default

@@ -103,3 +103,32 @@ static AmbaValue amba_coll_buang_kunci(AmbaValue obj, AmbaValue key) {
     AmbaString *k = amba_text_arg(key, "buang_kunci");
     return amba_logika(amba_map_remove(m, k->data, k->len));
 }
+
+/* ------------------------------------------------------------
+ * Bantuan pencocokan pola
+ * ------------------------------------------------------------ */
+
+static int amba_pattern_array(AmbaValue v, long long n) {
+    return v.kind == AMBA_LARIK &&
+           (long long)((AmbaArray *)v.as.ptr)->len == n;
+}
+
+static int amba_pattern_has(AmbaValue v, const char *key, size_t klen) {
+    if (v.kind == AMBA_OBJEK) {
+        return amba_map_get((AmbaMap *)v.as.ptr, key, klen) != NULL;
+    }
+    if (v.kind == AMBA_INSTANCE) {
+        return amba_map_get(&((AmbaInstance *)v.as.ptr)->fields, key, klen) != NULL;
+    }
+    return 0;
+}
+
+static AmbaValue amba_pattern_get(AmbaValue v, const char *key, size_t klen) {
+    AmbaValue *slot = NULL;
+    if (v.kind == AMBA_OBJEK) {
+        slot = amba_map_get((AmbaMap *)v.as.ptr, key, klen);
+    } else if (v.kind == AMBA_INSTANCE) {
+        slot = amba_map_get(&((AmbaInstance *)v.as.ptr)->fields, key, klen);
+    }
+    return slot != NULL ? *slot : amba_null();
+}

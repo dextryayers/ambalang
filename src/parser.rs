@@ -21,6 +21,20 @@ impl Parser {
         &self.toks[self.pos].kind
     }
 
+    fn looks_like_label(&self) -> Option<String> {
+        if let TokKind::Ident(name) = self.peek_kind() {
+            if !lang::is_keyword(name)
+                && matches!(
+                    self.toks.get(self.pos + 1).map(|t| &t.kind),
+                    Some(TokKind::Colon)
+                )
+            {
+                return Some(name.clone());
+            }
+        }
+        None
+    }
+
     fn at_eof(&self) -> bool {
         matches!(self.peek_kind(), TokKind::Eof)
     }
@@ -163,6 +177,13 @@ impl Parser {
             if self.check_word("golongan") {
                 let start = self.advance().span;
                 let item = self.parse_class(start, exported)?;
+                items.push(item);
+                continue;
+            }
+
+            if self.check_word("pilihan") {
+                let start = self.advance().span;
+                let item = self.parse_enum(start, exported)?;
                 items.push(item);
                 continue;
             }
@@ -413,6 +434,49 @@ impl Parser {
         })
     }
 
+    fn parse_enum(&mut self, start: Span, exported: bool) -> Result<Item> {
+        let (name, _) = self.decl_name("jeneng pilihan", false)?;
+        self.expect(&TokKind::LBrace, "'{'")?;
+        let mut variants: Vec<EnumVariant> = Vec::new();
+        loop {
+            if self.eat(&TokKind::Semicolon) {
+                continue;
+            }
+            if self.check(&TokKind::RBrace) {
+                if variants.is_empty() {
+                    return Err(self.err_here("pilihan kudu duwe paling ora siji varian"));
+                }
+                self.advance();
+                break;
+            }
+            if self.at_eof() {
+                return Err(self.err_here("blok pilihan ora ditutup"));
+            }
+            let (vname, vspan) = self.decl_name("jeneng varian", false)?;
+            if variants.iter().any(|v| v.name == vname) {
+                return Err(Diag::at(vspan, format!("varian '{}' dobel", vname)));
+            }
+            variants.push(EnumVariant {
+                name: vname,
+                span: vspan,
+            });
+            if self.eat(&TokKind::Comma) {
+                continue;
+            }
+            self.expect(&TokKind::RBrace, "'}'")?;
+            break;
+        }
+        Ok(Item {
+            exported,
+            span: start,
+            kind: ItemKind::Enum(EnumDecl {
+                name,
+                variants,
+                span: start,
+            }),
+        })
+    }
+
     fn parse_type_alias(&mut self, start: Span, exported: bool) -> Result<Item> {
         let (name, _) = self.decl_name("jeneng tipe", false)?;
         self.expect(&TokKind::Assign, "'='")?;
@@ -460,6 +524,18 @@ impl Parser {
             let body = self.parse_block()?;
             return Ok(Stmt {
                 kind: StmtKind::Block(body),
+                span: start,
+            });
+        }
+        if let Some(label) = self.looks_like_label() {
+            self.advance();
+            self.expect(&TokKind::Colon, "':'")?;
+            let body = self.parse_stmt()?;
+            return Ok(Stmt {
+                kind: StmtKind::Labeled {
+                    label,
+                    body: Box::new(body),
+                },
                 span: start,
             });
         }
@@ -513,17 +589,33 @@ impl Parser {
                 }
                 "mandek" => {
                     self.advance();
+                    let label = if self.eat_word("ing") {
+                        Some(self.decl_name("label puteran", false)?.0)
+                    } else {
+                        None
+                    };
                     self.eat(&TokKind::Semicolon);
                     return Ok(Stmt {
-                        kind: StmtKind::Break,
+                        kind: match label {
+                            Some(label) => StmtKind::BreakLabel(label),
+                            None => StmtKind::Break,
+                        },
                         span: start,
                     });
                 }
                 "skip" => {
                     self.advance();
+                    let label = if self.eat_word("ing") {
+                        Some(self.decl_name("label puteran", false)?.0)
+                    } else {
+                        None
+                    };
                     self.eat(&TokKind::Semicolon);
                     return Ok(Stmt {
-                        kind: StmtKind::Continue,
+                        kind: match label {
+                            Some(label) => StmtKind::ContinueLabel(label),
+                            None => StmtKind::Continue,
+                        },
                         span: start,
                     });
                 }
@@ -583,8 +675,8 @@ impl Parser {
                         span: start,
                     });
                 }
-                "gawe" | "golongan" | "tipe" | "impor" | "paket" | "ekspor"
-                | "barengan" => {
+                "gawe" | "golongan" | "pilihan" | "tipe" | "impor" | "paket"
+                | "ekspor" | "barengan" => {
                     return Err(Diag::at(
                         start,
                         format!("'{}' mung kena ing tingkat paling dhuwur", word),
@@ -612,6 +704,9 @@ impl Parser {
             return Ok(None);
         }
         if self.peek().span.line > start.line {
+            if self.looks_like_label().is_some() {
+                return Ok(None);
+            }
             if let Some(w) = self.peek().word() {
                 if lang::starts_statement(w) {
                     return Ok(None);
@@ -810,7 +905,17 @@ impl Parser {
                     _ if lang::is_keyword(&w) => {
                         return Err(Diag::at(t.span, format!("pola '{}' ora dingerteni", w)));
                     }
-                    _ => Pattern::Bind(w),
+                    _ => {
+                        if self.eat(&TokKind::Dot) {
+                            let (variant, _) = self.raw_ident("jeneng varian")?;
+                            Pattern::Enum {
+                                enum_name: w,
+                                variant,
+                            }
+                        } else {
+                            Pattern::Bind(w)
+                        }
+                    }
                 }
             }
             TokKind::LBracket => {

@@ -1,0 +1,47 @@
+pilihan Warna {
+    Abang,
+    Ijo,
+    Biru
+}
+
+pilihan Status {
+    Sukses,
+    Gagal,
+    Nunggu
+}
+
+gawe jeneng_warna(w: Warna): teks {
+    cocok w {
+        nalika Warna.Abang {
+            balek "abang";
+        }
+        nalika Warna.Ijo {
+            balek "ijo";
+        }
+        nekora {
+            balek "biru";
+        }
+    }
+}
+
+gawe pesen(s: Status): teks {
+    cocok s {
+        nalika Status.Sukses {
+            balek "sukses";
+        }
+        nalika Status.Gagal {
+            balek "gagal";
+        }
+        nekora {
+            balek "nunggu";
+        }
+    }
+}
+
+muwani w: Warna = Warna.Ijo;
+omong(jeneng_warna(w));
+omong(w == Warna.Ijo);
+
+muwani s: Status;
+omong(pesen(s));
+omong(pesen(Status.Gagal));

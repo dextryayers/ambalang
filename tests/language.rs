@@ -353,6 +353,196 @@ fn linguist_samples_compile() {
 }
 
 #[test]
+fn default_and_variadic_parameters() {
+    let out = ok(
+        r#"gawe tambah(a: angka, b: angka = 10): angka {
+    balek a + b;
+}
+omong(tambah(5));
+omong(tambah(5, 1));
+
+gawe turunan_param(a: angka, b: angka = a + 1): angka {
+    balek b;
+}
+omong(turunan_param(4));
+
+gawe jumlah(...xs: angka): angka {
+    muwani total = 0;
+    kanggo x ing xs {
+        total += x;
+    }
+    balek total;
+}
+omong(jumlah());
+omong(jumlah(1, 2, 3));
+
+golongan K {
+    umum gawe f(a: angka, b: angka = 2): angka {
+        balek a + b;
+    }
+    umum gawe g(...xs: angka): angka {
+        balek dawa(xs);
+    }
+}
+muwani k = anyar K();
+omong(k.f(3));
+omong(k.g(1, 2, 3));
+"#,
+    );
+    assert_eq!(out, "15\n6\n5\n0\n6\n5\n3\n");
+}
+
+#[test]
+fn parameter_rules_are_enforced() {
+    let err = fail("gawe f(a: angka = 1, b: angka) { }\n");
+    assert!(err.contains("sawise parameter default"), "{err}");
+    let err = fail("gawe f(...xs: angka, b: angka) { }\n");
+    assert!(err.contains("variadic kudu dadi pungkasan"), "{err}");
+    let err = fail("gawe f(...xs: angka) { }\nf(1, \"a\");\n");
+    assert!(err.contains("kudu angka"), "{err}");
+}
+
+#[test]
+fn match_binds_values_and_checks_guards() {
+    let out = ok(
+        r#"gawe tilik(x) {
+    cocok x {
+        nalika [a, b] {
+            balek "loro: " + a + ", " + b;
+        }
+        nalika {jeneng: j, umur: u} {
+            balek j + "=" + u;
+        }
+        nalika n nek n > 10 {
+            balek "gedhe " + n;
+        }
+        nalika n {
+            balek "kecil " + n;
+        }
+    }
+}
+omong(tilik([1, 2]));
+omong(tilik({jeneng: "Amba", umur: 3}));
+omong(tilik(20));
+omong(tilik(4));
+"#,
+    );
+    assert_eq!(out, "loro: 1, 2\nAmba=3\ngedhe 20\nkecil 4\n");
+}
+
+#[test]
+fn match_binding_with_alternatives_is_rejected() {
+    let err = fail("cocok 1 { nalika 1, n { omong(n); } }\n");
+    assert!(err.contains("ikatan mung kena siji"), "{err}");
+}
+
+#[test]
+fn labeled_loops_jump_to_the_named_loop() {
+    let out = ok(
+        r#"muwani hasil = [];
+luar: kanggo i ing 0..3 {
+    dalam: kanggo j ing 0..3 {
+        nek j == 1 {
+            skip ing dalam;
+        }
+        nek i == 2 {
+            mandek ing luar;
+        }
+        dorong(hasil, [i, j]);
+    }
+}
+omong(hasil);
+
+luar2: muter iyo {
+    muter iyo {
+        mandek ing luar2;
+    }
+}
+omong("rampung");
+"#,
+    );
+    assert_eq!(out, "[[0, 0], [0, 2], [1, 0], [1, 2]]\nrampung\n");
+}
+
+#[test]
+fn label_must_name_a_loop() {
+    let err = fail("luar: omong(1);\n");
+    assert!(err.contains("label mung kena kanggo puteran"), "{err}");
+    let err = fail("luar: muter iyo { mandek ing oraana; }\n");
+    assert!(err.contains("ora ana puteran"), "{err}");
+}
+
+#[test]
+fn enums_are_nominal_and_matchable() {
+    let out = ok(
+        r#"pilihan Warna { Abang, Ijo, Biru }
+muwani w: Warna = Warna.Ijo;
+omong(w == Warna.Ijo);
+cocok w {
+    nalika Warna.Abang { omong("abang"); }
+    nalika Warna.Ijo { omong("ijo"); }
+    nekora { omong("liya"); }
+}
+gawe kode(w: Warna): teks {
+    cocok w {
+        nalika Warna.Abang { balek "A"; }
+        nalika Warna.Ijo { balek "I"; }
+        nekora { balek "B"; }
+    }
+}
+omong(kode(w));
+muwani d: Warna;
+omong(d == Warna.Abang);
+"#,
+    );
+    assert_eq!(out, "iyo\nijo\nI\niyo\n");
+}
+
+#[test]
+fn enum_and_boolean_matches_must_be_exhaustive() {
+    let err = fail("pilihan W { A, B }\ncocok W.A { nalika W.A { omong(1); } }\n");
+    assert!(err.contains("ora lengkap") && err.contains("B"), "{err}");
+    let err = fail("muwani b = iyo;\ncocok b { nalika iyo { omong(1); } }\n");
+    assert!(err.contains("ora lengkap"), "{err}");
+    let out = ok("pilihan W { A, B }\ncocok W.A { nalika W.A { omong(1); } nekora { omong(2); } }\n");
+    assert_eq!(out, "1\n");
+}
+
+#[test]
+fn enum_errors_are_static() {
+    let err = fail("pilihan Warna { Abang, Ijo }\nmuwani w: Warna = 1;\n");
+    assert!(err.contains("kudu Warna"), "{err}");
+    let err = fail("pilihan Warna { Abang, Ijo }\nomong(Warna.Ungu);\n");
+    assert!(err.contains("ora duwe varian"), "{err}");
+    let err = fail("pilihan Warna { Abang }\npilihan Liya { X }\ncocok Warna.Abang { nalika Liya.X { omong(1); } }\n");
+    assert!(err.contains("ora cocok"), "{err}");
+}
+
+#[test]
+fn enum_import_export_works() {
+    let dir = std::env::temp_dir().join(format!(
+        "ambalang-enum-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(
+        dir.join("warna.amb"),
+        "paket warna;\nekspor pilihan Warna { Abang, Ijo }\n",
+    )
+    .expect("tulis modul");
+    let main = dir.join("main.amb");
+    std::fs::write(
+        &main,
+        "impor \"warna.amb\" minangka wr;\nmuwani w: Warna = Warna.Ijo;\nomong(w == Warna.Ijo);\n",
+    )
+    .expect("tulis main");
+    let out = Command::new(bin()).arg("run").arg(&main).output().expect("run");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "iyo\n");
+}
+
+#[test]
 fn diagnostics_include_source_snippet() {
     let err = fail("muwani umur = 20;\numur = \"a\";\n");
     assert!(err.contains("|"), "{err}");

@@ -1,0 +1,52 @@
+// Fitur modern: enum, parameter default/variadic, pola cocok, label puteran.
+paket contoh_fitur;
+
+pilihan Arah {
+    Lor,
+    Kidul,
+    Wetan
+}
+
+gawe langkah(a: Arah, n: angka = 1): angka {
+    cocok a {
+        nalika Arah.Lor {
+            balek n;
+        }
+        nalika Arah.Kidul {
+            balek -n;
+        }
+        nekora {
+            balek n * 2;
+        }
+    }
+}
+
+gawe jumlah(...xs: angka): angka {
+    muwani total = 0;
+    kanggo x ing xs {
+        total += x;
+    }
+    balek total;
+}
+
+muwani d: Arah = Arah.Wetan;
+omong(langkah(d));
+omong(jumlah(1, 2, 3));
+
+luar: kanggo i ing 0..3 {
+    kanggo j ing 0..3 {
+        nek i + j > 2 {
+            mandek ing luar;
+        }
+        omong([i, j]);
+    }
+}
+
+cocok [1, 2] {
+    nalika [a, b] nek a < b {
+        omong("urut");
+    }
+    nekora {
+        omong("liya");
+    }
+}

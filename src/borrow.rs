@@ -413,6 +413,9 @@ impl<'a> BorrowChecker<'a> {
             StmtKind::Match { value, arms, default } => {
                 self.check_expr(value)?;
                 for arm in arms {
+                    if let Some(guard) = &arm.guard {
+                        self.check_expr(guard)?;
+                    }
                     self.block(&arm.body)?;
                 }
                 if let Some(d) = default {
@@ -426,7 +429,11 @@ impl<'a> BorrowChecker<'a> {
                 }
                 Ok(())
             }
-            StmtKind::Break | StmtKind::Continue => Ok(()),
+            StmtKind::Break
+            | StmtKind::Continue
+            | StmtKind::BreakLabel(_)
+            | StmtKind::ContinueLabel(_) => Ok(()),
+            StmtKind::Labeled { body, .. } => self.stmt(body),
             StmtKind::Expr(e) => {
                 self.check_expr(e)?;
                 Ok(())

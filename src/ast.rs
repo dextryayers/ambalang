@@ -39,6 +39,7 @@ pub enum ItemKind {
     Package(PackageDecl),
     Function(Function),
     Class(Class),
+    Enum(EnumDecl),
     TypeAlias(TypeAlias),
     Stmt(Stmt),
 }
@@ -96,6 +97,19 @@ pub struct ClassField {
 }
 
 #[derive(Clone, Debug)]
+pub struct EnumDecl {
+    pub name: String,
+    pub variants: Vec<EnumVariant>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct EnumVariant {
+    pub name: String,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
 pub struct TypeAlias {
     pub name: String,
     pub target: String,
@@ -138,6 +152,12 @@ pub enum StmtKind {
     },
     Break,
     Continue,
+    BreakLabel(String),
+    ContinueLabel(String),
+    Labeled {
+        label: String,
+        body: Box<Stmt>,
+    },
     Return(Option<Expr>),
     Try {
         body: Vec<Stmt>,
@@ -181,6 +201,10 @@ pub enum Pattern {
     Text(String),
     Array(Vec<Pattern>),
     Object(Vec<(String, Pattern)>),
+    Enum {
+        enum_name: String,
+        variant: String,
+    },
 }
 
 #[derive(Clone, Debug)]

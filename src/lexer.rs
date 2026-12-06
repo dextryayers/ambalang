@@ -530,6 +530,19 @@ mod tests {
     }
 
     #[test]
+    fn ellipsis_is_distinct_from_range() {
+        assert_eq!(
+            kinds("... .. ..="),
+            vec![
+                TokKind::Ellipsis,
+                TokKind::DotDot,
+                TokKind::DotDotEq,
+                TokKind::Eof,
+            ]
+        );
+    }
+
+    #[test]
     fn conditional_words_are_single_identifiers() {
         assert_eq!(
             kinds("lekora nekora"),
