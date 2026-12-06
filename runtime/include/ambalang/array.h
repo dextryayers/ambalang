@@ -19,6 +19,9 @@ struct AmbaMap {
     size_t len;
     size_t cap;
     AmbaMapEntry *entries;
+    /* Indeks hash kanggo lookup cepet; urutan entries tetep urutan sisip. */
+    size_t *index;
+    size_t index_cap;
 };
 
 #endif /* AMBALANG_ARRAY_H */

@@ -35,10 +35,13 @@
 - `crypto/caesar.amb` - paket `std_caesar`: Sandi klasik kanggo sinau lan obfuskasi entheng - dudu kriptografi aman.
 - `csv.amb` - paket `std_csv`
 - `data/ini.amb` - paket `std_ini`: Parser INI: bagean -> kunci -> nilai. Baris tanpa bagean mlebu "gawan".
+- `data/xml.amb` - paket `std_xml`: Parser XML cilik: elemen, atribut, teks, komentar, lan prolog dilewati.
+- `data/yaml_lite.amb` - paket `std_yaml_lite`: Subset YAML: komentar, mapping bertingkat miturut indentasi, lan daftar
 - `datetime.amb` - paket `std_datetime`
 - `encoding/base32.amb` - paket `std_base32`: Encode larik byte (0..255) menyang Base32 RFC 4648 tanpa padding.
 - `encoding/base58.amb` - paket `std_base58`: Base58 (alfabet Bitcoin). Digunakake kanggo alamat lan ID cekak tanpa
 - `encoding/hex.amb` - paket `std_hex`
+- `encoding/utf8.amb` - paket `std_utf8`: UTF-8: teks Ambalang nyimpen byte, dadi helper iki ngitung lan motong
 - `encoding/varint.amb` - paket `std_varint`: LEB128 tanpa tanda: saben byte mawa 7 bit, bit dhuwur minangka penanda
 - `hash.amb` - paket `std_hash`
 - `io/buffer.amb` - paket `std_buffer`: Pengumpul teks: gabungake potongan tanpa konkatenasi kuadratik.
@@ -83,4 +86,4 @@
 - `uuid.amb` - paket `std_uuid`
 - `validasi.amb` - paket `std_validasi`
 
-Total: 80 modul
+Total: 83 modul

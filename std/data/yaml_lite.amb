@@ -1,0 +1,87 @@
+paket std_yaml_lite;
+
+// Subset YAML: komentar, mapping bertingkat miturut indentasi, lan daftar
+// "- item". Nilai tetep teks (ora ana konversi tipe otomatis).
+
+ekspor gawe parse(teks: teks): objek {
+    muwani baris = pecah(ganti(teks, "\r\n", "\n"), "\n");
+    muwani root = {};
+    muwani tumpukan = [{indent: -1, wadah: root}];
+    muwani i = 0;
+    muter i < dawa(baris) {
+        muwani mentah = baris[i];
+        i += 1;
+        muwani b = trim(mentah);
+        nek b == "" || wiwiti(b, "#") {
+            skip;
+        }
+
+        muwani indent = 0;
+        muter indent < dawa(mentah) && mentah[indent] == " " {
+            indent += 1;
+        }
+        muter dawa(tumpukan) > 1 && tumpukan[dawa(tumpukan) - 1].indent >= indent {
+            buang(tumpukan);
+        }
+        muwani wadah = tumpukan[dawa(tumpukan) - 1].wadah;
+
+        nek wiwiti(b, "- ") {
+            nek opo wadah != "larik" {
+                ambyar("YAML: item daftar tanpa wadah larik ing baris " + i);
+            }
+            dorong(wadah, trim(b[2..]));
+            skip;
+        }
+
+        muwani j = golek(b, ":");
+        nek j < 0 {
+            ambyar("YAML: butuh ':' ing baris " + i + ": " + b);
+        }
+        nek opo wadah != "objek" {
+            ambyar("YAML: mapping ora ana ing wadah objek ing baris " + i);
+        }
+        muwani k = trim(b[0..j]);
+        muwani v = trim(b[j + 1..]);
+        nek v != "" {
+            wadah[k] = v;
+        } nekora {
+            muwani j2 = i;
+            muter j2 < dawa(baris) && trim(baris[j2]) == "" {
+                j2 += 1;
+            }
+            nek j2 < dawa(baris) && wiwiti(trim(baris[j2]), "- ") {
+                muwani daftar = [];
+                wadah[k] = daftar;
+                dorong(tumpukan, {indent: indent, wadah: daftar});
+            } nekora {
+                muwani sub = {};
+                wadah[k] = sub;
+                dorong(tumpukan, {indent: indent, wadah: sub});
+            }
+        }
+    }
+    balek root;
+}
+
+ekspor gawe stringify(data: objek, indent: angka = 0): teks {
+    muwani spasi = "";
+    coli i ing 0..indent {
+        spasi += "  ";
+    }
+    muwani out = "";
+    coli k ing kunci(data) {
+        muwani v = data[k];
+        muwani jinis = opo v;
+        nek jinis == "objek" {
+            out += spasi + k + ":\n" + stringify(v, indent + 1);
+        } lekora jinis == "larik" {
+            out += spasi + k + ":\n";
+            coli x ing v {
+                out += spasi + "  - " + x + "\n";
+            }
+        } nekora {
+            out += spasi + k + ": " + v + "\n";
+        }
+    }
+    balek out;
+}

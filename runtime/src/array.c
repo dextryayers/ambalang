@@ -50,18 +50,91 @@ static AmbaMap *amba_map_new(void) {
     m->len = 0;
     m->cap = 0;
     m->entries = NULL;
+    m->index = NULL;
+    m->index_cap = 0;
     return m;
+}
+
+static uint64_t amba_map_hash(const char *key, size_t klen) {
+    /* FNV-1a */
+    uint64_t h = 1469598103934665603ULL;
+    for (size_t i = 0; i < klen; i++) {
+        h ^= (unsigned char)key[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static void amba_map_index_put(AmbaMap *m, size_t entry) {
+    size_t mask = m->index_cap - 1;
+    size_t slot =
+        (size_t)amba_map_hash(m->entries[entry].key, m->entries[entry].klen) & mask;
+    while (m->index[slot] != 0) {
+        slot = (slot + 1) & mask;
+    }
+    m->index[slot] = entry + 1;
+}
+
+static void amba_map_reindex(AmbaMap *m, size_t index_cap) {
+    size_t bytes;
+    if (!amba_size_mul(index_cap, sizeof(size_t), &bytes)) {
+        amba_throw_text("ukuran indeks objek ngluwihi wates");
+    }
+    size_t *index = (size_t *)calloc(index_cap, sizeof(size_t));
+    if (!index) {
+        amba_throw_text("memori entek");
+    }
+    free(m->index);
+    m->index = index;
+    m->index_cap = index_cap;
+    for (size_t i = 0; i < m->len; i++) {
+        amba_map_index_put(m, i);
+    }
+}
+
+static void amba_map_ensure_index(AmbaMap *m) {
+    if (m->index_cap != 0 && m->len < m->index_cap / 2) {
+        return;
+    }
+    size_t cap = m->index_cap == 0 ? 16 : m->index_cap;
+    while (m->len >= cap / 2) {
+        if (cap > SIZE_MAX / 2) {
+            amba_throw_text("ukuran indeks objek ngluwihi wates");
+        }
+        cap *= 2;
+    }
+    amba_map_reindex(m, cap);
+}
+
+/* Dipanggil sawise entri dibusak langsung saka entries. */
+static void amba_map_rebuild(AmbaMap *m) {
+    if (m->index_cap != 0) {
+        amba_map_reindex(m, m->index_cap);
+    }
 }
 
 static AmbaValue *amba_map_get(AmbaMap *m, const char *key, size_t klen) {
     if (m == NULL) {
         return NULL;
     }
-    for (size_t i = 0; i < m->len; i++) {
-        if (m->entries[i].klen == klen &&
-            memcmp(m->entries[i].key, key, klen) == 0) {
-            return &m->entries[i].value;
+    if (m->index_cap == 0) {
+        for (size_t i = 0; i < m->len; i++) {
+            if (m->entries[i].klen == klen &&
+                memcmp(m->entries[i].key, key, klen) == 0) {
+                return &m->entries[i].value;
+            }
         }
+        return NULL;
+    }
+    size_t mask = m->index_cap - 1;
+    size_t slot = (size_t)amba_map_hash(key, klen) & mask;
+    while (m->index[slot] != 0) {
+        size_t entry = m->index[slot] - 1;
+        if (m->entries[entry].klen == klen &&
+            memcmp(m->entries[entry].key, key, klen) == 0) {
+            return &m->entries[entry].value;
+        }
+        slot = (slot + 1) & mask;
     }
     return NULL;
 }
@@ -98,9 +171,11 @@ static void amba_map_set(AmbaMap *m, const char *key, size_t klen, AmbaValue v) 
     }
     memcpy(copy, key, klen);
     copy[klen] = '\0';
+    amba_map_ensure_index(m);
     m->entries[m->len].key = copy;
     m->entries[m->len].klen = klen;
     m->entries[m->len].value = v;
+    amba_map_index_put(m, m->len);
     m->len++;
 }
 

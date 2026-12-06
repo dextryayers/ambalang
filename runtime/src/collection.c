@@ -92,6 +92,7 @@ static int amba_map_remove(AmbaMap *m, const char *key, size_t klen) {
             memmove(&m->entries[i], &m->entries[i + 1],
                     (m->len - i - 1) * sizeof(AmbaMapEntry));
             m->len--;
+            amba_map_rebuild(m);
             return 1;
         }
     }

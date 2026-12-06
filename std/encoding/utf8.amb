@@ -1,0 +1,110 @@
+paket std_utf8;
+
+// UTF-8: teks Ambalang nyimpen byte, dadi helper iki ngitung lan motong
+// miturut code point, dudu byte.
+
+ekspor gawe byte(s: teks): larik {
+    muwani out = [];
+    coli c ing s {
+        dorong(out, kode_karakter(c));
+    }
+    balek out;
+}
+
+ekspor gawe kode_titik(s: teks): larik {
+    muwani bytes = byte(s);
+    muwani out = [];
+    muwani i = 0;
+    muter i < dawa(bytes) {
+        muwani b = bytes[i];
+        muwani cp = 0;
+        muwani perlu = 0;
+        nek b < 128 {
+            cp = b;
+        } lekora b >= 192 && b < 224 {
+            cp = b - 192;
+            perlu = 1;
+        } lekora b >= 224 && b < 240 {
+            cp = b - 224;
+            perlu = 2;
+        } lekora b >= 240 && b < 248 {
+            cp = b - 240;
+            perlu = 3;
+        } nekora {
+            ambyar("UTF-8 ora valid ing byte " + i);
+        }
+        nek i + perlu >= dawa(bytes) {
+            ambyar("UTF-8 kapotong ing byte " + i);
+        }
+        coli k ing 1..=perlu {
+            muwani lanjut = bytes[i + k];
+            nek lanjut < 128 || lanjut >= 192 {
+                ambyar("UTF-8 ora valid ing byte " + (i + k));
+            }
+            cp = (cp << 6) | (lanjut - 128);
+        }
+        muwani minimal = 0;
+        nek perlu == 1 {
+            minimal = 128;
+        } lekora perlu == 2 {
+            minimal = 2048;
+        } lekora perlu == 3 {
+            minimal = 65536;
+        }
+        nek cp < minimal {
+            ambyar("UTF-8 overlong ing byte " + i);
+        }
+        nek cp >= 55296 && cp <= 57343 {
+            ambyar("UTF-8 ngandhut surrogate ing byte " + i);
+        }
+        nek cp > 1114111 {
+            ambyar("UTF-8 ngluwihi U+10FFFF ing byte " + i);
+        }
+        dorong(out, cp);
+        i += perlu + 1;
+    }
+    balek out;
+}
+
+ekspor gawe saka_kode_titik(cps: larik): teks {
+    muwani out = "";
+    coli cp ing cps {
+        out += karakter_dari(cp);
+    }
+    balek out;
+}
+
+ekspor gawe valid(s: teks): logika {
+    coba {
+        kode_titik(s);
+        balek iyo;
+    } tangkep e {
+        balek ora;
+    }
+}
+
+ekspor gawe cacah_karakter(s: teks): angka {
+    balek dawa(kode_titik(s));
+}
+
+ekspor gawe potong(s: teks, n: angka): teks {
+    muwani cps = kode_titik(s);
+    nek n >= dawa(cps) {
+        balek s;
+    }
+    nek n <= 0 {
+        balek "";
+    }
+    balek saka_kode_titik(cps[0..n]);
+}
+
+ekspor gawe balik(s: teks): teks {
+    muwani cps = kode_titik(s);
+    muwani out = [];
+    muwani i = dawa(cps) - 1;
+    muter i >= 0 {
+        dorong(out, cps[i]);
+        i -= 1;
+    }
+    balek saka_kode_titik(out);
+}

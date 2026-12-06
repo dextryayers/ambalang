@@ -253,3 +253,30 @@ omong("total=" + total);
     );
     assert!(out.contains("total=380"), "{out}");
 }
+
+#[test]
+fn utf8_xml_and_yaml_libraries() {
+    let out = assert_run(
+        r#"gawe "std/encoding/utf8.amb" minangka u8;
+gawe "std/data/xml.amb" minangka xml;
+gawe "std/data/yaml_lite.amb" minangka yaml;
+
+muwani s = "aé漢😀";
+omong("utf8=" + u8.cacah_karakter(s) + ":" + gabung(u8.kode_titik(s), ",") + ":" + u8.potong(s, 2) + ":" + (u8.saka_kode_titik(u8.kode_titik(s)) == s as teks));
+
+muwani doc = xml.parse("<toko><item id=\"1\">Apel</item><item id='2'><![CDATA[Jeruk <seger>]]></item></toko>");
+muwani items = xml.jupuk_anak(doc, "item");
+omong("xml=" + doc.jeneng + ":" + dawa(items) + ":" + xml.teks_kabeh(items[0]) + ":" + items[1].atribut["id"] + ":" + xml.teks_kabeh(items[1]));
+
+muwani data = yaml.parse("jeneng: Amba\nkutha:\n  - Semarang\n  - Solo\nalamat:\n  dalan: Pandanaran\n");
+omong("yaml=" + data["jeneng"] + ":" + gabung(data["kutha"], ",") + ":" + data["alamat"]["dalan"]);
+"#,
+    );
+    for want in [
+        "utf8=4:97,233,28450,128512:aé:iyo",
+        "xml=toko:2:Apel:2:Jeruk <seger>",
+        "yaml=Amba:Semarang,Solo:Pandanaran",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}

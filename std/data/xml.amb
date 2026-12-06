@@ -1,0 +1,204 @@
+paket std_xml;
+
+// Parser XML cilik: elemen, atribut, teks, komentar, lan prolog dilewati.
+// Node minangka objek {jeneng, atribut, anak, teks}.
+
+golongan Parser {
+    pribadi muwani s: teks;
+    pribadi muwani pos: angka = 0;
+
+    umum gawe anyar(s: teks) {
+        iki.s = s;
+    }
+
+    umum gawe parse() {
+        iki.spasi();
+        nek iki.sisa(4) == "<?xml" {
+            iki.lewati_nganti("?>");
+        }
+        iki.spasi();
+        nek iki.sisa(2) == "<!" {
+            iki.lewati_nganti(">");
+        }
+        iki.spasi();
+        muwani node = iki.elemen();
+        iki.spasi();
+        balek node;
+    }
+
+    pribadi gawe sisa(n: angka): teks {
+        nek iki.pos + n > dawa(iki.s) {
+            balek iki.s[iki.pos..];
+        }
+        balek iki.s[iki.pos..iki.pos + n];
+    }
+
+    pribadi gawe saiki(): teks {
+        nek iki.pos >= dawa(iki.s) {
+            balek "";
+        }
+        balek iki.s[iki.pos];
+    }
+
+    pribadi gawe spasi() {
+        muter iki.pos < dawa(iki.s) {
+            muwani c = iki.s[iki.pos];
+            nek c != " " && c != "\n" && c != "\r" && c != "\t" {
+                mandek;
+            }
+            iki.pos += 1;
+        }
+    }
+
+    pribadi gawe lewati_nganti(penanda: teks) {
+        muwani i = golek(iki.s[iki.pos..], penanda);
+        nek i < 0 {
+            ambyar("XML kapotong: butuh " + penanda);
+        }
+        iki.pos += i + dawa(penanda);
+    }
+
+    pribadi gawe kudu(kata: teks) {
+        nek iki.sisa(dawa(kata)) != kata {
+            ambyar("XML ora valid: butuh '" + kata + "' ing posisi " + iki.pos);
+        }
+        iki.pos += dawa(kata);
+    }
+
+    pribadi gawe jeneng(): teks {
+        muwani wiwitan = iki.pos;
+        muter iki.pos < dawa(iki.s) {
+            muwani c = iki.s[iki.pos];
+            nek c == " " || c == "\t" || c == "\n" || c == "\r" || c == ">" || c == "/" || c == "=" {
+                mandek;
+            }
+            iki.pos += 1;
+        }
+        nek iki.pos == wiwitan {
+            ambyar("XML ora valid: jeneng elemen kosong ing posisi " + iki.pos);
+        }
+        balek iki.s[wiwitan..iki.pos];
+    }
+
+    pribadi gawe komentar() {
+        nek iki.sisa(4) == "<!--" {
+            iki.pos += 4;
+            iki.lewati_nganti("-->");
+            balek iyo;
+        }
+        balek ora;
+    }
+
+    pribadi gawe atribut(): objek {
+        muwani out = {};
+        muter iyo {
+            iki.spasi();
+            nek iki.sisa(2) == "/>" || iki.saiki() == ">" {
+                mandek;
+            }
+            muwani k = iki.jeneng();
+            iki.spasi();
+            iki.kudu("=");
+            iki.spasi();
+            muwani kutip = iki.saiki();
+            nek kutip != "\"" && kutip != "'" {
+                ambyar("XML ora valid: atribut butuh kutip ing posisi " + iki.pos);
+            }
+            iki.pos += 1;
+            muwani wiwitan = iki.pos;
+            muwani j = golek(iki.s[iki.pos..], kutip);
+            nek j < 0 {
+                ambyar("XML ora valid: atribut ora ditutup");
+            }
+            out[k] = iki.s[wiwitan..wiwitan + j];
+            iki.pos += j + 1;
+        }
+        balek out;
+    }
+
+    pribadi gawe elemen(): objek {
+        iki.spasi();
+        iki.kudu("<");
+        nek iki.saiki() == "/" {
+            ambyar("XML ora valid: tag tutup tanpa buka ing posisi " + iki.pos);
+        }
+        muwani jeneng = iki.jeneng();
+        muwani atribut = iki.atribut();
+        muwani node = {jeneng: jeneng, atribut: atribut, anak: [], teks: ""};
+
+        nek iki.sisa(2) == "/>" {
+            iki.pos += 2;
+            balek node;
+        }
+        iki.kudu(">");
+
+        muwani teks = "";
+        muter iyo {
+            nek iki.pos >= dawa(iki.s) {
+                ambyar("XML kapotong: elemen '" + jeneng + "' ora ditutup");
+            }
+            nek iki.komentar() {
+                skip;
+            }
+            nek iki.sisa(9) == "<![CDATA[" {
+                iki.pos += 9;
+                muwani wiwitan = iki.pos;
+                muwani j = golek(iki.s[iki.pos..], "]]>");
+                nek j < 0 {
+                    ambyar("XML kapotong: CDATA ora ditutup");
+                }
+                teks += iki.s[wiwitan..wiwitan + j];
+                iki.pos += j + 3;
+                skip;
+            }
+            nek iki.sisa(2) == "</" {
+                iki.pos += 2;
+                muwani tutup = iki.jeneng();
+                nek tutup != jeneng {
+                    ambyar("XML ora valid: tutup '" + tutup + "', kudune '" + jeneng + "'");
+                }
+                iki.spasi();
+                iki.kudu(">");
+                mandek;
+            }
+            nek iki.saiki() == "<" {
+                dorong(node.anak, iki.elemen());
+            } nekora {
+                teks += iki.saiki();
+                iki.pos += 1;
+            }
+        }
+        node.teks = teks;
+        balek node;
+    }
+}
+
+ekspor gawe parse(s: teks): objek {
+    balek (anyar Parser(s)).parse();
+}
+
+ekspor gawe jupuk_anak(node: objek, jeneng: teks): larik {
+    muwani out = [];
+    coli a ing node.anak {
+        nek a.jeneng == jeneng {
+            dorong(out, a);
+        }
+    }
+    balek out;
+}
+
+ekspor gawe anak_pisan(node: objek, jeneng: teks) {
+    muwani xs = jupuk_anak(node, jeneng);
+    nek dawa(xs) == 0 {
+        balek kosong;
+    }
+    balek xs[0];
+}
+
+ekspor gawe teks_kabeh(node: objek): teks {
+    muwani out = node.teks;
+    coli a ing node.anak {
+        out += teks_kabeh(a);
+    }
+    balek out;
+}
