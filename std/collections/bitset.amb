@@ -32,7 +32,7 @@ ekspor golongan BitSet {
 
     umum gawe cacah(): angka {
         muwani total = 0;
-        kanggo b ing iki.bita {
+        coli b ing iki.bita {
             nek b {
                 total += 1;
             }

@@ -3,7 +3,7 @@ paket std_vector;
 ekspor gawe tambah(a, b): larik {
     muwani hasil = [];
     muwani n = min(dawa(a), dawa(b));
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, a[i] + b[i]);
     }
     balek hasil;
@@ -12,7 +12,7 @@ ekspor gawe tambah(a, b): larik {
 ekspor gawe kurang(a, b): larik {
     muwani hasil = [];
     muwani n = min(dawa(a), dawa(b));
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, a[i] - b[i]);
     }
     balek hasil;
@@ -20,7 +20,7 @@ ekspor gawe kurang(a, b): larik {
 
 ekspor gawe skala(v, k): larik {
     muwani hasil = [];
-    kanggo x ing v {
+    coli x ing v {
         dorong(hasil, x * k);
     }
     balek hasil;
@@ -29,7 +29,7 @@ ekspor gawe skala(v, k): larik {
 ekspor gawe dot(a, b) {
     muwani total = 0;
     muwani n = min(dawa(a), dawa(b));
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         total += a[i] * b[i];
     }
     balek total;

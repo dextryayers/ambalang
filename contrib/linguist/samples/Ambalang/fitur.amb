@@ -23,7 +23,7 @@ gawe langkah(a: Arah, n: angka = 1): angka {
 
 gawe jumlah(...xs: angka): angka {
     muwani total = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total;
@@ -35,8 +35,8 @@ omong(pesen);
 omong(langkah(d));
 omong(jumlah(1, 2, 3));
 
-luar: kanggo i ing 0..3 {
-    kanggo j ing 0..3 {
+luar: coli i ing 0..3 {
+    coli j ing 0..3 {
         nek i + j > 2 {
             mandek ing luar;
         }

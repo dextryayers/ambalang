@@ -10,7 +10,7 @@ ekspor gawe kapital(x: teks): teks {
 ekspor gawe judul(x: teks): teks {
     muwani bagian = pecah(x, " ");
     muwani hasil = [];
-    kanggo b ing bagian {
+    coli b ing bagian {
         dorong(hasil, kapital(b));
     }
     balek gabung(hasil, " ");
@@ -52,7 +52,7 @@ ekspor gawe ngemot(x: teks, sub: teks): logika {
 
 ekspor gawe mungkar(x: teks): teks {
     muwani hasil = "";
-    kanggo c ing x {
+    coli c ing x {
         hasil = c + hasil;
     }
     balek hasil;

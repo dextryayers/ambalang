@@ -57,7 +57,7 @@ ekspor gawe angka_bulat(x: teks): logika {
     nek mulai == n {
         balek ora;
     }
-    kanggo i ing mulai..n {
+    coli i ing mulai..n {
         muwani akhir1 = i + 1;
         muwani k = kode_karakter(x[i..akhir1]);
         nek k < 48 || k > 57 {
@@ -77,7 +77,7 @@ ekspor gawe dawa_ing(x, paling_cilik, paling_gedhe): logika {
 }
 
 ekspor gawe salah_siji(x, daftar: larik): logika {
-    kanggo p ing daftar {
+    coli p ing daftar {
         nek x == p {
             balek iyo;
         }

@@ -8,13 +8,13 @@ gawe hex2(n: angka): teks {
 
 ekspor gawe v4(): teks {
     muwani b = [];
-    kanggo i ing 0..16 {
+    coli i ing 0..16 {
         dorong(b, acak_rentang(0, 256));
     }
     b[6] = (b[6] & 15) | 64;
     b[8] = (b[8] & 63) | 128;
     muwani h = [];
-    kanggo x ing b {
+    coli x ing b {
         dorong(h, hex2(x));
     }
     balek h[0] + h[1] + h[2] + h[3] + "-" +

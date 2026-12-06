@@ -4,7 +4,7 @@ ekspor saklek DIGIT = "0123456789abcdef";
 
 ekspor gawe encode(bytes: larik): teks {
     muwani hasil = "";
-    kanggo b ing bytes {
+    coli b ing bytes {
         muwani n = b as angka;
         nek n < 0 || n > 255 {
             ambyar("byte kudu 0..255");
@@ -39,7 +39,7 @@ ekspor gawe decode(teks_hex: teks): larik {
 
 ekspor gawe rupakaken(x: teks): teks {
     muwani hasil = "";
-    kanggo c ing x {
+    coli c ing x {
         muwani k = kode_karakter(c);
         muwani dhuwur = (k / 16) as angka;
         muwani ngisor = k % 16;

@@ -993,7 +993,7 @@ impl<'a> Checker<'a> {
                     other => {
                         return Err(self.err(
                             iterable.span,
-                            format!("kanggo butuh larik, teks, utawa objek, dudu {}", other.name(self.program)),
+                            format!("coli butuh larik, teks, utawa objek, dudu {}", other.name(self.program)),
                         ));
                     }
                 };
@@ -1057,7 +1057,7 @@ impl<'a> Checker<'a> {
                 ) {
                     return Err(self.err(
                         stmt.span,
-                        "label mung kena kanggo puteran muter, kanggo, utawa nganti",
+                        "label mung kena ing puteran muter, coli, utawa nganti",
                     ));
                 }
                 if self.loop_labels.iter().any(|l| l.as_deref() == Some(label)) {

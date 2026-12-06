@@ -46,7 +46,7 @@ ekspor golongan Lru {
 
     pribadi gawe tandhani(kunci: teks) {
         muwani urutan_anyar = [];
-        kanggo k ing iki.urutan {
+        coli k ing iki.urutan {
             nek k != kunci {
                 dorong(urutan_anyar, k);
             }

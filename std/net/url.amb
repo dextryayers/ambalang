@@ -4,7 +4,7 @@ paket std_url;
 // byte pisanan saka encoding UTF-8-e.
 ekspor gawe encode(x: teks): teks {
     muwani hasil = "";
-    kanggo c ing x {
+    coli c ing x {
         muwani k = kode_karakter(c);
         nek (k >= 48 && k <= 57) || (k >= 65 && k <= 90) ||
             (k >= 97 && k <= 122) || k == 45 || k == 46 || k == 95 || k == 126 {
@@ -45,7 +45,7 @@ ekspor gawe decode(x: teks): teks {
 
 ekspor gawe parse_query(q: teks): objek {
     muwani hasil = {};
-    kanggo pasangan ing pecah(q, "&") {
+    coli pasangan ing pecah(q, "&") {
         nek dawa(pasangan) == 0 {
             skip;
         }
@@ -62,7 +62,7 @@ ekspor gawe parse_query(q: teks): objek {
 
 ekspor gawe build_query(params: objek): teks {
     muwani bagian = [];
-    kanggo k ing kunci(params) {
+    coli k ing kunci(params) {
         dorong(bagian, encode(k) + "=" + encode(params[k]));
     }
     balek gabung(bagian, "&");

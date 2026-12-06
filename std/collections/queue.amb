@@ -41,7 +41,7 @@ ekspor golongan Antrian {
 
     pribadi gawe rapikan() {
         muwani anyar_list = [];
-        kanggo i ing iki.kepala..dawa(iki.data) {
+        coli i ing iki.kepala..dawa(iki.data) {
             dorong(anyar_list, iki.data[i]);
         }
         iki.data = anyar_list;

@@ -554,7 +554,7 @@ impl Parser {
                         span: start,
                     });
                 }
-                "kanggo" => {
+                "coli" => {
                     self.advance();
                     let (first, _) = self.decl_name("jeneng variabel puteran", false)?;
                     let (key, value) = if self.eat(&TokKind::Comma) {

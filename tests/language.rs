@@ -368,7 +368,7 @@ omong(turunan_param(4));
 
 gawe jumlah(...xs: angka): angka {
     muwani total = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total;
@@ -440,8 +440,8 @@ fn match_binding_with_alternatives_is_rejected() {
 fn labeled_loops_jump_to_the_named_loop() {
     let out = ok(
         r#"muwani hasil = [];
-luar: kanggo i ing 0..3 {
-    dalam: kanggo j ing 0..3 {
+luar: coli i ing 0..3 {
+    dalam: coli j ing 0..3 {
         nek j == 1 {
             skip ing dalam;
         }
@@ -467,7 +467,7 @@ omong("rampung");
 #[test]
 fn label_must_name_a_loop() {
     let err = fail("luar: omong(1);\n");
-    assert!(err.contains("label mung kena kanggo puteran"), "{err}");
+    assert!(err.contains("label mung kena"), "{err}");
     let err = fail("luar: muter iyo { mandek ing oraana; }\n");
     assert!(err.contains("ora ana puteran"), "{err}");
 }
@@ -552,7 +552,7 @@ fn diagnostics_include_source_snippet() {
 #[test]
 fn wgsl_supports_math_builtins_and_range_loops() {
     let path = source_file(
-        "gawe hitung(x: desimal): desimal {\n    muwani total = 0.0;\n    kanggo i ing 0..3 {\n        total += akar(x) + sin(x);\n    }\n    balek total;\n}\n",
+        "gawe hitung(x: desimal): desimal {\n    muwani total = 0.0;\n    coli i ing 0..3 {\n        total += akar(x) + sin(x);\n    }\n    balek total;\n}\n",
     );
     let out = Command::new(bin())
         .arg("emit-wgsl")
@@ -651,4 +651,12 @@ fn python_native_syntax_uses_ambalang_style() {
         "impor_py \"json\" minangka j;\nmuwani d = j.loads(\"{\\\"a\\\": 1}\");\nomong(d[\"a\"]);\nd[\"b\"] = 2;\nomong(j.dumps(d));\n",
     );
     assert_eq!(out, "1\n{\"a\": 1, \"b\": 2}\n");
+}
+
+#[test]
+fn graph_bitset_fraction_and_automation_work() {
+    let out = ok(
+        "impor \"std/collections/graph.amb\" minangka gr;\nimpor \"std/collections/bitset.amb\" minangka bs;\nimpor \"std/math/fraction.amb\" minangka fr;\nimpor \"std/otomatisasi.amb\" minangka ot;\nmuwani g = gr.graf();\ngr.tambah_sisi(g, \"a\", \"b\");\ngr.tambah_sisi(g, \"b\", \"c\");\nomong(gabung(gr.bfs(g, \"a\"), \",\"));\nomong(gabung(gr.urutan_topologis(g), \",\"));\nmuwani s = anyar bs.BitSet();\ns.pasang(3);\ns.pasang(7);\nomong(s.cacah());\nomong(fr.teks(fr.tambah(fr.pecahan(1, 2), fr.pecahan(1, 3))));\nomong(trim(ot.output(\"echo saka-shell\")));\n",
+    );
+    assert_eq!(out, "a,b,c\na,b,c\n2\n5/6\nsaka-shell\n");
 }

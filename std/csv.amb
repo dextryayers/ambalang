@@ -46,9 +46,9 @@ ekspor gawe parse(x: teks): larik {
 
 ekspor gawe stringify(rows: larik): teks {
     muwani baris_teks = [];
-    kanggo row ing rows {
+    coli row ing rows {
         muwani kolom_teks = [];
-        kanggo f ing row {
+        coli f ing row {
             muwani s = f as teks;
             nek golek(s, ",") >= 0 || golek(s, "\"") >= 0 || golek(s, "\n") >= 0 {
                 s = "\"" + ganti(s, "\"", "\"\"") + "\"";

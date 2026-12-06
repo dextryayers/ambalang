@@ -22,7 +22,7 @@ ekspor gawe rentang(mulai: angka, rampung: angka, langkah: angka): larik {
 
 ekspor gawe enumerasi(xs) {
     muwani hasil = [];
-    kanggo i, x ing xs {
+    coli i, x ing xs {
         dorong(hasil, [i, x]);
     }
     balek hasil;
@@ -31,7 +31,7 @@ ekspor gawe enumerasi(xs) {
 ekspor gawe zip(a, b) {
     muwani hasil = [];
     muwani n = min(dawa(a), dawa(b));
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, [a[i], b[i]]);
     }
     balek hasil;
@@ -39,8 +39,8 @@ ekspor gawe zip(a, b) {
 
 ekspor gawe siklus(xs, n: angka) {
     muwani hasil = [];
-    kanggo puteran ing 0..n {
-        kanggo x ing xs {
+    coli puteran ing 0..n {
+        coli x ing xs {
             dorong(hasil, x);
         }
     }
@@ -50,7 +50,7 @@ ekspor gawe siklus(xs, n: angka) {
 ekspor gawe akumulasi(xs) {
     muwani hasil = [];
     muwani total = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
         dorong(hasil, total);
     }

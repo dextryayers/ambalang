@@ -28,7 +28,7 @@ ekspor gawe bfs(g: objek, mulai: teks): larik {
         muwani node = antrian[i];
         i += 1;
         dorong(hasil, node);
-        kanggo t ing g[node] {
+        coli t ing g[node] {
             nek !ana_kunci(dilihat, t) {
                 dilihat[t] = iyo;
                 dorong(antrian, t);
@@ -51,7 +51,7 @@ gawe dfs_bantuan(g, node, dilihat, hasil) {
     }
     dilihat[node] = iyo;
     dorong(hasil, node);
-    kanggo t ing g[node] {
+    coli t ing g[node] {
         dfs_bantuan(g, t, dilihat, hasil);
     }
 }
@@ -59,11 +59,11 @@ gawe dfs_bantuan(g, node, dilihat, hasil) {
 // Urutan topologis kanthi algoritma Kahn; balek kosong yen ana siklus.
 ekspor gawe urutan_topologis(g: objek): larik {
     muwani derajat = {};
-    kanggo t ing kunci(g) {
+    coli t ing kunci(g) {
         derajat[t] = 0;
     }
-    kanggo t ing kunci(g) {
-        kanggo u ing g[t] {
+    coli t ing kunci(g) {
+        coli u ing g[t] {
             nek !ana_kunci(derajat, u) {
                 derajat[u] = 0;
             }
@@ -71,7 +71,7 @@ ekspor gawe urutan_topologis(g: objek): larik {
         }
     }
     muwani antrian = [];
-    kanggo t ing kunci(derajat) {
+    coli t ing kunci(derajat) {
         nek derajat[t] == 0 {
             dorong(antrian, t);
         }
@@ -83,7 +83,7 @@ ekspor gawe urutan_topologis(g: objek): larik {
         i += 1;
         dorong(hasil, node);
         nek ana_kunci(g, node) {
-            kanggo u ing g[node] {
+            coli u ing g[node] {
                 derajat[u] -= 1;
                 nek derajat[u] == 0 {
                     dorong(antrian, u);

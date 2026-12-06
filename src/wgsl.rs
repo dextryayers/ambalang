@@ -470,7 +470,7 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 if key.is_some() {
                     return Err(self.err(
                         stmt.span,
-                        "kanggo karo kunci ora didhukung backend WGSL",
+                        "coli karo kunci ora didhukung backend WGSL",
                     ));
                 }
                 let ExprKind::Range {
@@ -481,7 +481,7 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 else {
                     return Err(self.err(
                         iterable.span,
-                        "kanggo WGSL mung ndhukung range angka",
+                        "coli WGSL mung ndhukung range angka",
                     ));
                 };
                 let (start_code, start_ty) = self.expr(start)?;

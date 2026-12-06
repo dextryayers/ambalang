@@ -1,27 +1,27 @@
 muwani xs = [10, 20, 30, 40];
 muwani total = 0;
 
-kanggo x ing xs {
+coli x ing xs {
     total += x;
 }
 omong("total: " + total);
 
-kanggo i, x ing xs {
+coli i, x ing xs {
     omong(i + ": " + x);
 }
 
 muwani o = {a: 1, b: 2};
-kanggo k ing o {
+coli k ing o {
     omong("kunci: " + k);
 }
-kanggo k, v ing o {
+coli k, v ing o {
     omong(k + " = " + v);
 }
 
-kanggo n ing 1..4 {
+coli n ing 1..4 {
     omong("range: " + n);
 }
-kanggo n ing 1..=3 {
+coli n ing 1..=3 {
     omong("inklusif: " + n);
 }
 

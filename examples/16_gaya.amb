@@ -6,12 +6,12 @@ umur := 3;
 
 omong("${jeneng} umur ${umur} taun");
 
-kanggo i ing 1..=3 {
+coli i ing 1..=3 {
     omong("iterasi ${i}: ${i * i}");
 }
 
 muwani kutha = {jeneng: "Surabaya", pulo: "Jawa"};
-kanggo kunci, nilai ing kutha {
+coli kunci, nilai ing kutha {
     omong("${kunci} = ${nilai}");
 }
 

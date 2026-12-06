@@ -32,7 +32,7 @@ ekspor golongan Himpunan {
     }
 
     umum gawe gabung(lain) {
-        kanggo x ing lain.item() {
+        coli x ing lain.item() {
             iki.tambah(x);
         }
         balek iki;
@@ -40,7 +40,7 @@ ekspor golongan Himpunan {
 
     umum gawe irisan(lain) {
         muwani hasil = anyar Himpunan();
-        kanggo x ing lain.item() {
+        coli x ing lain.item() {
             nek iki.ana(x) {
                 hasil.tambah(x);
             }
@@ -50,7 +50,7 @@ ekspor golongan Himpunan {
 
     umum gawe beda(lain) {
         muwani hasil = anyar Himpunan();
-        kanggo x ing iki.item() {
+        coli x ing iki.item() {
             nek !lain.ana(x) {
                 hasil.tambah(x);
             }

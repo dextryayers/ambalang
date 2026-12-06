@@ -59,7 +59,7 @@ golongan Parser {
 
     pribadi gawe hex4(): angka {
         muwani hasil = 0;
-        kanggo i ing 0..4 {
+        coli i ing 0..4 {
             nek iki.mburi() {
                 ambyar("escape unicode JSON ora rampung");
             }
@@ -281,7 +281,7 @@ gawe hex4(n: angka): teks {
 
 gawe kutip(x: teks): teks {
     muwani hasil = "\"";
-    kanggo c ing x {
+    coli c ing x {
         muwani k = kode_karakter(c);
         nek c == "\"" {
             hasil += "\\\"";
@@ -321,14 +321,14 @@ ekspor gawe stringify(v): teks {
     }
     nek j == "larik" {
         muwani bagian = [];
-        kanggo x ing v {
+        coli x ing v {
             dorong(bagian, stringify(x));
         }
         balek "[" + gabung(bagian, ",") + "]";
     }
     nek j == "objek" {
         muwani bagian = [];
-        kanggo k ing v {
+        coli k ing v {
             dorong(bagian, kutip(k) + ":" + stringify(v[k]));
         }
         balek "{" + gabung(bagian, ",") + "}";

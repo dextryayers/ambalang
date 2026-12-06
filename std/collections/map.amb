@@ -2,7 +2,7 @@ paket std_map;
 
 ekspor gawe entri(o) {
     muwani hasil = [];
-    kanggo k ing o {
+    coli k ing o {
         dorong(hasil, [k, o[k]]);
     }
     balek hasil;
@@ -10,7 +10,7 @@ ekspor gawe entri(o) {
 
 ekspor gawe nilai(o) {
     muwani hasil = [];
-    kanggo k ing o {
+    coli k ing o {
         dorong(hasil, o[k]);
     }
     balek hasil;
@@ -18,7 +18,7 @@ ekspor gawe nilai(o) {
 
 ekspor gawe saka_entri(es) {
     muwani hasil = {};
-    kanggo e ing es {
+    coli e ing es {
         hasil[e[0]] = e[1];
     }
     balek hasil;
@@ -26,10 +26,10 @@ ekspor gawe saka_entri(es) {
 
 ekspor gawe gabung(a, b) {
     muwani hasil = {};
-    kanggo k ing a {
+    coli k ing a {
         hasil[k] = a[k];
     }
-    kanggo k ing b {
+    coli k ing b {
         hasil[k] = b[k];
     }
     balek hasil;
@@ -37,7 +37,7 @@ ekspor gawe gabung(a, b) {
 
 ekspor gawe pilih(o, ks) {
     muwani hasil = {};
-    kanggo k ing ks {
+    coli k ing ks {
         nek ana_kunci(o, k) {
             hasil[k] = o[k];
         }
@@ -47,7 +47,7 @@ ekspor gawe pilih(o, ks) {
 
 ekspor gawe tanpa(o, ks) {
     muwani hasil = {};
-    kanggo k ing o {
+    coli k ing o {
         nek indeks(ks, k) < 0 {
             hasil[k] = o[k];
         }
@@ -57,7 +57,7 @@ ekspor gawe tanpa(o, ks) {
 
 ekspor gawe walik(o) {
     muwani hasil = {};
-    kanggo k ing o {
+    coli k ing o {
         hasil[o[k] as teks] = k;
     }
     balek hasil;

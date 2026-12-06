@@ -74,7 +74,7 @@ ekspor gawe rata(xs): desimal {
         balek 0.0;
     }
     muwani total = 0.0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total / (dawa(xs) as desimal);
@@ -82,7 +82,7 @@ ekspor gawe rata(xs): desimal {
 
 ekspor gawe salin_larik(xs) {
     muwani hasil = [];
-    kanggo x ing xs {
+    coli x ing xs {
         dorong(hasil, x);
     }
     balek hasil;
@@ -108,7 +108,7 @@ ekspor gawe kisaran(xs) {
     }
     muwani minimum = xs[0];
     muwani maksimum = xs[0];
-    kanggo x ing xs {
+    coli x ing xs {
         minimum = min(minimum, x);
         maksimum = maks(maksimum, x);
     }
@@ -117,7 +117,7 @@ ekspor gawe kisaran(xs) {
 
 ekspor gawe modus(xs) {
     muwani hitung = {};
-    kanggo x ing xs {
+    coli x ing xs {
         muwani k = x as teks;
         nek ana_kunci(hitung, k) {
             hitung[k] += 1;
@@ -127,7 +127,7 @@ ekspor gawe modus(xs) {
     }
     muwani kunci_menang = "";
     muwani paling_akeh = 0;
-    kanggo k ing hitung {
+    coli k ing hitung {
         nek hitung[k] > paling_akeh {
             paling_akeh = hitung[k];
             kunci_menang = k;

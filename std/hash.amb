@@ -2,7 +2,7 @@ paket std_hash;
 
 ekspor gawe djb2(x: teks): angka {
     muwani h = 5381;
-    kanggo c ing x {
+    coli c ing x {
         h = ((h << 5) + h + kode_karakter(c)) & 0x7fffffff;
     }
     balek h;
@@ -10,7 +10,7 @@ ekspor gawe djb2(x: teks): angka {
 
 ekspor gawe fnv1a(x: teks): angka {
     muwani h = 2166136261;
-    kanggo c ing x {
+    coli c ing x {
         h = (h ^ kode_karakter(c)) & 0x7fffffff;
         h = (h * 16777619) & 0x7fffffff;
     }

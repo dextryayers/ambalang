@@ -6,9 +6,9 @@ ekspor gawe transpose(m) {
         balek hasil;
     }
     muwani kolom = dawa(m[0]);
-    kanggo j ing 0..kolom {
+    coli j ing 0..kolom {
         muwani baris = [];
-        kanggo i ing 0..dawa(m) {
+        coli i ing 0..dawa(m) {
             dorong(baris, m[i][j]);
         }
         dorong(hasil, baris);
@@ -22,11 +22,11 @@ ekspor gawe kali(a, b) {
         balek hasil;
     }
     muwani kolom_b = dawa(b[0]);
-    kanggo i ing 0..dawa(a) {
+    coli i ing 0..dawa(a) {
         muwani baris = [];
-        kanggo j ing 0..kolom_b {
+        coli j ing 0..kolom_b {
             muwani total = 0;
-            kanggo k ing 0..dawa(b) {
+            coli k ing 0..dawa(b) {
                 total += a[i][k] * b[k][j];
             }
             dorong(baris, total);
@@ -38,9 +38,9 @@ ekspor gawe kali(a, b) {
 
 ekspor gawe identitas(n: angka) {
     muwani hasil = [];
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         muwani baris = [];
-        kanggo j ing 0..n {
+        coli j ing 0..n {
             nek i == j {
                 dorong(baris, 1);
             } nekora {
@@ -54,9 +54,9 @@ ekspor gawe identitas(n: angka) {
 
 ekspor gawe tambah(a, b) {
     muwani hasil = [];
-    kanggo i ing 0..dawa(a) {
+    coli i ing 0..dawa(a) {
         muwani baris = [];
-        kanggo j ing 0..dawa(a[i]) {
+        coli j ing 0..dawa(a[i]) {
             dorong(baris, a[i][j] + b[i][j]);
         }
         dorong(hasil, baris);
@@ -66,9 +66,9 @@ ekspor gawe tambah(a, b) {
 
 ekspor gawe skala(m, k) {
     muwani hasil = [];
-    kanggo baris ing m {
+    coli baris ing m {
         muwani anyar_list = [];
-        kanggo x ing baris {
+        coli x ing baris {
             dorong(anyar_list, x * k);
         }
         dorong(hasil, anyar_list);

@@ -13,14 +13,14 @@ ekspor gawe galat(x) {
 }
 
 ekspor gawe cetak_kabeh(xs) {
-    kanggo x ing xs {
+    coli x ing xs {
         omong(x);
     }
 }
 
 ekspor gawe baris(n: angka): teks {
     muwani hasil = "";
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         hasil += "-";
     }
     balek hasil;

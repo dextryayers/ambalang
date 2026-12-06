@@ -3,7 +3,7 @@ paket std_base64;
 saklek ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 gawe indeks(c: teks): angka {
-    kanggo i ing 0..dawa(ALPHABET) {
+    coli i ing 0..dawa(ALPHABET) {
         nek ALPHABET[i] == c {
             balek i;
         }
@@ -45,7 +45,7 @@ ekspor gawe decode(x: teks): teks {
     muwani hasil = "";
     muwani buffer = 0;
     muwani bit = 0;
-    kanggo c ing x {
+    coli c ing x {
         nek c == "=" {
             mandek;
         }

@@ -1,19 +1,22 @@
-// Jembatan Python asli: impor modul, panggil fungsi, konversi nilai.
+// Jembatan Python asli: library PyPI dipakai kanthi sintaks Ambalang.
 // Yen libpython ora kasedhiya, conto iki tetep mlaku kanthi pesen.
 coba {
-    muwani json = py_impor("json");
-    muwani data = py_panggil(json, "loads", ["{\"a\": 1, \"b\": [2, 3]}"]);
-    omong("a = " + py_teks(py_ambil(data, "a")));
-    omong("b = " + py_teks(py_ambil(data, "b")));
-    omong(py_teks(py_panggil(json, "dumps", [{x: 1, y: [2, 3]}])));
+    impor_py "json" minangka j;
+    muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
+    omong("a = " + data["a"]);
+    omong(j.dumps(data));
 
-    muwani mt = py_impor("math");
-    omong("akar 81 = " + py_teks(py_panggil(mt, "sqrt", [81])));
-    omong("eval = " + py_teks(py_eval("2 ** 10")));
+    impor_py "math" minangka mt;
+    omong("akar 81 = " + mt.sqrt(81));
+    omong("pi = " + mt.pi);
 
-    py_lepas(json);
-    py_lepas(data);
-    py_lepas(mt);
+    impor_py "numpy" minangka np;
+    muwani arr = np.array([1, 2, 3]);
+    omong("jumlah = " + np.sum(arr));
+    omong("norm = " + np.linalg.norm(arr));
+    coli x ing arr {
+        omong("item " + x);
+    }
 } tangkep e {
     omong("jembatan Python ora kasedhiya: " + e);
 }

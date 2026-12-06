@@ -16,7 +16,7 @@ gawe kategori(x: angka): teks {
 }
 
 muwani total = 0;
-kanggo n ing 1..=4 {
+coli n ing 1..=4 {
     nek n % 2 == 0 {
         skip;
     }

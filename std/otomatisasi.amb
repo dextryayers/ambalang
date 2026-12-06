@@ -33,7 +33,7 @@ ekspor gawe tulis_skrip(jalur: teks, isi: teks): teks {
 ekspor gawe golek_berkas(direktori: teks, seselan: teks): larik {
     muwani hasil = [];
     muwani daftar = jalankan_output("ls -1 " + direktori);
-    kanggo jeneng ing pecah(daftar, "\n") {
+    coli jeneng ing pecah(daftar, "\n") {
         muwani bersih = trim(jeneng);
         nek dawa(bersih) > 0 && pungkasan(bersih, seselan) {
             dorong(hasil, bersih);

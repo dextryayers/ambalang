@@ -1,6 +1,6 @@
 paket std_fraction;
 
-ekspor gawe anyar(pembilang: angka, panyebut: angka = 1) {
+ekspor gawe pecahan(pembilang: angka, panyebut: angka = 1) {
     nek panyebut == 0 {
         ambyar("panyebut ora kena nol");
     }
@@ -13,22 +13,22 @@ ekspor gawe anyar(pembilang: angka, panyebut: angka = 1) {
 }
 
 ekspor gawe tambah(a, b) {
-    balek anyar(a.p * b.q + b.p * a.q, a.q * b.q);
+    balek pecahan(a.p * b.q + b.p * a.q, a.q * b.q);
 }
 
 ekspor gawe kurang(a, b) {
-    balek anyar(a.p * b.q - b.p * a.q, a.q * b.q);
+    balek pecahan(a.p * b.q - b.p * a.q, a.q * b.q);
 }
 
 ekspor gawe ping(a, b) {
-    balek anyar(a.p * b.p, a.q * b.q);
+    balek pecahan(a.p * b.p, a.q * b.q);
 }
 
 ekspor gawe bagi(a, b) {
     nek b.p == 0 {
         ambyar("ora kena dibagi pecahan nol");
     }
-    balek anyar(a.p * b.q, a.q * b.p);
+    balek pecahan(a.p * b.q, a.q * b.p);
 }
 
 ekspor gawe desimal(a) {

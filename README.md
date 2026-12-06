@@ -54,12 +54,12 @@ rules, module loader, type checker, and borrow checker.
 | Typing | Static checking with inference and gradual `Unknown` |
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
-| Standard library | 36 embedded Ambalang modules under `std/` |
+| Standard library | 40 embedded Ambalang modules under `std/` |
 | Python interop | Optional `py_*` bridge to the real CPython runtime and its ecosystem |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
 | Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
 | Ergonomics | `${...}` text interpolation, REPL, project scaffold, test runner, AST dump, debug builds |
-| Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `kanggo`, `cocok` with guards, labeled loops |
+| Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `coli`, `cocok` with guards, labeled loops |
 | Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
 | Concurrency | Promise values backed by pthreads |
 | License | MIT, as declared in `Cargo.toml` |
@@ -377,7 +377,7 @@ gawe tambah(a: angka, b: angka = 10): angka {
 
 gawe jumlah(...xs: angka): angka {
     muwani total = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total;
@@ -413,18 +413,18 @@ nganti i >= 3 {
     i += 1;
 }
 
-kanggo x ing [10, 20, 30] {
+coli x ing [10, 20, 30] {
     omong(x);
 }
 
-kanggo i, x ing [10, 20, 30] {
+coli i, x ing [10, 20, 30] {
     omong(i + ": " + x);
 }
 ```
 
 - `muter` is a while loop.
 - `nganti` is a do-until loop.
-- `kanggo` iterates arrays, text, objects, or ranges.
+- `coli` iterates arrays, text, objects, or ranges.
 - `mandek` breaks; `skip` continues.
 
 Pattern matching:
@@ -472,8 +472,8 @@ Loops can be labeled. `mandek ing <label>` and `skip ing <label>` are
 unambiguous because the label follows `ing`:
 
 ```amb
-luar: kanggo i ing 0..3 {
-    dalam: kanggo j ing 0..3 {
+luar: coli i ing 0..3 {
+    dalam: coli j ing 0..3 {
         nek j == 1 {
             skip ing dalam;
         }
@@ -501,7 +501,7 @@ omong(o.jeneng);
 omong(o["umur"]);
 o.umur = 4;
 
-kanggo n ing 1..=3 {
+coli n ing 1..=3 {
     omong(n);
 }
 ```
@@ -841,6 +841,8 @@ them.
 | `wektu_mili()` | Unix time in milliseconds. |
 | `acak()` | Random decimal in `[0, 1)`. |
 | `acak_rentang(min, max)` | Random integer in `[min, max)`. |
+| `jalankan(cmd)` | Run a shell command; returns its exit code. |
+| `jalankan_output(cmd)` | Run a shell command and return its captured stdout. |
 
 ### Python Bridge
 
@@ -870,6 +872,23 @@ converted between the two runtimes:
 | `py_eval(kode)` | Evaluate an expression; returns a handle. |
 | `py_eksekusi(kode)` | Execute statements for their side effects. |
 | `py_lepas(handle)` | Drop a handle and release its reference. |
+
+Native Ambalang syntax is preferred:
+
+```amb
+impor_py "json" minangka j;
+
+muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
+omong(data["a"]);          // indeks
+data["c"] = 9;            // set indeks
+omong(j.dumps(data));     // metode
+```
+
+`impor_py "modul" minangka alias` binds a Python module to an ordinary
+Ambalang name. Field access, calls, indexing, assignment, iteration, truth
+tests, and printing are dispatched to Python when the value is a Python object,
+so the code reads like normal Ambalang. The explicit built-ins remain
+available:
 
 ```amb
 muwani json = py_impor("json");
@@ -932,6 +951,7 @@ choose their own short alias with `minangka`.
 | `std/math/matrix.amb` | Transpose, multiply, identity, addition, scaling. |
 | `std/math/geometry.amb` | Distance, circle and triangle area, hypotenuse, angles, polygon area. |
 | `std/math/stats.amb` | Mean, variance, standard deviation, percentile, correlation, z-score. |
+| `std/math/fraction.amb` | Exact fractions with add, subtract, multiply, divide, and decimal conversion. |
 
 ### Collections
 
@@ -944,6 +964,8 @@ choose their own short alias with `minangka`.
 | `std/collections/queue.amb` | `Antrian` class. |
 | `std/collections/heap.amb` | `TumpukanCilik` binary min-heap. |
 | `std/collections/lru.amb` | `Lru` cache with capacity-based eviction. |
+| `std/collections/graph.amb` | Directed graphs with BFS, DFS, and topological ordering. |
+| `std/collections/bitset.amb` | `BitSet` class with set, clear, test, and count. |
 | `std/iter.amb` | Ranges with steps, enumerate, zip, cycle, accumulate, pairing. |
 
 ### I/O and System
@@ -954,6 +976,7 @@ choose their own short alias with `minangka`.
 | `std/io/file.amb` | Read, write, line-based files, append, delete. |
 | `std/io/path.amb` | Join, basename, dirname, extension, absolute check. |
 | `std/system/environment.amb` | Environment variables, arguments, working directory. |
+| `std/otomatisasi.amb` | Shell automation: run commands, capture output, scripts, file discovery. |
 | `std/datetime.amb` | Epoch conversion, ISO formatting, current date/time. |
 | `std/uuid.amb` | UUID v4 and short IDs. |
 | `std/log.amb` | Leveled logging. |
@@ -1065,7 +1088,7 @@ This keeps the repository modular while preserving a single-file C output.
 - A return on every path.
 - Integer and float literals, booleans.
 - Local variables with initializers.
-- `nek`, `muter`, `kanggo` over integer ranges, `mandek`, `skip`, and `balek`.
+- `nek`, `muter`, `coli` over integer ranges, `mandek`, `skip`, and `balek`.
 - Assignments, including compound assignments.
 - Arithmetic, comparison, logical, and bitwise operators.
 - Numeric built-ins: `akar`, `mutlak`, `lantai`, `langit`, `bulat`, `min`,
@@ -1136,14 +1159,17 @@ ambalang/
 │   │   ├── stack.amb
 │   │   ├── queue.amb
 │   │   ├── heap.amb
-│   │   └── lru.amb
+│   │   ├── lru.amb
+│   │   ├── graph.amb
+│   │   └── bitset.amb
 │   ├── math/
 │   │   ├── basic.amb
 │   │   ├── random.amb
 │   │   ├── vector.amb
 │   │   ├── matrix.amb
 │   │   ├── geometry.amb
-│   │   └── stats.amb
+│   │   ├── stats.amb
+│   │   └── fraction.amb
 │   ├── encoding/
 │   │   └── hex.amb
 │   ├── net/
@@ -1158,6 +1184,7 @@ ambalang/
 │   │   └── environment.amb
 │   ├── text.amb
 │   ├── validasi.amb
+│   ├── otomatisasi.amb
 │   ├── iter.amb
 │   ├── hash.amb
 │   ├── base64.amb
@@ -1357,7 +1384,7 @@ Ambalang deliberately chooses a few conservative positions:
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
-- The embedded standard library (36 modules) is still growing; there is no
+- The embedded standard library (40 modules) is still growing; there is no
   package manager, language server, or formatter.
 - The Python bridge requires a CPython shared library at runtime, is
   single-threaded, and exposes handles rather than automatic reference

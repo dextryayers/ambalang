@@ -2,7 +2,7 @@ paket std_array;
 
 ekspor gawe salin(xs) {
     muwani hasil = [];
-    kanggo x ing xs {
+    coli x ing xs {
         dorong(hasil, x);
     }
     balek hasil;
@@ -10,7 +10,7 @@ ekspor gawe salin(xs) {
 
 ekspor gawe jumlah(xs) {
     muwani total = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total;
@@ -26,7 +26,7 @@ ekspor gawe rata(xs): desimal {
 ekspor gawe unik(xs) {
     muwani dilihat = {};
     muwani hasil = [];
-    kanggo x ing xs {
+    coli x ing xs {
         muwani k = x as teks;
         nek !ana_kunci(dilihat, k) {
             dilihat[k] = iyo;
@@ -39,7 +39,7 @@ ekspor gawe unik(xs) {
 ekspor gawe zip(a, b) {
     muwani hasil = [];
     muwani n = min(dawa(a), dawa(b));
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, [a[i], b[i]]);
     }
     balek hasil;
@@ -47,7 +47,7 @@ ekspor gawe zip(a, b) {
 
 ekspor gawe enumerasi(xs) {
     muwani hasil = [];
-    kanggo i, x ing xs {
+    coli i, x ing xs {
         dorong(hasil, [i, x]);
     }
     balek hasil;
@@ -72,9 +72,9 @@ ekspor gawe potong(xs, ukuran: angka) {
 
 ekspor gawe datar(xs) {
     muwani hasil = [];
-    kanggo x ing xs {
+    coli x ing xs {
         nek opo x == "larik" {
-            kanggo y ing x {
+            coli y ing x {
                 dorong(hasil, y);
             }
         } nekora {
@@ -100,7 +100,7 @@ ekspor gawe maksimum(xs) {
         balek kosong;
     }
     muwani hasil = xs[0];
-    kanggo x ing xs {
+    coli x ing xs {
         hasil = maks(hasil, x);
     }
     balek hasil;
@@ -111,7 +111,7 @@ ekspor gawe minimum(xs) {
         balek kosong;
     }
     muwani hasil = xs[0];
-    kanggo x ing xs {
+    coli x ing xs {
         hasil = min(hasil, x);
     }
     balek hasil;
@@ -119,7 +119,7 @@ ekspor gawe minimum(xs) {
 
 ekspor gawe rentang(n: angka) {
     muwani hasil = [];
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, i);
     }
     balek hasil;
@@ -127,7 +127,7 @@ ekspor gawe rentang(n: angka) {
 
 ekspor gawe isi(n: angka, v) {
     muwani hasil = [];
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         dorong(hasil, v);
     }
     balek hasil;
@@ -135,7 +135,7 @@ ekspor gawe isi(n: angka, v) {
 
 ekspor gawe frekuensi(xs) {
     muwani hasil = {};
-    kanggo x ing xs {
+    coli x ing xs {
         muwani k = x as teks;
         nek ana_kunci(hasil, k) {
             hasil[k] += 1;
@@ -148,7 +148,7 @@ ekspor gawe frekuensi(xs) {
 
 ekspor gawe kelompok(xs) {
     muwani hasil = {};
-    kanggo x ing xs {
+    coli x ing xs {
         muwani k = x as teks;
         nek !ana_kunci(hasil, k) {
             hasil[k] = [];

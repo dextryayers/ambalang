@@ -17,7 +17,7 @@ golongan Akun {
 
 gawe total(xs: larik): angka {
     muwani hasil = 0;
-    kanggo x ing xs {
+    coli x ing xs {
         hasil += x;
     }
     balek hasil;

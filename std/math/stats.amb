@@ -6,7 +6,7 @@ ekspor gawe rata(xs) {
         balek 0.0;
     }
     muwani total = 0.0;
-    kanggo x ing xs {
+    coli x ing xs {
         total += x;
     }
     balek total / (n as desimal);
@@ -19,7 +19,7 @@ ekspor gawe varian(xs) {
     }
     muwani m = rata(xs);
     muwani total = 0.0;
-    kanggo x ing xs {
+    coli x ing xs {
         muwani d = x - m;
         total += d * d;
     }
@@ -58,7 +58,7 @@ ekspor gawe korelasi(xs, ys) {
     muwani sxy = 0.0;
     muwani sxx = 0.0;
     muwani syy = 0.0;
-    kanggo i ing 0..n {
+    coli i ing 0..n {
         muwani dx = xs[i] - mx;
         muwani dy = ys[i] - my;
         sxy += dx * dy;
@@ -85,7 +85,7 @@ ekspor gawe rentang(xs) {
     }
     muwani paling_cilik = xs[0];
     muwani paling_gedhe = xs[0];
-    kanggo x ing xs {
+    coli x ing xs {
         nek x < paling_cilik {
             paling_cilik = x;
         }

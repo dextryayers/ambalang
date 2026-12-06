@@ -21,7 +21,7 @@ ekspor gawe kocok(xs) {
 
 ekspor gawe salin(xs) {
     muwani hasil = [];
-    kanggo x ing xs {
+    coli x ing xs {
         dorong(hasil, x);
     }
     balek hasil;
@@ -44,7 +44,7 @@ ekspor gawe pilih_bobot(xs, bobot) {
         balek kosong;
     }
     muwani total = 0;
-    kanggo b ing bobot {
+    coli b ing bobot {
         total += b;
     }
     nek total <= 0 {
@@ -52,7 +52,7 @@ ekspor gawe pilih_bobot(xs, bobot) {
     }
     muwani target = acak_rentang(0, total);
     muwani akumulasi = 0;
-    kanggo i, b ing bobot {
+    coli i, b ing bobot {
         akumulasi += b;
         nek target < akumulasi {
             balek xs[i];
