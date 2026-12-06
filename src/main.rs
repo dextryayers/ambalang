@@ -104,6 +104,10 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
             cmd_new(Path::new(&name))
         }
         "doctor" => cmd_doctor(),
+        "test" => {
+            let targets: Vec<String> = args.collect();
+            cmd_test(ui, &targets)
+        }
         "version" | "--version" | "-V" => {
             ui.version();
             Ok(())
@@ -642,6 +646,88 @@ fn cmd_doctor() -> std::result::Result<(), String> {
             cc
         ))
     }
+}
+
+fn cmd_test(ui: &Ui, targets: &[String]) -> std::result::Result<(), String> {
+    let files = collect_tests(targets)?;
+    if files.is_empty() {
+        return Err("ora ana berkas tes (*_test.amb)".to_string());
+    }
+    let mut passed = 0usize;
+    let mut failed = 0usize;
+    for file in &files {
+        let started = Instant::now();
+        let exe = temp_path("exe");
+        let result = compile(file, &exe, false).and_then(|()| {
+            let status = Command::new(&exe)
+                .status()
+                .map_err(|e| format!("ora bisa nglakokake tes: {e}"))?;
+            if status.success() {
+                Ok(())
+            } else {
+                Err(format!("status {}", status.code().unwrap_or(1)))
+            }
+        });
+        let _ = fs::remove_file(&exe);
+        let label = file.display().to_string();
+        let millis = started.elapsed().as_millis();
+        match result {
+            Ok(()) => {
+                passed += 1;
+                ui.outcome(true, &label, &format!("{millis} ms"));
+            }
+            Err(err) => {
+                failed += 1;
+                ui.outcome(false, &label, &format!("{millis} ms · {err}"));
+            }
+        }
+    }
+    ui.summary(passed, failed);
+    if failed > 0 {
+        process::exit(1);
+    }
+    Ok(())
+}
+
+fn collect_tests(targets: &[String]) -> std::result::Result<Vec<PathBuf>, String> {
+    let mut files = Vec::new();
+    let roots: Vec<PathBuf> = if targets.is_empty() {
+        vec![PathBuf::from(".")]
+    } else {
+        targets.iter().map(PathBuf::from).collect()
+    };
+    for root in roots {
+        if root.is_dir() {
+            collect_tests_in(&root, &mut files)?;
+        } else if root.is_file() {
+            files.push(root);
+        } else {
+            return Err(format!("'{}' ora ditemokake", root.display()));
+        }
+    }
+    files.sort();
+    files.dedup();
+    Ok(files)
+}
+
+fn collect_tests_in(dir: &Path, out: &mut Vec<PathBuf>) -> std::result::Result<(), String> {
+    let entries =
+        fs::read_dir(dir).map_err(|e| format!("ora bisa maca '{}': {e}", dir.display()))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("ora bisa maca '{}': {e}", dir.display()))?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if name.starts_with('.') || name == "target" {
+                continue;
+            }
+            collect_tests_in(&path, out)?;
+        } else if name.ends_with("_test.amb") {
+            out.push(path);
+        }
+    }
+    Ok(())
 }
 
 fn cmd_emit_ast(input: &Path) -> std::result::Result<(), String> {

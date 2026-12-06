@@ -103,6 +103,7 @@ impl Ui {
             ("emit-ast", "Tulisen AST modul utama"),
             ("repl", "Mlebu ing sesi interaktif"),
             ("new", "Gawe proyek anyar"),
+            ("test", "Lakokake berkas *_test.amb"),
             ("doctor", "Priksa lingkungan lan toolchain"),
             ("version", "Tampilake versi compiler"),
             ("help", "Tampilake pandhuan iki"),
@@ -121,6 +122,7 @@ impl Ui {
             "ambalang emit-ast <berkas.amb>",
             "ambalang repl",
             "ambalang new <direktori>",
+            "ambalang test [berkas-utawa-direktori...]",
         ] {
             println!("  {line}");
         }
@@ -189,5 +191,28 @@ impl Ui {
     pub fn error(&self, message: &str) {
         let mut stderr = std::io::stderr().lock();
         let _ = writeln!(stderr, "{} {}", self.err.error("error:"), message);
+    }
+
+    /// Baris asil siji tes: centhang ijo utawa silang abang.
+    pub fn outcome(&self, ok: bool, label: &str, detail: &str) {
+        let s = self.out;
+        let mark = if ok { s.green("✓") } else { s.red("✗") };
+        let detail = if detail.is_empty() {
+            String::new()
+        } else {
+            format!("  {}", s.dim(detail))
+        };
+        println!("{mark} {label}{detail}");
+    }
+
+    pub fn summary(&self, passed: usize, failed: usize) {
+        let s = self.out;
+        let counts = format!("{passed} lulus, {failed} gagal");
+        let counts = if failed == 0 {
+            s.green(&counts)
+        } else {
+            s.red(&counts)
+        };
+        println!("{}  {counts}", s.bold("asil:"));
     }
 }

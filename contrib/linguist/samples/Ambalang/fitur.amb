@@ -30,6 +30,8 @@ gawe jumlah(...xs: angka): angka {
 }
 
 muwani d: Arah = Arah.Wetan;
+pesen := "arah ${d}";
+omong(pesen);
 omong(langkah(d));
 omong(jumlah(1, 2, 3));
 

@@ -72,6 +72,7 @@
           "end": "\"",
           "name": "string.quoted.double.ambalang",
           "patterns": [
+            { "match": "\\$\\{[^}]*\\}", "name": "meta.interpolation.ambalang" },
             { "match": "\\\\.", "name": "constant.character.escape.ambalang" }
           ]
         },
@@ -80,6 +81,7 @@
           "end": "'",
           "name": "string.quoted.single.ambalang",
           "patterns": [
+            { "match": "\\$\\{[^}]*\\}", "name": "meta.interpolation.ambalang" },
             { "match": "\\\\.", "name": "constant.character.escape.ambalang" }
           ]
         }
@@ -140,7 +142,7 @@
     "operators": {
       "patterns": [
         {
-          "match": "\\*\\*|==|!=|<=|>=|&&|\\|\\||\\+=|-=|\\*=|/=|%=|<<|>>|\\.\\.=|\\|>|\\.\\.",
+          "match": ":=|\\*\\*|==|!=|<=|>=|&&|\\|\\||\\+=|-=|\\*=|/=|%=|<<|>>|\\.\\.=|\\|>|\\.\\.",
           "name": "keyword.operator.ambalang"
         },
         {

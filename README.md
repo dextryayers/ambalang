@@ -56,7 +56,8 @@ rules, module loader, type checker, and borrow checker.
 | Module system | Packages, imports, aliases, exports, cycle detection |
 | Standard library | 28 embedded Ambalang modules under `std/` |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
-| Declarations | Functions with default and variadic parameters, classes, enums, type aliases |
+| Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
+| Ergonomics | `${...}` text interpolation, REPL, project scaffold, AST dump, debug builds |
 | Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `kanggo`, `cocok` with guards, labeled loops |
 | Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
 | Concurrency | Promise values backed by pthreads |
@@ -204,11 +205,15 @@ ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
 ## Command Surface
 
 ```text
-ambalang run <berkas.amb> [--] [argumen...]
-ambalang build <berkas.amb> [-o <output>]
+ambalang run [--debug] <berkas.amb> [--] [argumen...]
+ambalang build [--debug] <berkas.amb> [-o <output>]
 ambalang check <berkas.amb>
 ambalang emit-c <berkas.amb> [-o <output>]
 ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
+ambalang emit-ast <berkas.amb>
+ambalang repl
+ambalang new <direktori>
+ambalang doctor
 ambalang version
 ambalang help
 ```
@@ -220,8 +225,27 @@ ambalang help
 | `check` | Runs the full front end, then checks the generated C with the C compiler. |
 | `emit-c` | Writes the self-contained C program to stdout or a file. |
 | `emit-wgsl` | Emits WGSL for the supported numeric subset. `--fungsi` selects one entry point. |
+| `emit-ast` | Dumps the parsed AST of the main module for compiler debugging. |
+| `repl` | Starts an interactive session; declarations persist, expressions print their value. |
+| `new` | Scaffolds a runnable project directory with `main.amb`. |
+| `doctor` | Reports the platform, C compiler, embedded std modules, and executable path. |
 | `version` | Prints the compiler version. |
 | `help` | Prints command help. |
+
+`--debug` (or `-g`) compiles with `-O0 -g -fno-omit-frame-pointer` instead of
+`-O2`, so the resulting binary can be inspected with `gdb` or `lldb`:
+
+```sh
+ambalang build --debug hello.amb -o hello-debug
+gdb ./hello-debug
+```
+
+The REPL understands `:help`, `:reset`, and `:metu` (or `:quit`). Piped input
+works too:
+
+```sh
+printf 'x := 2\nx * 3\n:quit\n' | ambalang repl
+```
 
 The CLI colors help, diagnostics, and progress only when the output stream is a
 terminal. Piped output stays plain, and `NO_COLOR=1` disables color explicitly.
@@ -256,10 +280,12 @@ Statements are separated by optional semicolons. Blocks use braces.
 muwani umur = 20;           // mutable, inferred as angka
 saklek jeneng = "Amba";     // immutable
 muwani skor: desimal = 3.5; // explicit annotation
+umur_lair := 2003;          // short declaration: mutable and inferred
 ```
 
 - `muwani` declares a mutable binding.
 - `saklek` declares an immutable binding and requires an initializer.
+- `:=` is the short form of `muwani <name> = <expr>`.
 - Type annotations follow `:`.
 
 | Type | Meaning |
@@ -300,6 +326,24 @@ muwani f = kosong;
 - `..` is an exclusive range; `..=` is inclusive.
 - `|>` pipes a value into a call.
 - `ing` tests membership: `2 ing xs`, `"mul" ing "ambalang"`.
+
+### Text Interpolation
+
+Text literals can embed expressions with `${...}`:
+
+```amb
+muwani jeneng = "Amba";
+muwani skor = 7;
+omong("Halo, ${jeneng}! Skor: ${skor + 1}");
+```
+
+- Both quote styles interpolate.
+- The embedded expression may contain calls, nested braces, and strings.
+- `\$` writes a literal dollar sign: `"\${jeneng}"` prints `${jeneng}`.
+- An empty `${}` is a compile error.
+
+Interpolation is ordinary text concatenation after parsing, so it works
+everywhere text is accepted.
 
 ### Functions
 
@@ -1087,6 +1131,7 @@ ambalang/
 │   ├── 13_pustaka.amb
 │   ├── 14_std.amb
 │   ├── 15_pilihan.amb
+│   ├── 16_gaya.amb
 │   └── pustaka/math.amb
 ├── shaders/
 │   ├── compute/
@@ -1127,6 +1172,7 @@ ambalang/
 | `examples/13_pustaka.amb` | Text, math, collection, time, and random built-ins. |
 | `examples/14_std.amb` | The embedded `std/` library across core, text, math, collections, I/O, encoding, and system modules. |
 | `examples/15_pilihan.amb` | Nominal enums, variant access, and exhaustive-style matching. |
+| `examples/16_gaya.amb` | Mixed style: `:=`, `${...}` interpolation, Python-style iteration, Lua-style tables. |
 
 Run all examples:
 
@@ -1218,7 +1264,9 @@ Ambalang deliberately chooses a few conservative positions:
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
 - The embedded standard library is still small and evolving; there is no
-  package manager, language server, formatter, or debugger.
+  package manager, language server, or formatter.
+- Debugging is source-level through `--debug` builds and external tools such as
+  `gdb`/`lldb`; there is no built-in interactive debugger or breakpoint UI.
 - `check` invokes the C compiler after the front end.
 - Async uses pthreads and promises, not a full asynchronous scheduler.
 
