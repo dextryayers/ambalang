@@ -1,7 +1,57 @@
 use std::path::PathBuf;
+use std::process::Command;
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn cli() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_ambalang"))
+}
+
+#[test]
+fn cli_help_and_version_are_discoverable() {
+    let out = cli().arg("help").output().expect("help");
+    assert!(out.status.success());
+    let help = String::from_utf8_lossy(&out.stdout);
+    for command in ["run", "build", "check", "emit-c", "emit-wgsl", "version", "help"] {
+        assert!(help.contains(command), "bantuan ora nyebut '{command}':\n{help}");
+    }
+
+    let out = cli().output().expect("tanpa argumen");
+    assert!(out.status.success());
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("PANGUUNAAN"),
+        "tanpa argumen kudu nuduhake bantuan"
+    );
+
+    let out = cli().arg("version").output().expect("version");
+    assert!(out.status.success());
+    let version = String::from_utf8_lossy(&out.stdout);
+    assert!(version.starts_with("ambalang "), "versi ora dikenali: {version}");
+    assert!(
+        version.contains(env!("CARGO_PKG_VERSION")),
+        "versi ora cocog karo Cargo.toml: {version}"
+    );
+}
+
+#[test]
+fn cli_rejects_unknown_commands_with_a_hint() {
+    let out = cli().arg("dudu-printah").output().expect("printah");
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("dudu-printah"), "{err}");
+    assert!(err.contains("ambalang help"), "{err}");
+}
+
+#[test]
+fn install_scripts_are_posix_shell() {
+    for script in ["install.sh", "uninstall.sh"] {
+        let path = root().join(script);
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("baca {script}"));
+        assert!(text.starts_with("#!/bin/sh"), "{script} kudu POSIX sh");
+        assert!(text.contains("ambalang"), "{script} kudu nyebut ambalang");
+    }
 }
 
 #[test]

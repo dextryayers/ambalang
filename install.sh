@@ -79,7 +79,13 @@ command -v "$CC_BIN" >/dev/null 2>&1 ||
     warn "compiler C '$CC_BIN' ora ditemokake; 'ambalang run' lan 'build' butuh iku"
 
 info "› nyusun ambalang (release)"
-(cd "$SCRIPT_DIR" && cargo build --release --quiet)
+BUILD_LOG=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/ambalang-build.$$")
+trap 'rm -f "$BUILD_LOG"' EXIT
+if ! (cd "$SCRIPT_DIR" && cargo build --release --quiet) >"$BUILD_LOG" 2>&1; then
+    cat "$BUILD_LOG" >&2
+    die "cargo build gagal"
+fi
+rm -f "$BUILD_LOG"
 BINARY=$SCRIPT_DIR/target/release/$PROGRAM
 [ -x "$BINARY" ] || die "binary release ora ditemokake: $BINARY"
 
