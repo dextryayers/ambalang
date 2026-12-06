@@ -1,4 +1,4 @@
-impor "pustaka/math.amb" minangka mt;
+gawe "pustaka/math.amb" minangka mt;
 
 omong(mt.jawaban);
 omong(mt.pinggih(21));

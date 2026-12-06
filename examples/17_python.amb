@@ -1,16 +1,16 @@
 // Jembatan Python asli: library PyPI dipakai kanthi sintaks Ambalang.
 // Yen libpython ora kasedhiya, conto iki tetep mlaku kanthi pesen.
 coba {
-    impor_py "json" minangka j;
+    rodok json minangka j;
     muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
     omong("a = " + data["a"]);
     omong(j.dumps(data));
 
-    impor_py "math" minangka mt;
+    rodok math minangka mt;
     omong("akar 81 = " + mt.sqrt(81));
     omong("pi = " + mt.pi);
 
-    impor_py "numpy" minangka np;
+    rodok numpy minangka np;
     muwani arr = np.array([1, 2, 3]);
     omong("jumlah = " + np.sum(arr));
     omong("norm = " + np.linalg.norm(arr));

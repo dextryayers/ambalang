@@ -1,13 +1,13 @@
 // Pustaka standar tambahan: geometri, statistik, heap, LRU, hex, URL,
 // validasi, lan template.
-impor "std/math/geometry.amb" minangka geo;
-impor "std/math/stats.amb" minangka st;
-impor "std/collections/heap.amb" minangka hp;
-impor "std/collections/lru.amb" minangka lru;
-impor "std/encoding/hex.amb" minangka hex;
-impor "std/net/url.amb" minangka url;
-impor "std/validasi.amb" minangka val;
-impor "std/text/template.amb" minangka tpl;
+gawe "std/math/geometry.amb" minangka geo;
+gawe "std/math/stats.amb" minangka st;
+gawe "std/collections/heap.amb" minangka hp;
+gawe "std/collections/lru.amb" minangka lru;
+gawe "std/encoding/hex.amb" minangka hex;
+gawe "std/net/url.amb" minangka url;
+gawe "std/validasi.amb" minangka val;
+gawe "std/text/template.amb" minangka tpl;
 
 omong("jarak: " + geo.jarak(0, 0, 3, 4));
 omong("jembar bunder: " + geo.jembar_bunder(1.0));

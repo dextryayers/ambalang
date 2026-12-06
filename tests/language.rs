@@ -267,10 +267,10 @@ fn file_io_uses_program_arguments() {
 #[test]
 fn embedded_stdlib_resolves_without_filesystem() {
     let out = ok(
-        r#"impor "std/math/basic.amb" minangka m;
-impor "std/collections/array.amb" minangka a;
-impor "std/base64.amb" minangka b;
-impor "std/json.amb" minangka j;
+        r#"gawe "std/math/basic.amb" minangka m;
+gawe "std/collections/array.amb" minangka a;
+gawe "std/base64.amb" minangka b;
+gawe "std/json.amb" minangka j;
 omong(m.gcd(12, 18));
 omong(a.unik([1, 2, 1]));
 omong(b.decode(b.encode("ambalang")));
@@ -283,9 +283,9 @@ omong(j.stringify(j.parse("{\"x\":1}")));
 #[test]
 fn stdlib_option_result_and_classes() {
     let out = ok(
-        r#"impor "std/core/option.amb" minangka opt;
-impor "std/core/result.amb" minangka res;
-impor "std/collections/set.amb" minangka set;
+        r#"gawe "std/core/option.amb" minangka opt;
+gawe "std/core/result.amb" minangka res;
+gawe "std/collections/set.amb" minangka set;
 muwani o = opt.saka(5);
 omong(o.ana());
 omong(o.jupuk(0));
@@ -308,7 +308,7 @@ omong(s.ukuran());
 #[test]
 fn stdlib_test_module_counts_assertions() {
     let out = ok(
-        r#"impor "std/test.amb" minangka tst;
+        r#"gawe "std/test.amb" minangka tst;
 tst.padha(1 + 1, 2, "penjumlahan");
 tst.bener(iyo, "bener");
 tst.salah(ora, "salah");
@@ -534,7 +534,7 @@ fn enum_import_export_works() {
     let main = dir.join("main.amb");
     std::fs::write(
         &main,
-        "impor \"warna.amb\" minangka wr;\nmuwani w: Warna = Warna.Ijo;\nomong(w == Warna.Ijo);\n",
+        "gawe \"warna.amb\" minangka wr;\nmuwani w: Warna = Warna.Ijo;\nomong(w == Warna.Ijo);\n",
     )
     .expect("tulis main");
     let out = Command::new(bin()).arg("run").arg(&main).output().expect("run");
@@ -648,7 +648,7 @@ fn python_native_syntax_uses_ambalang_style() {
         return;
     }
     let out = ok(
-        "impor_py \"json\" minangka j;\nmuwani d = j.loads(\"{\\\"a\\\": 1}\");\nomong(d[\"a\"]);\nd[\"b\"] = 2;\nomong(j.dumps(d));\n",
+        "rodok json minangka j;\nmuwani d = j.loads(\"{\\\"a\\\": 1}\");\nomong(d[\"a\"]);\nd[\"b\"] = 2;\nomong(j.dumps(d));\n",
     );
     assert_eq!(out, "1\n{\"a\": 1, \"b\": 2}\n");
 }
@@ -656,7 +656,7 @@ fn python_native_syntax_uses_ambalang_style() {
 #[test]
 fn graph_bitset_fraction_and_automation_work() {
     let out = ok(
-        "impor \"std/collections/graph.amb\" minangka gr;\nimpor \"std/collections/bitset.amb\" minangka bs;\nimpor \"std/math/fraction.amb\" minangka fr;\nimpor \"std/otomatisasi.amb\" minangka ot;\nmuwani g = gr.graf();\ngr.tambah_sisi(g, \"a\", \"b\");\ngr.tambah_sisi(g, \"b\", \"c\");\nomong(gabung(gr.bfs(g, \"a\"), \",\"));\nomong(gabung(gr.urutan_topologis(g), \",\"));\nmuwani s = anyar bs.BitSet();\ns.pasang(3);\ns.pasang(7);\nomong(s.cacah());\nomong(fr.teks(fr.tambah(fr.pecahan(1, 2), fr.pecahan(1, 3))));\nomong(trim(ot.output(\"echo saka-shell\")));\n",
+        "gawe \"std/collections/graph.amb\" minangka gr;\ngawe \"std/collections/bitset.amb\" minangka bs;\ngawe \"std/math/fraction.amb\" minangka fr;\ngawe \"std/otomatisasi.amb\" minangka ot;\nmuwani g = gr.graf();\ngr.tambah_sisi(g, \"a\", \"b\");\ngr.tambah_sisi(g, \"b\", \"c\");\nomong(gabung(gr.bfs(g, \"a\"), \",\"));\nomong(gabung(gr.urutan_topologis(g), \",\"));\nmuwani s = anyar bs.BitSet();\ns.pasang(3);\ns.pasang(7);\nomong(s.cacah());\nomong(fr.teks(fr.tambah(fr.pecahan(1, 2), fr.pecahan(1, 3))));\nomong(trim(ot.output(\"echo saka-shell\")));\n",
     );
     assert_eq!(out, "a,b,c\na,b,c\n2\n5/6\nsaka-shell\n");
 }

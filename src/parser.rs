@@ -169,6 +169,14 @@ impl Parser {
 
             if self.check_word("gawe") {
                 let start = self.advance().span;
+                if matches!(self.peek_kind(), TokKind::Text(_)) {
+                    if exported {
+                        return Err(Diag::at(start, "impor ora kena diekspor"));
+                    }
+                    let item = self.parse_import_after(start)?;
+                    items.push(item);
+                    continue;
+                }
                 let item = self.parse_function(start, false, exported, Access::Public, false)?;
                 items.push(item);
                 continue;
@@ -228,12 +236,17 @@ impl Parser {
 
     fn parse_import(&mut self) -> Result<Item> {
         let start = self.expect_word("impor")?.span;
+        self.parse_import_after(start)
+    }
+
+    /// Ngurai path lan alias sawise tembung impor (`impor` utawa `gawe`).
+    fn parse_import_after(&mut self, start: Span) -> Result<Item> {
         let path = match self.peek_kind().clone() {
             TokKind::Text(s) => {
                 self.advance();
                 s
             }
-            _ => return Err(self.err_here("butuh path teks sawise 'impor'")),
+            _ => return Err(self.err_here("butuh path teks")),
         };
         let alias = if self.eat_word("minangka") {
             let (name, _) = self.decl_name("alias impor", false)?;
@@ -675,7 +688,7 @@ impl Parser {
                         span: start,
                     });
                 }
-                "impor_py" => {
+                "rodok" => {
                     return self.parse_py_import();
                 }
                 "gawe" | "golongan" | "pilihan" | "tipe" | "impor" | "paket"
@@ -741,13 +754,12 @@ impl Parser {
 
     fn parse_py_import(&mut self) -> Result<Stmt> {
         let start = self.advance().span;
-        let module = match self.peek_kind().clone() {
-            TokKind::Text(s) => {
-                self.advance();
-                s
-            }
-            _ => return Err(self.err_here("butuh jeneng modul teks sawise 'impor_py'")),
-        };
+        let (mut module, _) = self.raw_ident("jeneng modul Python")?;
+        while self.eat(&TokKind::Dot) {
+            let (part, _) = self.raw_ident("jeneng modul Python")?;
+            module.push('.');
+            module.push_str(&part);
+        }
         let alias = if self.eat_word("minangka") {
             self.decl_name("alias Python", false)?.0
         } else {
