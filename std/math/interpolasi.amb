@@ -1,0 +1,55 @@
+paket std_interpolasi;
+
+ekspor gawe jepit(x, cilik, gedhe) {
+    nek x < cilik {
+        balek cilik
+    }
+    nek x > gedhe {
+        balek gedhe
+    }
+    balek x
+}
+
+ekspor gawe lerp(a, b, t) {
+    balek a + (b - a) * t
+}
+
+ekspor gawe peta(x, saka_cilik, saka_gedhe, menyang_cilik, menyang_gedhe) {
+    nek saka_gedhe == saka_cilik {
+        balek menyang_cilik
+    }
+    balek menyang_cilik +
+        (x - saka_cilik) * (menyang_gedhe - menyang_cilik) / (saka_gedhe - saka_cilik)
+}
+
+ekspor gawe peta_jepit(x, saka_cilik, saka_gedhe, menyang_cilik, menyang_gedhe) {
+    balek jepit(peta(x, saka_cilik, saka_gedhe, menyang_cilik, menyang_gedhe), menyang_cilik, menyang_gedhe)
+}
+
+ekspor gawe halus(t) {
+    muwani x = jepit(t, 0.0, 1.0)
+    balek x * x * (3.0 - 2.0 * x)
+}
+
+ekspor gawe halus_kaping(t) {
+    muwani x = jepit(t, 0.0, 1.0)
+    balek x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+}
+
+ekspor gawe langkah(x, wates) {
+    nek x < wates {
+        balek 0.0
+    }
+    balek 1.0
+}
+
+ekspor gawe bunder_menyang(x, kelipatan) {
+    nek kelipatan == 0 {
+        balek x
+    }
+    balek bulat(x / kelipatan) * kelipatan
+}
+
+ekspor gawe modul_positif(x, m) {
+    balek (x % m + m) % m
+}

@@ -17,6 +17,8 @@ static AmbaValue amba_py_field_get(AmbaValue obj, const char *name);
 static AmbaValue amba_py_field_set(AmbaValue obj, const char *name, AmbaValue val);
 static AmbaValue amba_py_method_call(AmbaValue obj, const char *name, int argc,
                                      AmbaValue *argv);
+static AmbaValue amba_py_panggil_kw(AmbaValue handle, AmbaValue name,
+                                    AmbaValue args, AmbaValue kwargs);
 static long long amba_py_len(AmbaValue v);
 static long long amba_py_iter_len(AmbaValue v);
 static AmbaValue amba_py_iter_value(AmbaValue v, long long i);

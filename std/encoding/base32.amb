@@ -1,0 +1,46 @@
+paket std_base32;
+
+ekspor saklek ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+// Encode larik byte (0..255) menyang Base32 RFC 4648 tanpa padding.
+ekspor gawe encode(bytes: larik): teks {
+    muwani hasil = ""
+    muwani bit = 0
+    muwani nilai = 0
+    coli b ing bytes {
+        nilai = (nilai << 8) | (b as angka)
+        bit += 8
+        muter bit >= 5 {
+            muwani indeks = (nilai >> (bit - 5)) & 31
+            muwani akhir = indeks + 1
+            hasil += ALPHABET[indeks..akhir]
+            bit -= 5
+        }
+    }
+    nek bit > 0 {
+        muwani indeks = (nilai << (5 - bit)) & 31
+        muwani akhir = indeks + 1
+        hasil += ALPHABET[indeks..akhir]
+    }
+    balek hasil
+}
+
+ekspor gawe decode(x: teks): larik {
+    muwani hasil = []
+    muwani bit = 0
+    muwani nilai = 0
+    muwani bersih = ganti(gedhe(trim(x)), "=", "")
+    coli c ing bersih {
+        muwani pos = golek(ALPHABET, c)
+        nek pos < 0 {
+            ambyar("karakter base32 ora valid: " + c)
+        }
+        nilai = (nilai << 5) | pos
+        bit += 5
+        nek bit >= 8 {
+            dorong(hasil, (nilai >> (bit - 8)) & 255)
+            bit -= 8
+        }
+    }
+    balek hasil
+}

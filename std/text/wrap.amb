@@ -1,0 +1,74 @@
+paket std_wrap;
+
+ekspor gawe bungkus(x: teks, jembar: angka): teks {
+    nek jembar <= 0 {
+        balek x
+    }
+    muwani tembung = pecah(trim(x), " ")
+    muwani hasil = ""
+    muwani baris = ""
+    coli t ing tembung {
+        nek dawa(baris) == 0 {
+            baris = t
+        } lekora dawa(baris) + 1 + dawa(t) <= jembar {
+            baris += " " + t
+        } nekora {
+            nek dawa(hasil) > 0 {
+                hasil += "\n"
+            }
+            hasil += baris
+            baris = t
+        }
+    }
+    nek dawa(baris) > 0 {
+        nek dawa(hasil) > 0 {
+            hasil += "\n"
+        }
+        hasil += baris
+    }
+    balek hasil
+}
+
+ekspor gawe tengah(x: teks, jembar: angka): teks {
+    muwani n = dawa(x)
+    nek n >= jembar {
+        balek x
+    }
+    muwani total = jembar - n
+    muwani kiwa = total / 2
+    muwani tengen = total - kiwa
+    balek ulang_spasi(kiwa) + x + ulang_spasi(tengen)
+}
+
+ekspor gawe kiwa(x: teks, jembar: angka): teks {
+    nek dawa(x) >= jembar {
+        balek x
+    }
+    balek x + ulang_spasi(jembar - dawa(x))
+}
+
+ekspor gawe tengen(x: teks, jembar: angka): teks {
+    nek dawa(x) >= jembar {
+        balek x
+    }
+    balek ulang_spasi(jembar - dawa(x)) + x
+}
+
+ekspor gawe rata_kabeh(x: teks, jembar: angka): teks {
+    muwani baris = pecah(x, "\n")
+    muwani hasil = []
+    coli b ing baris {
+        dorong(hasil, kiwa(b, jembar))
+    }
+    balek gabung(hasil, "\n")
+}
+
+gawe ulang_spasi(n: angka): teks {
+    muwani hasil = ""
+    muwani i = 0
+    muter i < n {
+        hasil += " "
+        i += 1
+    }
+    balek hasil
+}

@@ -2163,10 +2163,14 @@ impl<'a> Checker<'a> {
                         .and_then(|c| c.methods.iter().find(|m| m.name == *field))
                         .cloned();
                     if let Some(method) = method {
-                        let reordered =
-                            crate::program::bind_named_args(&method.params, args, named)
-                                .map_err(|m| self.err(span, m))?;
-                        return self.check_call(callee, &reordered, span);
+                        let _ = method;
+                        return Err(self.err(
+                            span,
+                            format!(
+                                "metode kelas '{}' ora ndhukung argumen jeneng; gunakake posisional",
+                                field
+                            ),
+                        ));
                     }
                     return Err(self.err(
                         span,

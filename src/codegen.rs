@@ -2379,6 +2379,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "py_eksekusi" => Some("amba_py_eksekusi"),
             "py_nilai" => Some("amba_py_nilai"),
             "py_teks" => Some("amba_py_teks"),
+            "py_jenis" => Some("amba_py_jenis"),
             "py_lepas" => Some("amba_py_lepas"),
             _ => None,
         };

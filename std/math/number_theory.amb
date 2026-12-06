@@ -1,0 +1,144 @@
+paket std_number_theory;
+
+ekspor gawe saringan(n: angka): larik {
+    muwani prima = [];
+    muwani i = 0
+    muter i <= n {
+        dorong(prima, iyo)
+        i += 1
+    }
+    nek n >= 0 {
+        prima[0] = ora
+    }
+    nek n >= 1 {
+        prima[1] = ora
+    }
+    muwani p = 2
+    muter p * p <= n {
+        nek prima[p] {
+            muwani q = p * p
+            muter q <= n {
+                prima[q] = ora
+                q += p
+            }
+        }
+        p += 1
+    }
+    muwani hasil = []
+    coli i, is_prima ing prima {
+        nek is_prima {
+            dorong(hasil, i)
+        }
+    }
+    balek hasil
+}
+
+ekspor gawe faktorisasi(n: angka): objek {
+    muwani hasil = {}
+    muwani sisa = mutlak(n)
+    nek sisa < 2 {
+        balek hasil
+    }
+    muwani p = 2
+    muter p * p <= sisa {
+        muter sisa % p == 0 {
+            nek ana_kunci(hasil, "" + p) {
+                hasil["" + p] += 1
+            } nekora {
+                hasil["" + p] = 1
+            }
+            sisa = sisa / p
+        }
+        p += 1
+    }
+    nek sisa > 1 {
+        nek ana_kunci(hasil, "" + sisa) {
+            hasil["" + sisa] += 1
+        } nekora {
+            hasil["" + sisa] = 1
+        }
+    }
+    balek hasil
+}
+
+ekspor gawe modpow(dhasar: angka, eksponen: angka, modul: angka): angka {
+    nek modul <= 0 {
+        ambyar("modul kudu positif")
+    }
+    muwani hasil = 1
+    muwani b = dhasar % modul
+    muwani e = eksponen
+    muter e > 0 {
+        nek e % 2 == 1 {
+            hasil = (hasil * b) % modul
+        }
+        b = (b * b) % modul
+        e = e / 2
+    }
+    balek hasil
+}
+
+ekspor gawe gcd_ekstensi(a: angka, b: angka): larik {
+    muwani lawas_r = a
+    muwani r = b
+    muwani lawas_s = 1
+    muwani s = 0
+    muwani lawas_t = 0
+    muwani t = 1
+    muter r != 0 {
+        muwani q = lawas_r / r
+        muwani temp = lawas_r - q * r
+        lawas_r = r
+        r = temp
+        temp = lawas_s - q * s
+        lawas_s = s
+        s = temp
+        temp = lawas_t - q * t
+        lawas_t = t
+        t = temp
+    }
+    balek [lawas_r, lawas_s, lawas_t]
+}
+
+ekspor gawe invers_modulo(a: angka, modul: angka): angka {
+    muwani asil = gcd_ekstensi(a, modul)
+    nek asil[0] != 1 {
+        ambyar("ora ana invers modulo")
+    }
+    balek (asil[1] % modul + modul) % modul
+}
+
+ekspor gawe phi(n: angka): angka {
+    muwani hasil = n
+    muwani sisa = n
+    muwani p = 2
+    muter p * p <= sisa {
+        nek sisa % p == 0 {
+            muter sisa % p == 0 {
+                sisa = sisa / p
+            }
+            hasil -= hasil / p
+        }
+        p += 1
+    }
+    nek sisa > 1 {
+        hasil -= hasil / sisa
+    }
+    balek hasil
+}
+
+ekspor gawe pembagi(n: angka): larik {
+    muwani hasil = []
+    muwani i = 1
+    muter i * i <= mutlak(n) {
+        nek n % i == 0 {
+            dorong(hasil, i)
+            nek i != n / i {
+                dorong(hasil, n / i)
+            }
+        }
+        i += 1
+    }
+    urut(hasil)
+    balek hasil
+}

@@ -1,0 +1,50 @@
+paket std_varint;
+
+// LEB128 tanpa tanda: saben byte mawa 7 bit, bit dhuwur minangka penanda
+// "isih ana".
+
+ekspor gawe encode(n: angka): larik {
+    nek n < 0 {
+        ambyar("varint mung kanggo angka tanpa tanda")
+    }
+    muwani hasil = []
+    muwani sisa = n
+    muter iyo {
+        muwani byte = sisa % 128
+        sisa = sisa / 128
+        nek sisa > 0 {
+            dorong(hasil, byte + 128)
+        } nekora {
+            dorong(hasil, byte)
+            mandek
+        }
+    }
+    balek hasil
+}
+
+ekspor gawe decode(bytes: larik, mulai: angka = 0): larik {
+    muwani nilai = 0
+    muwani geser = 0
+    muwani i = mulai
+    muter i < dawa(bytes) {
+        muwani b = bytes[i] as angka
+        nilai = nilai | ((b & 127) << geser)
+        nek (b & 128) == 0 {
+            balek [nilai, i + 1]
+        }
+        geser += 7
+        i += 1
+    }
+    ambyar("varint ora rampung")
+}
+
+ekspor gawe decode_kabeh(bytes: larik): larik {
+    muwani hasil = []
+    muwani pos = 0
+    muter pos < dawa(bytes) {
+        muwani asil = decode(bytes, pos)
+        dorong(hasil, asil[0])
+        pos = asil[1]
+    }
+    balek hasil
+}

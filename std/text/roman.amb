@@ -1,0 +1,41 @@
+paket std_roman;
+
+ekspor gawe menyang_romawi(n: angka): teks {
+    nek n <= 0 || n > 3999 {
+        ambyar("romawi mung kanggo 1..3999")
+    }
+    muwani angka = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
+    muwani lambang = ["M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"]
+    muwani sisa = n
+    muwani hasil = ""
+    coli i ing 0..dawa(angka) {
+        muter sisa >= angka[i] {
+            hasil += lambang[i]
+            sisa -= angka[i]
+        }
+    }
+    balek hasil
+}
+
+ekspor gawe saka_romawi(x: teks): angka {
+    muwani nilai = {I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000}
+    muwani total = 0
+    muwani sadurunge = 0
+    muwani i = dawa(x) - 1
+    muter i >= 0 {
+        muwani akhir = i + 1
+        muwani c = gedhe(x[i..akhir])
+        nek !ana_kunci(nilai, c) {
+            ambyar("lambang romawi ora valid: " + c)
+        }
+        muwani saiki = nilai[c]
+        nek saiki < sadurunge {
+            total -= saiki
+        } nekora {
+            total += saiki
+            sadurunge = saiki
+        }
+        i -= 1
+    }
+    balek total
+}

@@ -197,6 +197,23 @@ static AmbaValue amba_method_call(AmbaValue obj, const char *name, int argc,
     return amba_method_call_from(obj, cls, name, argc, argv, caller);
 }
 
+static AmbaValue amba_method_call_kw(AmbaValue obj, const char *name, int argc,
+                                     AmbaValue *argv, AmbaValue kwargs,
+                                     AmbaClass *caller) {
+    if (obj.kind == AMBA_PY) {
+        AmbaArray *arr = amba_arr_new();
+        for (int i = 0; i < argc; i++) {
+            amba_arr_push_raw(arr, argv[i]);
+        }
+        return amba_py_panggil_kw(obj, amba_text(name), amba_larik(arr), kwargs);
+    }
+    if (kwargs.kind == AMBA_OBJEK && ((AmbaMap *)kwargs.as.ptr)->len == 0) {
+        return amba_method_call(obj, name, argc, argv, caller);
+    }
+    amba_throw_text("metode '%s' ora ndhukung argumen jeneng", name);
+}
+
+
 static AmbaValue amba_construct_from(AmbaValue inst, AmbaClass *start, int argc,
                                      AmbaValue *argv, AmbaClass *caller) {
     if (inst.kind != AMBA_INSTANCE) {

@@ -1,0 +1,85 @@
+paket std_format;
+
+ekspor gawe ribuan(n: angka, pemisah: teks = ","): teks {
+    muwani negatif = n < 0
+    muwani sisa = "" + mutlak(n)
+    muwani hasil = ""
+    muwani cacah = 0
+    muwani i = dawa(sisa) - 1
+    muter i >= 0 {
+        muwani akhir = i + 1
+        nek cacah > 0 && cacah % 3 == 0 {
+            hasil = pemisah + hasil
+        }
+        hasil = sisa[i..akhir] + hasil
+        cacah += 1
+        i -= 1
+    }
+    nek negatif {
+        balek "-" + hasil
+    }
+    balek hasil
+}
+
+ekspor gawe desimal_tetap(x: desimal, digit: angka): teks {
+    nek digit < 0 {
+        ambyar("digit ora kena negatif")
+    }
+    muwani skala = 1
+    muwani i = 0
+    muter i < digit {
+        skala *= 10
+        i += 1
+    }
+    muwani total = bulat(x * (skala as desimal))
+    muwani negatif = total < 0
+    muwani sisa = mutlak(total)
+    muwani bulat_bagian = "" + (sisa / skala)
+    muwani pecahan = "" + (sisa % skala)
+    muter dawa(pecahan) < digit {
+        pecahan = "0" + pecahan
+    }
+    muwani hasil = bulat_bagian
+    nek digit > 0 {
+        hasil += "." + pecahan
+    }
+    nek negatif {
+        balek "-" + hasil
+    }
+    balek hasil
+}
+
+ekspor gawe persen(pecahan: desimal, digit: angka = 1): teks {
+    balek desimal_tetap(pecahan * 100.0, digit) + "%"
+}
+
+ekspor gawe ordinal(n: angka): teks {
+    muwani sisa = n % 100
+    nek sisa >= 11 && sisa <= 13 {
+        balek "" + n + "th"
+    }
+    nek n % 10 == 1 {
+        balek "" + n + "st"
+    }
+    nek n % 10 == 2 {
+        balek "" + n + "nd"
+    }
+    nek n % 10 == 3 {
+        balek "" + n + "rd"
+    }
+    balek "" + n + "th"
+}
+
+ekspor gawe byte_ukuran(n: angka): teks {
+    muwani unit = ["B", "KB", "MB", "GB", "TB"]
+    muwani nilai = n as desimal
+    muwani i = 0
+    muter nilai >= 1024.0 && i < dawa(unit) - 1 {
+        nilai = nilai / 1024.0
+        i += 1
+    }
+    nek i == 0 {
+        balek "" + n + " B"
+    }
+    balek desimal_tetap(nilai, 1) + " " + unit[i]
+}
