@@ -113,22 +113,35 @@ No external Rust crates are required.
 
 ## Installation
 
+Clone the repository and run the installer:
+
 ```sh
 git clone <repository-url> ambalang
 cd ambalang
-cargo build --release
+./install.sh
 ```
 
-The compiler is produced at:
+`install.sh` builds the release binary and installs it as `ambalang` into
+`~/.local/bin`. If that directory is not on your `PATH`, the script prints the
+exact `export PATH=...` line to add to your shell profile.
 
-```text
-target/release/ambalang
-```
-
-Install it into Cargo's binary directory:
+Install system-wide instead:
 
 ```sh
-cargo install --path .
+sudo ./install.sh --system      # /usr/local/bin
+```
+
+Or choose the destination explicitly:
+
+```sh
+./install.sh --bin-dir "$HOME/bin"
+```
+
+Remove it later with the matching uninstaller:
+
+```sh
+./uninstall.sh                  # from ~/.local/bin
+sudo ./uninstall.sh --system    # from /usr/local/bin
 ```
 
 Verify:
@@ -136,6 +149,19 @@ Verify:
 ```sh
 ambalang version
 ambalang help
+```
+
+Building by hand remains supported:
+
+```sh
+cargo build --release
+# target/release/ambalang
+```
+
+or, to let Cargo manage the binary directory:
+
+```sh
+cargo install --path .
 ```
 
 ## Quick Start
@@ -196,6 +222,15 @@ ambalang help
 | `emit-wgsl` | Emits WGSL for the supported numeric subset. `--fungsi` selects one entry point. |
 | `version` | Prints the compiler version. |
 | `help` | Prints command help. |
+
+The CLI colors help, diagnostics, and progress only when the output stream is a
+terminal. Piped output stays plain, and `NO_COLOR=1` disables color explicitly.
+Compilation progress goes to stderr, so program output and emitted code on
+stdout remain clean for scripts:
+
+```sh
+ambalang emit-c hello.amb > hello.c
+```
 
 The C backend honors `CC`:
 
@@ -963,12 +998,15 @@ ambalang/
 ├── Cargo.toml
 ├── Cargo.lock
 ├── build.rs
+├── install.sh
+├── uninstall.sh
 ├── README.md
 ├── .gitignore
 ├── public/
 │   └── logo.png
 ├── src/
 │   ├── main.rs
+│   ├── cli.rs
 │   ├── lang.rs
 │   ├── lexer.rs
 │   ├── parser.rs

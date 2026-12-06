@@ -1,5 +1,6 @@
 mod ast;
 mod borrow;
+mod cli;
 mod codegen;
 mod error;
 mod lang;
@@ -15,39 +16,23 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use cli::Ui;
 use program::load_program;
 
-const HELP: &str = "\
-Ambalang - compiler basa Jawa
-
-Panggunaan:
-  ambalang run <berkas.amb> [--] [argumen...]
-  ambalang build <berkas.amb> [-o <output>]
-  ambalang check <berkas.amb>
-  ambalang emit-c <berkas.amb> [-o <output>]
-  ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
-  ambalang version
-  ambalang help
-
-Contoh:
-  ambalang run examples/01_halo.amb
-  ambalang build examples/01_halo.amb -o halo
-  ambalang emit-c examples/01_halo.amb > program.c
-";
-
 fn main() {
-    if let Err(err) = run() {
-        eprintln!("ambalang: {err}");
+    let ui = Ui::detect();
+    if let Err(err) = run(&ui) {
+        ui.error(&err);
         process::exit(1);
     }
 }
 
-fn run() -> std::result::Result<(), String> {
+fn run(ui: &Ui) -> std::result::Result<(), String> {
     let mut args = env::args().skip(1);
     let Some(command) = args.next() else {
-        print!("{HELP}");
+        ui.help();
         return Ok(());
     };
 
@@ -60,11 +45,11 @@ fn run() -> std::result::Result<(), String> {
             if program_args.first().map(String::as_str) == Some("--") {
                 program_args.remove(0);
             }
-            cmd_run(Path::new(&input), &program_args)
+            cmd_run(ui, Path::new(&input), &program_args)
         }
         "build" => {
             let (input, output) = parse_build_args(args)?;
-            cmd_build(Path::new(&input), output.as_deref())
+            cmd_build(ui, Path::new(&input), output.as_deref())
         }
         "check" => {
             let input = args
@@ -73,7 +58,7 @@ fn run() -> std::result::Result<(), String> {
             if args.next().is_some() {
                 return Err("argumen liyane ora dingerteni kanggo 'check'".to_string());
             }
-            cmd_check(Path::new(&input))
+            cmd_check(ui, Path::new(&input))
         }
         "emit-c" => {
             let (input, output) = parse_build_args(args)?;
@@ -84,14 +69,16 @@ fn run() -> std::result::Result<(), String> {
             cmd_emit_wgsl(Path::new(&input), only.as_deref(), output.as_deref())
         }
         "version" | "--version" | "-V" => {
-            println!("ambalang {}", env!("CARGO_PKG_VERSION"));
+            ui.version();
             Ok(())
         }
         "help" | "--help" | "-h" => {
-            print!("{HELP}");
+            ui.help();
             Ok(())
         }
-        other => Err(format!("printah '{other}' ora dingerteni; coba 'ambalang help'")),
+        other => Err(format!(
+            "printah '{other}' ora dingerteni\n  tip: coba 'ambalang help' kanggo ndeleng printah sing ana"
+        )),
     }
 }
 
@@ -116,9 +103,13 @@ fn parse_build_args(
     Ok((input, output))
 }
 
-fn cmd_run(input: &Path, program_args: &[String]) -> std::result::Result<(), String> {
+fn cmd_run(
+    ui: &Ui,
+    input: &Path,
+    program_args: &[String],
+) -> std::result::Result<(), String> {
     let output = temp_path("exe");
-    compile(input, &output)?;
+    compile_with_ui(ui, input, &output)?;
     let status = Command::new(&output)
         .args(program_args)
         .status()
@@ -131,16 +122,36 @@ fn cmd_run(input: &Path, program_args: &[String]) -> std::result::Result<(), Str
     }
 }
 
-fn cmd_build(input: &Path, output: Option<&Path>) -> std::result::Result<(), String> {
+fn cmd_build(
+    ui: &Ui,
+    input: &Path,
+    output: Option<&Path>,
+) -> std::result::Result<(), String> {
     let output = output
         .map(Path::to_path_buf)
         .unwrap_or_else(|| default_output(input));
-    compile(input, &output)?;
+    compile_with_ui(ui, input, &output)?;
     println!("{}", output.display());
     Ok(())
 }
 
-fn cmd_check(input: &Path) -> std::result::Result<(), String> {
+fn cmd_check(ui: &Ui, input: &Path) -> std::result::Result<(), String> {
+    let started = Instant::now();
+    ui.step("mriksa", &input.display().to_string());
+    match check(input) {
+        Ok(()) => {
+            ui.done(started, None);
+            println!("OK: {}", input.display());
+            Ok(())
+        }
+        Err(err) => {
+            ui.failed(started);
+            Err(err)
+        }
+    }
+}
+
+fn check(input: &Path) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
     let status = cc_command(&[])
         .args(["-x", "c", "-", "-fsyntax-only"])
@@ -158,7 +169,6 @@ fn cmd_check(input: &Path) -> std::result::Result<(), String> {
         })
         .map_err(|e| format!("ora bisa nglakokake compiler C: {e}"))?;
     if status.success() {
-        println!("OK: {}", input.display());
         Ok(())
     } else {
         Err("pemeriksaan C gagal".to_string())
@@ -220,6 +230,21 @@ fn cmd_emit_wgsl(
         print!("{source}");
     }
     Ok(())
+}
+
+fn compile_with_ui(ui: &Ui, input: &Path, output: &Path) -> std::result::Result<(), String> {
+    let started = Instant::now();
+    ui.step("nyusun", &input.display().to_string());
+    match compile(input, output) {
+        Ok(()) => {
+            ui.done(started, None);
+            Ok(())
+        }
+        Err(err) => {
+            ui.failed(started);
+            Err(err)
+        }
+    }
 }
 
 fn compile(input: &Path, output: &Path) -> std::result::Result<(), String> {

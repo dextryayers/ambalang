@@ -1,6 +1,6 @@
 [package]
 name = "ambalang"
-version = "0.1.0"
+version = "0.1.26"
 edition = "2021"
 description = "Ambalang - bahasa pemrograman Javanesque, compiler Rust + runtime C"
 license = "MIT"
