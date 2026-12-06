@@ -220,3 +220,27 @@ fn debug_build_produces_a_working_binary() {
     assert_eq!(String::from_utf8_lossy(&run.stdout), "Halo, ambalang!\n");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_runner_reports_pass_and_fail() {
+    let dir = temp_dir("runner");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    std::fs::write(dir.join("lulus_test.amb"), "omong(\"ok\");\n").expect("tulis lulus");
+    std::fs::write(dir.join("gagal_test.amb"), "mumet(\"sengaja\");\n").expect("tulis gagal");
+
+    let out = cli().arg("test").arg(&dir).output().expect("test");
+    assert!(!out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("lulus_test.amb"), "{text}");
+    assert!(text.contains("gagal_test.amb"), "{text}");
+    assert!(text.contains("1 lulus, 1 gagal"), "{text}");
+
+    std::fs::remove_file(dir.join("gagal_test.amb")).expect("hapus gagal");
+    let out = cli().arg("test").arg(&dir).output().expect("test");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

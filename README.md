@@ -213,6 +213,7 @@ ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
 ambalang emit-ast <berkas.amb>
 ambalang repl
 ambalang new <direktori>
+ambalang test [berkas-utawa-direktori...]
 ambalang doctor
 ambalang version
 ambalang help
@@ -228,6 +229,7 @@ ambalang help
 | `emit-ast` | Dumps the parsed AST of the main module for compiler debugging. |
 | `repl` | Starts an interactive session; declarations persist, expressions print their value. |
 | `new` | Scaffolds a runnable project directory with `main.amb`. |
+| `test` | Runs every `*_test.amb` file under the given paths (or the working directory). A test passes when its program exits 0. |
 | `doctor` | Reports the platform, C compiler, embedded std modules, and executable path. |
 | `version` | Prints the compiler version. |
 | `help` | Prints command help. |
@@ -1213,6 +1215,23 @@ cargo test
 The suite includes unit tests for the lexer and language vocabulary plus
 end-to-end tests for type errors, borrow errors, raw-pointer gating, built-in
 shadowing, `lekora` parsing, WGSL generation, and the WGSL golden example.
+
+Ambalang programs can use the same runner convention. Name a file
+`*_test.amb` and make it exit nonzero on failure:
+
+```amb
+// tests/aritmetika_test.amb
+impor "std/test.amb" minangka t;
+
+t.padha(2 + 2, 4, "penjumlahan");
+t.bener(3 > 2, "perbandingan");
+wis t.ringkesan();
+```
+
+```sh
+ambalang test              # kabeh *_test.amb ing direktori saiki
+ambalang test tests/       # mung ing direktori tests/
+```
 
 Run one example:
 
