@@ -13,7 +13,7 @@ mod wgsl;
 
 use std::env;
 use std::fs;
-use std::io::Write;
+use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -38,18 +38,12 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
 
     match command.as_str() {
         "run" => {
-            let input = args
-                .next()
-                .ok_or_else(|| "jalur berkas .amb dibutuhake kanggo 'run'".to_string())?;
-            let mut program_args: Vec<String> = args.collect();
-            if program_args.first().map(String::as_str) == Some("--") {
-                program_args.remove(0);
-            }
-            cmd_run(ui, Path::new(&input), &program_args)
+            let (input, program_args, debug) = parse_run_args(args)?;
+            cmd_run(ui, Path::new(&input), &program_args, debug)
         }
         "build" => {
-            let (input, output) = parse_build_args(args)?;
-            cmd_build(ui, Path::new(&input), output.as_deref())
+            let (input, output, debug) = parse_build_args(args)?;
+            cmd_build(ui, Path::new(&input), output.as_deref(), debug)
         }
         "check" => {
             let input = args
@@ -61,13 +55,36 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
             cmd_check(ui, Path::new(&input))
         }
         "emit-c" => {
-            let (input, output) = parse_build_args(args)?;
+            let (input, output, debug) = parse_build_args(args)?;
+            if debug {
+                return Err("--debug mung kanggo 'run' lan 'build'".to_string());
+            }
             cmd_emit_c(Path::new(&input), output.as_deref())
         }
         "emit-wgsl" => {
             let (input, only, output) = parse_wgsl_args(args)?;
             cmd_emit_wgsl(Path::new(&input), only.as_deref(), output.as_deref())
         }
+        "emit-ast" => {
+            let input = args
+                .next()
+                .ok_or_else(|| "jalur berkas .amb dibutuhake kanggo 'emit-ast'".to_string())?;
+            if args.next().is_some() {
+                return Err("argumen liyane ora dingerteni kanggo 'emit-ast'".to_string());
+            }
+            cmd_emit_ast(Path::new(&input))
+        }
+        "repl" => cmd_repl(ui),
+        "new" => {
+            let name = args
+                .next()
+                .ok_or_else(|| "jeneng proyek dibutuhake kanggo 'new'".to_string())?;
+            if args.next().is_some() {
+                return Err("argumen liyane ora dingerteni kanggo 'new'".to_string());
+            }
+            cmd_new(Path::new(&name))
+        }
+        "doctor" => cmd_doctor(),
         "version" | "--version" | "-V" => {
             ui.version();
             Ok(())
@@ -82,25 +99,51 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
     }
 }
 
+fn parse_run_args(
+    args: impl Iterator<Item = String>,
+) -> std::result::Result<(String, Vec<String>, bool), String> {
+    let mut input = None;
+    let mut program_args = Vec::new();
+    let mut debug = false;
+    let mut passthrough = false;
+    for arg in args {
+        if passthrough {
+            program_args.push(arg);
+            continue;
+        }
+        match arg.as_str() {
+            "--" => passthrough = true,
+            "--debug" | "-g" if input.is_none() => debug = true,
+            _ if input.is_none() => input = Some(arg),
+            _ => program_args.push(arg),
+        }
+    }
+    let input =
+        input.ok_or_else(|| "jalur berkas .amb dibutuhake kanggo 'run'".to_string())?;
+    Ok((input, program_args, debug))
+}
+
 fn parse_build_args(
     mut args: impl Iterator<Item = String>,
-) -> std::result::Result<(String, Option<PathBuf>), String> {
-    let input = args
-        .next()
-        .ok_or_else(|| "jalur berkas .amb dibutuhake".to_string())?;
+) -> std::result::Result<(String, Option<PathBuf>, bool), String> {
+    let mut input = None;
     let mut output = None;
+    let mut debug = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--debug" | "-g" => debug = true,
             "-o" | "--output" => {
                 let path = args
                     .next()
                     .ok_or_else(|| "jalur output dibutuhake sawise -o".to_string())?;
                 output = Some(PathBuf::from(path));
             }
+            _ if input.is_none() => input = Some(arg),
             _ => return Err(format!("argumen '{arg}' ora dingerteni")),
         }
     }
-    Ok((input, output))
+    let input = input.ok_or_else(|| "jalur berkas .amb dibutuhake".to_string())?;
+    Ok((input, output, debug))
 }
 
 fn cmd_run(

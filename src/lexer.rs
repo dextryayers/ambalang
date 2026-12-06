@@ -15,6 +15,7 @@ pub enum TokKind {
     RBracket,
     Comma,
     Colon,
+    ColonAssign,
     Semicolon,
     Dot,
     DotDot,
@@ -70,6 +71,20 @@ impl Token {
     }
 }
 
+enum StringSegment {
+    Literal(String),
+    Expression { span: Span, tokens: Vec<Token> },
+}
+
+/// Ngimbangi span saka lexer sekunder (wiwitan baris 1, kolom 1) menyang
+/// posisi asli ing sumber utama.
+fn shift_span(span: &mut Span, origin: Span) {
+    if span.line == 1 {
+        span.col += origin.col - 1;
+    }
+    span.line += origin.line - 1;
+}
+
 pub struct Lexer {
     chars: Vec<char>,
     pos: usize,
@@ -104,7 +119,8 @@ impl Lexer {
             } else if c.is_ascii_digit() {
                 self.read_number(span)?
             } else if c == '"' || c == '\'' {
-                TokKind::Text(self.read_string(span)?)
+                self.read_string(span, &mut out)?;
+                continue;
             } else {
                 self.read_symbol(span)?
             };
@@ -278,9 +294,10 @@ impl Lexer {
         }
     }
 
-    fn read_string(&mut self, span: Span) -> Result<String> {
+    fn read_string(&mut self, span: Span, out: &mut Vec<Token>) -> Result<()> {
         let quote = self.bump().unwrap();
-        let mut out = String::new();
+        let mut literal = String::new();
+        let mut segments: Vec<StringSegment> = Vec::new();
         loop {
             let Some(c) = self.peek() else {
                 return Err(Diag::at(span, "teks ora ditutup"));
@@ -290,71 +307,213 @@ impl Lexer {
                 break;
             }
             if c == '\\' {
+                self.read_escape(span, &mut literal)?;
+                continue;
+            }
+            if c == '$' && self.peek_at(1) == Some('{') {
                 self.bump();
-                let Some(esc) = self.bump() else {
-                    return Err(Diag::at(span, "escape ora rampung"));
-                };
-                match esc {
-                    'n' => out.push('\n'),
-                    'r' => out.push('\r'),
-                    't' => out.push('\t'),
-                    'b' => out.push('\u{0008}'),
-                    'f' => out.push('\u{000c}'),
-                    '0' => out.push('\0'),
-                    '\\' => out.push('\\'),
-                    '\'' => out.push('\''),
-                    '"' => out.push('"'),
-                    'x' => {
-                        let mut hex = String::new();
-                        for _ in 0..2 {
-                            match self.peek() {
-                                Some(ch) if ch.is_ascii_hexdigit() => {
-                                    hex.push(ch);
-                                    self.bump();
-                                }
-                                _ => {
-                                    return Err(Diag::at(span, "escape \\x butuh 2 digit hex"));
-                                }
-                            }
-                        }
-                        let v = u32::from_str_radix(&hex, 16).unwrap();
-                        out.push(char::from_u32(v).unwrap_or('\u{fffd}'));
+                self.bump();
+                let expr_span = Span::new(self.line, self.col);
+                let source = self.read_interpolation(span)?;
+                let mut tokens = Lexer::new(&source).tokenize().map_err(|mut diag| {
+                    if let Some(inner) = diag.span.as_mut() {
+                        shift_span(inner, expr_span);
                     }
-                    'u' => {
-                        if self.peek() != Some('{') {
-                            return Err(Diag::at(span, "escape \\u butuh format \\u{...}"));
-                        }
-                        self.bump();
-                        let mut hex = String::new();
-                        while let Some(ch) = self.peek() {
-                            if ch == '}' {
-                                break;
-                            }
-                            if !ch.is_ascii_hexdigit() || hex.len() >= 6 {
-                                return Err(Diag::at(span, "escape \\u ora valid"));
-                            }
+                    diag
+                })?;
+                tokens.retain(|t| !matches!(t.kind, TokKind::Eof));
+                if tokens.is_empty() {
+                    return Err(Diag::at(expr_span, "interpolasi kosong"));
+                }
+                if !literal.is_empty() {
+                    segments.push(StringSegment::Literal(std::mem::take(&mut literal)));
+                }
+                segments.push(StringSegment::Expression {
+                    span: expr_span,
+                    tokens,
+                });
+                continue;
+            }
+            literal.push(self.bump().unwrap());
+        }
+        if !literal.is_empty() {
+            segments.push(StringSegment::Literal(literal));
+        }
+
+        if !segments
+            .iter()
+            .any(|s| matches!(s, StringSegment::Expression { .. }))
+        {
+            let mut text = String::new();
+            for segment in segments {
+                if let StringSegment::Literal(part) = segment {
+                    text.push_str(&part);
+                }
+            }
+            out.push(Token {
+                kind: TokKind::Text(text),
+                span,
+            });
+            return Ok(());
+        }
+
+        let mut first = true;
+        if matches!(segments.first(), Some(StringSegment::Expression { .. })) {
+            out.push(Token {
+                kind: TokKind::Text(String::new()),
+                span,
+            });
+            first = false;
+        }
+        for segment in segments {
+            if !first {
+                out.push(Token {
+                    kind: TokKind::Plus,
+                    span,
+                });
+            }
+            first = false;
+            match segment {
+                StringSegment::Literal(text) => out.push(Token {
+                    kind: TokKind::Text(text),
+                    span,
+                }),
+                StringSegment::Expression {
+                    span: expr_span,
+                    tokens,
+                } => {
+                    out.push(Token {
+                        kind: TokKind::LParen,
+                        span: expr_span,
+                    });
+                    for mut token in tokens {
+                        shift_span(&mut token.span, expr_span);
+                        out.push(token);
+                    }
+                    out.push(Token {
+                        kind: TokKind::RParen,
+                        span: expr_span,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn read_escape(&mut self, span: Span, out: &mut String) -> Result<()> {
+        self.bump();
+        let Some(esc) = self.bump() else {
+            return Err(Diag::at(span, "escape ora rampung"));
+        };
+        match esc {
+            'n' => out.push('\n'),
+            'r' => out.push('\r'),
+            't' => out.push('\t'),
+            'b' => out.push('\u{0008}'),
+            'f' => out.push('\u{000c}'),
+            '0' => out.push('\0'),
+            '\\' => out.push('\\'),
+            '\'' => out.push('\''),
+            '"' => out.push('"'),
+            '$' => out.push('$'),
+            'x' => {
+                let mut hex = String::new();
+                for _ in 0..2 {
+                    match self.peek() {
+                        Some(ch) if ch.is_ascii_hexdigit() => {
                             hex.push(ch);
                             self.bump();
                         }
-                        if self.peek() != Some('}') || hex.is_empty() {
-                            return Err(Diag::at(span, "escape \\u ora rampung"));
+                        _ => {
+                            return Err(Diag::at(span, "escape \\x butuh 2 digit hex"));
                         }
-                        self.bump();
-                        let v = u32::from_str_radix(&hex, 16).unwrap();
-                        let Some(ch) = char::from_u32(v) else {
-                            return Err(Diag::at(span, "kode unicode ora valid"));
-                        };
-                        out.push(ch);
                     }
-                    other => {
-                        return Err(Diag::at(span, format!("escape \\{} ora dingerteni", other)));
+                }
+                let v = u32::from_str_radix(&hex, 16).unwrap();
+                out.push(char::from_u32(v).unwrap_or('\u{fffd}'));
+            }
+            'u' => {
+                if self.peek() != Some('{') {
+                    return Err(Diag::at(span, "escape \\u butuh format \\u{...}"));
+                }
+                self.bump();
+                let mut hex = String::new();
+                while let Some(ch) = self.peek() {
+                    if ch == '}' {
+                        break;
                     }
+                    if !ch.is_ascii_hexdigit() || hex.len() >= 6 {
+                        return Err(Diag::at(span, "escape \\u ora valid"));
+                    }
+                    hex.push(ch);
+                    self.bump();
+                }
+                if self.peek() != Some('}') || hex.is_empty() {
+                    return Err(Diag::at(span, "escape \\u ora rampung"));
+                }
+                self.bump();
+                let v = u32::from_str_radix(&hex, 16).unwrap();
+                let Some(ch) = char::from_u32(v) else {
+                    return Err(Diag::at(span, "kode unicode ora valid"));
+                };
+                out.push(ch);
+            }
+            other => {
+                return Err(Diag::at(span, format!("escape \\{} ora dingerteni", other)));
+            }
+        }
+        Ok(())
+    }
+
+    /// Maca isi `${...}` nganti kurung tutup sing cocog. Kurung bersarang
+    /// dietung lan kurung ing jero teks ora dianggep.
+    fn read_interpolation(&mut self, span: Span) -> Result<String> {
+        let mut source = String::new();
+        let mut depth = 1usize;
+        let mut quote: Option<char> = None;
+        let mut escaped = false;
+        loop {
+            let Some(c) = self.peek() else {
+                return Err(Diag::at(span, "interpolasi ora ditutup"));
+            };
+            if let Some(q) = quote {
+                self.bump();
+                source.push(c);
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == q {
+                    quote = None;
                 }
                 continue;
             }
-            out.push(self.bump().unwrap());
+            match c {
+                '"' | '\'' => {
+                    quote = Some(c);
+                    self.bump();
+                    source.push(c);
+                }
+                '{' => {
+                    depth += 1;
+                    self.bump();
+                    source.push(c);
+                }
+                '}' => {
+                    if depth == 1 {
+                        self.bump();
+                        return Ok(source);
+                    }
+                    depth -= 1;
+                    self.bump();
+                    source.push(c);
+                }
+                _ => {
+                    self.bump();
+                    source.push(c);
+                }
+            }
         }
-        Ok(out)
     }
 
     fn read_symbol(&mut self, span: Span) -> Result<TokKind> {
@@ -367,7 +526,14 @@ impl Lexer {
             '[' => TokKind::LBracket,
             ']' => TokKind::RBracket,
             ',' => TokKind::Comma,
-            ':' => TokKind::Colon,
+            ':' => {
+                if self.peek() == Some('=') {
+                    self.bump();
+                    TokKind::ColonAssign
+                } else {
+                    TokKind::Colon
+                }
+            }
             ';' => TokKind::Semicolon,
             '.' => {
                 if self.peek() == Some('.') {

@@ -688,6 +688,26 @@ impl Parser {
                 _ => {}
             }
         }
+        if matches!(self.peek_kind(), TokKind::Ident(_))
+            && matches!(
+                self.toks.get(self.pos + 1).map(|t| &t.kind),
+                Some(TokKind::ColonAssign)
+            )
+        {
+            let (name, _) = self.decl_name("jeneng variabel", false)?;
+            self.expect(&TokKind::ColonAssign, "':='")?;
+            let init = self.parse_expr()?;
+            self.eat(&TokKind::Semicolon);
+            return Ok(Stmt {
+                kind: StmtKind::VarDecl {
+                    mutable: true,
+                    name,
+                    type_ann: None,
+                    init: Some(init),
+                },
+                span: start,
+            });
+        }
         let expr = self.parse_expr()?;
         self.eat(&TokKind::Semicolon);
         Ok(Stmt {
