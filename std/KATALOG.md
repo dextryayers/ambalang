@@ -57,6 +57,7 @@
 - `math/interpolasi.amb` - paket `std_interpolasi`
 - `math/kombinatorik.amb` - paket `std_kombinatorik`
 - `math/matrix.amb` - paket `std_matrix`
+- `math/matrix_ext.amb` - paket `std_matrix_ext`: Operasi matriks tambahan: jejak, minor, determinan, kofaktor, adjoin,
 - `math/number_theory.amb` - paket `std_number_theory`
 - `math/random.amb` - paket `std_random`
 - `math/stats.amb` - paket `std_stats`
@@ -68,6 +69,7 @@
 - `otomatisasi.amb` - paket `std_otomatisasi`: Pembungkus printah shell kanggo skrip otomatisasi.
 - `sort.amb` - paket `std_sort`
 - `system/environment.amb` - paket `std_environment`
+- `system/platform.amb` - paket `std_platform`: Deteksi platform nalika runtime lan pembantu path.
 - `system/terminal.amb` - paket `std_terminal`: Werna ANSI kanggo CLI. NO_COLOR lan TERM=dumb dihormati.
 - `test.amb` - paket `std_test`
 - `testing/bench.amb` - paket `std_bench`: Pembantu pangukuran wektu sing prasaja.
@@ -81,4 +83,4 @@
 - `uuid.amb` - paket `std_uuid`
 - `validasi.amb` - paket `std_validasi`
 
-Total: 78 modul
+Total: 80 modul

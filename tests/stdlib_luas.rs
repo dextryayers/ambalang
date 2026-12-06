@@ -211,3 +211,20 @@ omong("bench=" + ((bn.durasi(w) >= 0) as teks));
         assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
     }
 }
+
+#[test]
+fn matrix_ext_and_platform() {
+    let out = assert_run(
+        r#"gawe "std/math/matrix_ext.amb" minangka mx;
+gawe "std/system/platform.amb" minangka pf;
+muwani m = [[1, 2], [3, 4]];
+omong("det=" + mx.determinan(m) + " jejak=" + mx.jejak(m));
+muwani inv = mx.invers(m);
+omong("inv=" + inv[0][0] + "," + inv[0][1] + "," + inv[1][0] + "," + inv[1][1]);
+omong("os=" + pf.os() + " sep=" + pf.separator() + " path=" + pf.path("a", "b"));
+"#,
+    );
+    for want in ["det=-2.0 jejak=5", "inv=-2.0,1.0,1.5,-0.5", "os=linux sep=/ path=a/b"] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}

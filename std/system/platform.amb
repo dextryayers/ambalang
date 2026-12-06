@@ -1,0 +1,54 @@
+paket std_platform;
+
+// Deteksi platform nalika runtime lan pembantu path.
+
+ekspor gawe os(): teks {
+    nek env("WINDIR") != kosong || env("OS") == "Windows_NT" {
+        balek "windows";
+    }
+    muwani u = cilik(trim(jalankan_output("uname -s 2>/dev/null")));
+    nek u == "darwin" {
+        balek "macos";
+    }
+    nek u == "linux" {
+        balek "linux";
+    }
+    nek wiwiti(u, "mingw") || wiwiti(u, "msys") || wiwiti(u, "cygwin") {
+        balek "windows";
+    }
+    balek "ora dikenal";
+}
+
+ekspor gawe iku_windows(): logika {
+    balek os() == "windows";
+}
+
+ekspor gawe iku_macos(): logika {
+    balek os() == "macos";
+}
+
+ekspor gawe iku_linux(): logika {
+    balek os() == "linux";
+}
+
+ekspor gawe separator(): teks {
+    nek iku_windows() {
+        balek "\\";
+    }
+    balek "/";
+}
+
+ekspor gawe path(...bagian: teks): teks {
+    muwani out = "";
+    coli b ing bagian {
+        nek b == "" {
+            skip;
+        }
+        nek out == "" {
+            out = b;
+        } nekora {
+            out += separator() + b;
+        }
+    }
+    balek out;
+}

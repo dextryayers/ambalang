@@ -1,0 +1,100 @@
+paket std_matrix_ext;
+
+// Operasi matriks tambahan: jejak, minor, determinan, kofaktor, adjoin,
+// lan invers. Matriks minangka larik baris: [[a, b], [c, d]].
+
+ekspor gawe jejak(m: larik): angka {
+    nek dawa(m) == 0 {
+        balek 0;
+    }
+    muwani total = 0;
+    coli i ing 0..min(dawa(m), dawa(m[0])) {
+        total += m[i][i];
+    }
+    balek total;
+}
+
+ekspor gawe minor(m: larik, baris: angka, kolom: angka): larik {
+    muwani out = [];
+    coli i ing 0..dawa(m) {
+        nek i == baris {
+            skip;
+        }
+        muwani baris_anyar = [];
+        coli j ing 0..dawa(m[i]) {
+            nek j != kolom {
+                dorong(baris_anyar, m[i][j]);
+            }
+        }
+        dorong(out, baris_anyar);
+    }
+    balek out;
+}
+
+ekspor gawe determinan(m: larik): desimal {
+    muwani n = dawa(m);
+    nek n == 0 {
+        balek 1.0;
+    }
+    nek n == 1 {
+        balek m[0][0] as desimal;
+    }
+    nek n == 2 {
+        balek (m[0][0] * m[1][1] - m[0][1] * m[1][0]) as desimal;
+    }
+    muwani total = 0.0;
+    coli j ing 0..n {
+        muwani tanda = 1;
+        nek j % 2 == 1 {
+            tanda = -1;
+        }
+        total += tanda * m[0][j] * determinan(minor(m, 0, j));
+    }
+    balek total;
+}
+
+ekspor gawe kofaktor(m: larik): larik {
+    muwani out = [];
+    coli i ing 0..dawa(m) {
+        muwani baris = [];
+        coli j ing 0..dawa(m[i]) {
+            muwani tanda = 1;
+            nek (i + j) % 2 == 1 {
+                tanda = -1;
+            }
+            dorong(baris, tanda * determinan(minor(m, i, j)));
+        }
+        dorong(out, baris);
+    }
+    balek out;
+}
+
+ekspor gawe adjoin(m: larik): larik {
+    muwani kof = kofaktor(m);
+    muwani out = [];
+    coli i ing 0..dawa(kof) {
+        muwani baris = [];
+        coli j ing 0..dawa(kof[i]) {
+            dorong(baris, kof[j][i]);
+        }
+        dorong(out, baris);
+    }
+    balek out;
+}
+
+ekspor gawe invers(m: larik): larik {
+    muwani det = determinan(m);
+    nek det == 0.0 {
+        ambyar("Matriks: invers ora ana (determinan 0)");
+    }
+    muwani adj = adjoin(m);
+    muwani out = [];
+    coli i ing 0..dawa(adj) {
+        muwani baris = [];
+        coli j ing 0..dawa(adj[i]) {
+            dorong(baris, adj[i][j] / det);
+        }
+        dorong(out, baris);
+    }
+    balek out;
+}
