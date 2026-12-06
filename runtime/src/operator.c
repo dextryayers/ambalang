@@ -28,8 +28,13 @@ static AmbaValue amba_op_add(AmbaValue a, AmbaValue b) {
         if (!out) {
             amba_throw_text("memori entek");
         }
-        size_t len = sa->len + sb->len;
-        char *data = (char *)malloc(len + 1);
+        size_t len;
+        size_t ukuran;
+        if (!amba_size_add(sa->len, sb->len, &len) ||
+            !amba_size_add(len, 1, &ukuran)) {
+            amba_throw_text("ukuran teks ngluwihi wates");
+        }
+        char *data = (char *)malloc(ukuran);
         if (!data) {
             amba_throw_text("memori entek");
         }

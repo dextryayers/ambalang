@@ -64,6 +64,22 @@ int amba_remove(const char *path) {
 #endif
 }
 
+int amba_size_add(size_t a, size_t b, size_t *out) {
+    if (a > SIZE_MAX - b) {
+        return 0;
+    }
+    *out = a + b;
+    return 1;
+}
+
+int amba_size_mul(size_t a, size_t b, size_t *out) {
+    if (a != 0 && b > SIZE_MAX / a) {
+        return 0;
+    }
+    *out = a * b;
+    return 1;
+}
+
 long amba_process_id(void) {
 #ifdef _WIN32
     return (long)_getpid();

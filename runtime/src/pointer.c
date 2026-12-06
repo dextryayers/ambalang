@@ -20,6 +20,9 @@ static AmbaValue amba_alokasi(AmbaValue n) {
         amba_throw_text("ukuran alokasi ora kena negatif");
     }
     if (size == 0) size = 1;
+    if ((unsigned long long)size > (unsigned long long)SIZE_MAX) {
+        amba_throw_text("ukuran alokasi ngluwihi wates platform");
+    }
     void *raw = calloc((size_t)size, 1);
     if (!raw) {
         amba_throw_text("alokasi gagal: memori entek");

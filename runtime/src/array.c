@@ -19,9 +19,17 @@ static void amba_arr_reserve(AmbaArray *a, size_t need) {
     }
     size_t cap = a->cap == 0 ? 8 : a->cap;
     while (cap < need) {
+        if (cap > SIZE_MAX / 2) {
+            cap = need;
+            break;
+        }
         cap *= 2;
     }
-    AmbaValue *p = (AmbaValue *)realloc(a->data, cap * sizeof(AmbaValue));
+    size_t bytes;
+    if (!amba_size_mul(cap, sizeof(AmbaValue), &bytes)) {
+        amba_throw_text("ukuran larik ngluwihi wates");
+    }
+    AmbaValue *p = (AmbaValue *)realloc(a->data, bytes);
     if (!p) {
         amba_throw_text("memori entek");
     }
@@ -65,15 +73,26 @@ static void amba_map_set(AmbaMap *m, const char *key, size_t klen, AmbaValue v) 
         return;
     }
     if (m->len == m->cap) {
-        size_t cap = m->cap == 0 ? 8 : m->cap * 2;
-        AmbaMapEntry *p = (AmbaMapEntry *)realloc(m->entries, cap * sizeof(AmbaMapEntry));
+        size_t cap = 8;
+        size_t bytes;
+        if (m->cap != 0 && !amba_size_mul(m->cap, 2, &cap)) {
+            amba_throw_text("ukuran objek ngluwihi wates");
+        }
+        if (!amba_size_mul(cap, sizeof(AmbaMapEntry), &bytes)) {
+            amba_throw_text("ukuran objek ngluwihi wates");
+        }
+        AmbaMapEntry *p = (AmbaMapEntry *)realloc(m->entries, bytes);
         if (!p) {
             amba_throw_text("memori entek");
         }
         m->entries = p;
         m->cap = cap;
     }
-    char *copy = (char *)malloc(klen + 1);
+    size_t kbytes;
+    if (!amba_size_add(klen, 1, &kbytes)) {
+        amba_throw_text("dawa kunci ngluwihi wates");
+    }
+    char *copy = (char *)malloc(kbytes);
     if (!copy) {
         amba_throw_text("memori entek");
     }

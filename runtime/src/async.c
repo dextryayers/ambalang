@@ -70,6 +70,8 @@ static AmbaValue amba_async_start(AmbaValue (*body)(int, AmbaValue *), int argc,
     if (rc != 0) {
         free(task->argv);
         free(task);
+        pthread_mutex_destroy(&p->lock);
+        free(p);
         amba_throw_text("gagal nggawe thread async");
     }
     return amba_janji(p);
@@ -83,18 +85,17 @@ static AmbaValue amba_await(AmbaValue v) {
     if (p == NULL) {
         return amba_null();
     }
-    if (p->has_thread) {
-        pthread_mutex_lock(&p->lock);
-        if (!p->joined) {
-            pthread_join(p->thread, NULL);
-            p->joined = 1;
-        }
-        pthread_mutex_unlock(&p->lock);
+    pthread_mutex_lock(&p->lock);
+    if (p->has_thread && !p->joined) {
+        pthread_join(p->thread, NULL);
+        p->joined = 1;
     }
-    if (p->failed) {
-        p->failed = 0;
-        amba_throw(p->value);
+    AmbaValue value = p->value;
+    int failed = p->failed;
+    pthread_mutex_unlock(&p->lock);
+    if (failed) {
+        amba_throw(value);
     }
-    return p->value;
+    return value;
 }
 

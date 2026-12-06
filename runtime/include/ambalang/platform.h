@@ -24,6 +24,10 @@
 #include <unistd.h>
 #endif
 
+/* Aritmetika ukuran sing aman saka overflow; bali 1 yen sukses. */
+int amba_size_add(size_t a, size_t b, size_t *out);
+int amba_size_mul(size_t a, size_t b, size_t *out);
+
 /* ID proses saiki. */
 long amba_process_id(void);
 

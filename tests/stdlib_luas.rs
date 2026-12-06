@@ -228,3 +228,28 @@ omong("os=" + pf.os() + " sep=" + pf.separator() + " path=" + pf.path("a", "b"))
         assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
     }
 }
+
+#[test]
+fn async_allocations_are_thread_safe() {
+    let out = assert_run(
+        r#"barengan gawe kerja(n: angka): angka {
+    muwani xs = [];
+    coli i ing 0..200 {
+        dorong(xs, "${n}:${i}");
+    }
+    muwani acak = acak_rentang(0, 10);
+    balek n * 2 + (acak - acak);
+}
+muwani daftar = [];
+coli i ing 0..20 {
+    dorong(daftar, kerja(i));
+}
+muwani total = 0;
+coli p ing daftar {
+    total += enteni p;
+}
+omong("total=" + total);
+"#,
+    );
+    assert!(out.contains("total=380"), "{out}");
+}

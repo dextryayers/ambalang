@@ -2,7 +2,8 @@
  * Builtin waktu lan acak
  * ------------------------------------------------------------ */
 
-static uint64_t amba_rng_state = 0;
+/* Saben thread duwe state dhewe supaya acak() aman saka async. */
+static _Thread_local uint64_t amba_rng_state = 0;
 
 static uint64_t amba_rng_next(void) {
     if (amba_rng_state == 0) {

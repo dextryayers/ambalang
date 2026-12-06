@@ -4,15 +4,40 @@ use crate::lang;
 use crate::lexer::{TokKind, Token};
 
 pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
-    Parser { toks: tokens, pos: 0 }.parse_module()
+    Parser {
+        toks: tokens,
+        pos: 0,
+        depth: 0,
+    }
+    .parse_module()
 }
+
+/// Watesan rekursi parser supaya input sing kakehan nesting ngasilake
+/// diagnostik sing resik, dudu stack overflow.
+const MAX_NEST: usize = 512;
 
 struct Parser {
     toks: Vec<Token>,
     pos: usize,
+    depth: usize,
 }
 
 impl Parser {
+    fn enter(&mut self) -> Result<()> {
+        self.depth += 1;
+        if self.depth > MAX_NEST {
+            self.depth -= 1;
+            return Err(self.err_here(format!(
+                "kedalaman sintaks ngluwihi wates ({MAX_NEST} tingkat)"
+            )));
+        }
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
+    }
+
     fn peek(&self) -> &Token {
         &self.toks[self.pos]
     }
@@ -507,6 +532,13 @@ impl Parser {
     }
 
     fn parse_block(&mut self) -> Result<Vec<Stmt>> {
+        self.enter()?;
+        let result = self.parse_block_inner();
+        self.leave();
+        result
+    }
+
+    fn parse_block_inner(&mut self) -> Result<Vec<Stmt>> {
         self.expect(&TokKind::LBrace, "'{'")?;
         let mut stmts = Vec::new();
         loop {
@@ -1062,6 +1094,13 @@ impl Parser {
     }
 
     fn parse_expr(&mut self) -> Result<Expr> {
+        self.enter()?;
+        let result = self.parse_expr_inner();
+        self.leave();
+        result
+    }
+
+    fn parse_expr_inner(&mut self) -> Result<Expr> {
         self.parse_assign()
     }
 

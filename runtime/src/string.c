@@ -8,7 +8,12 @@ static AmbaString *amba_str_new(const char *data, size_t len) {
         fputs("Kesalahan fatal: memori entek\n", stderr);
         exit(1);
     }
-    char *copy = (char *)malloc(len + 1);
+    size_t ukuran;
+    if (!amba_size_add(len, 1, &ukuran)) {
+        fputs("Kesalahan fatal: ukuran teks ngluwihi wates\n", stderr);
+        exit(1);
+    }
+    char *copy = (char *)malloc(ukuran);
     if (!copy) {
         fputs("Kesalahan fatal: memori entek\n", stderr);
         exit(1);
@@ -41,11 +46,20 @@ typedef struct {
 } AmbaBuf;
 
 static void amba_buf_reserve(AmbaBuf *b, size_t extra) {
-    if (b->len + extra + 1 <= b->cap) {
+    size_t need;
+    if (!amba_size_add(b->len, extra, &need) || !amba_size_add(need, 1, &need)) {
+        fputs("Kesalahan fatal: ukuran teks ngluwihi wates\n", stderr);
+        exit(1);
+    }
+    if (need <= b->cap) {
         return;
     }
     size_t cap = b->cap == 0 ? 64 : b->cap;
-    while (cap < b->len + extra + 1) {
+    while (cap < need) {
+        if (cap > SIZE_MAX / 2) {
+            cap = need;
+            break;
+        }
         cap *= 2;
     }
     char *p = (char *)realloc(b->data, cap);
