@@ -2233,6 +2233,43 @@ impl<'a> Checker<'a> {
             checker.check_arity(name, args.len(), want, span)
         };
         let ty = match name {
+            "py_impor" | "py_eval" => {
+                arity(1, self)?;
+                Ty::Angka
+            }
+            "py_eksekusi" | "py_lepas" => {
+                arity(1, self)?;
+                Ty::Kosong
+            }
+            "py_teks" => {
+                arity(1, self)?;
+                Ty::Teks
+            }
+            "py_nilai" => {
+                arity(1, self)?;
+                Ty::Unknown
+            }
+            "py_ambil" => {
+                arity(2, self)?;
+                Ty::Angka
+            }
+            "py_panggil" => {
+                arity(3, self)?;
+                if !matches!(tys[2], Ty::Larik(_) | Ty::Unknown) {
+                    return Err(self.err(
+                        args[2].span,
+                        format!(
+                            "py_panggil butuh larik argumen, dudu {}",
+                            tys[2].name(self.program)
+                        ),
+                    ));
+                }
+                Ty::Angka
+            }
+            "py_set" => {
+                arity(3, self)?;
+                Ty::Kosong
+            }
             "omong" | "raimu" => Ty::Kosong,
             "takon" => {
                 if args.len() > 1 {

@@ -1,0 +1,519 @@
+/* ------------------------------------------------------------
+ * Jembatan Python
+ *
+ * CPython dimuat kanthi dlopen nalika panggunaan kapisan, mula program
+ * Ambalang sing ora nganggo py_* ora butuh Python babar pisan. Header
+ * Python ora dibutuhake: kabeh simbol diselukake liwat dlsym.
+ * ------------------------------------------------------------ */
+
+#include <dlfcn.h>
+
+typedef struct _object PyObject;
+typedef ptrdiff_t Py_ssize_t;
+
+static void *amba_py_lib;
+static int amba_py_state; /* 0 durung dimuat, 1 siap, -1 gagal */
+
+static void (*amba_py_initialize)(void);
+static int (*amba_py_is_initialized)(void);
+static PyObject *(*amba_py_import)(const char *);
+static PyObject *(*amba_py_getattr)(PyObject *, const char *);
+static int (*amba_py_setattr)(PyObject *, const char *, PyObject *);
+static PyObject *(*amba_py_call)(PyObject *, PyObject *, PyObject *);
+static PyObject *(*amba_py_tuple_new)(Py_ssize_t);
+static int (*amba_py_tuple_set)(PyObject *, Py_ssize_t, PyObject *);
+static PyObject *(*amba_py_unicode_from)(const char *);
+static const char *(*amba_py_unicode_utf8)(PyObject *);
+static PyObject *(*amba_py_long_from)(long long);
+static long long (*amba_py_long_as)(PyObject *);
+static PyObject *(*amba_py_float_from)(double);
+static double (*amba_py_float_as)(PyObject *);
+static PyObject *(*amba_py_bool_from)(long);
+static PyObject *(*amba_py_list_new)(Py_ssize_t);
+static int (*amba_py_list_set)(PyObject *, Py_ssize_t, PyObject *);
+static Py_ssize_t (*amba_py_list_size)(PyObject *);
+static PyObject *(*amba_py_list_get)(PyObject *, Py_ssize_t);
+static PyObject *(*amba_py_dict_new)(void);
+static int (*amba_py_dict_set)(PyObject *, const char *, PyObject *);
+static PyObject *(*amba_py_dict_get)(PyObject *, const char *);
+static Py_ssize_t (*amba_py_dict_size)(PyObject *);
+static int (*amba_py_dict_next)(PyObject *, Py_ssize_t *, PyObject **, PyObject **);
+static PyObject *(*amba_py_object_str)(PyObject *);
+static int (*amba_py_is_true)(PyObject *);
+static void (*amba_py_incref)(PyObject *);
+static void (*amba_py_decref)(PyObject *);
+static PyObject *(*amba_py_err_occurred)(void);
+static void (*amba_py_err_fetch)(PyObject **, PyObject **, PyObject **);
+static void (*amba_py_err_normalize)(PyObject **, PyObject **, PyObject **);
+static void (*amba_py_err_clear)(void);
+
+static PyObject *amba_py_none;
+static PyObject *amba_py_true;
+static PyObject *amba_py_false;
+
+typedef struct {
+    PyObject **items;
+    size_t len;
+    size_t cap;
+} AmbaPyHandles;
+
+static AmbaPyHandles amba_py_handles;
+
+static void amba_py_load(void) {
+    if (amba_py_state != 0) {
+        return;
+    }
+    static const char *names[] = {
+        "libpython3.14.so.1.0",
+        "libpython3.13.so.1.0",
+        "libpython3.12.so.1.0",
+        "libpython3.11.so.1.0",
+        "libpython3.10.so.1.0",
+        "libpython3.9.so.1.0",
+        "libpython3.8.so.1.0",
+        "libpython3.so",
+        NULL,
+    };
+    const char *env = getenv("AMBALANG_PYTHON_LIB");
+    if (env != NULL && env[0] != '\0') {
+        amba_py_lib = dlopen(env, RTLD_NOW | RTLD_GLOBAL);
+    }
+    for (int i = 0; amba_py_lib == NULL && names[i] != NULL; i++) {
+        amba_py_lib = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
+    }
+    if (amba_py_lib == NULL) {
+        amba_py_state = -1;
+        return;
+    }
+
+    amba_py_initialize = (void (*)(void))dlsym(amba_py_lib, "Py_Initialize");
+    amba_py_is_initialized = (int (*)(void))dlsym(amba_py_lib, "Py_IsInitialized");
+    amba_py_import = (PyObject * (*)(const char *)) dlsym(amba_py_lib, "PyImport_ImportModule");
+    amba_py_getattr = (PyObject * (*)(PyObject *, const char *)) dlsym(amba_py_lib, "PyObject_GetAttrString");
+    amba_py_setattr = (int (*)(PyObject *, const char *, PyObject *))dlsym(amba_py_lib, "PyObject_SetAttrString");
+    amba_py_call = (PyObject * (*)(PyObject *, PyObject *, PyObject *)) dlsym(amba_py_lib, "PyObject_Call");
+    amba_py_tuple_new = (PyObject * (*)(Py_ssize_t)) dlsym(amba_py_lib, "PyTuple_New");
+    amba_py_tuple_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))dlsym(amba_py_lib, "PyTuple_SetItem");
+    amba_py_unicode_from = (PyObject * (*)(const char *)) dlsym(amba_py_lib, "PyUnicode_FromString");
+    amba_py_unicode_utf8 = (const char *(*)(PyObject *))dlsym(amba_py_lib, "PyUnicode_AsUTF8");
+    amba_py_long_from = (PyObject * (*)(long long)) dlsym(amba_py_lib, "PyLong_FromLongLong");
+    amba_py_long_as = (long long (*)(PyObject *))dlsym(amba_py_lib, "PyLong_AsLongLong");
+    amba_py_float_from = (PyObject * (*)(double)) dlsym(amba_py_lib, "PyFloat_FromDouble");
+    amba_py_float_as = (double (*)(PyObject *))dlsym(amba_py_lib, "PyFloat_AsDouble");
+    amba_py_bool_from = (PyObject * (*)(long)) dlsym(amba_py_lib, "PyBool_FromLong");
+    amba_py_list_new = (PyObject * (*)(Py_ssize_t)) dlsym(amba_py_lib, "PyList_New");
+    amba_py_list_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))dlsym(amba_py_lib, "PyList_SetItem");
+    amba_py_list_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyList_Size");
+    amba_py_list_get = (PyObject * (*)(PyObject *, Py_ssize_t)) dlsym(amba_py_lib, "PyList_GetItem");
+    amba_py_dict_new = (PyObject * (*)(void))dlsym(amba_py_lib, "PyDict_New");
+    amba_py_dict_set = (int (*)(PyObject *, const char *, PyObject *))dlsym(amba_py_lib, "PyDict_SetItemString");
+    amba_py_dict_get = (PyObject * (*)(PyObject *, const char *)) dlsym(amba_py_lib, "PyDict_GetItemString");
+    amba_py_dict_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyDict_Size");
+    amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))dlsym(amba_py_lib, "PyDict_Next");
+    amba_py_object_str = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Str");
+    amba_py_is_true = (int (*)(PyObject *))dlsym(amba_py_lib, "PyObject_IsTrue");
+    amba_py_incref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_IncRef");
+    amba_py_decref = (void (*)(PyObject *))dlsym(amba_py_lib, "Py_DecRef");
+    amba_py_err_occurred = (PyObject * (*)(void)) dlsym(amba_py_lib, "PyErr_Occurred");
+    amba_py_err_fetch = (void (*)(PyObject **, PyObject **, PyObject **))dlsym(amba_py_lib, "PyErr_Fetch");
+    amba_py_err_normalize = (void (*)(PyObject **, PyObject **, PyObject **))dlsym(amba_py_lib, "PyErr_NormalizeException");
+    amba_py_err_clear = (void (*)(void))dlsym(amba_py_lib, "PyErr_Clear");
+
+    amba_py_none = (PyObject *)dlsym(amba_py_lib, "_Py_NoneStruct");
+    amba_py_true = (PyObject *)dlsym(amba_py_lib, "_Py_TrueStruct");
+    amba_py_false = (PyObject *)dlsym(amba_py_lib, "_Py_FalseStruct");
+
+    if (amba_py_initialize == NULL || amba_py_is_initialized == NULL ||
+        amba_py_import == NULL || amba_py_getattr == NULL ||
+        amba_py_call == NULL || amba_py_tuple_new == NULL ||
+        amba_py_tuple_set == NULL || amba_py_unicode_from == NULL ||
+        amba_py_unicode_utf8 == NULL || amba_py_long_from == NULL ||
+        amba_py_long_as == NULL || amba_py_float_from == NULL ||
+        amba_py_float_as == NULL || amba_py_list_new == NULL ||
+        amba_py_list_set == NULL || amba_py_list_size == NULL ||
+        amba_py_list_get == NULL || amba_py_dict_new == NULL ||
+        amba_py_dict_set == NULL || amba_py_dict_size == NULL ||
+        amba_py_dict_next == NULL || amba_py_object_str == NULL ||
+        amba_py_err_occurred == NULL || amba_py_err_fetch == NULL ||
+        amba_py_err_normalize == NULL || amba_py_err_clear == NULL ||
+        amba_py_none == NULL) {
+        dlclose(amba_py_lib);
+        amba_py_lib = NULL;
+        amba_py_state = -1;
+        return;
+    }
+    amba_py_state = 1;
+}
+
+static void amba_py_require(void) {
+    amba_py_load();
+    if (amba_py_state != 1) {
+        amba_throw_text(
+            "jembatan Python ora kasedhiya; pasang python3 utawa setel AMBALANG_PYTHON_LIB");
+    }
+    if (!amba_py_is_initialized()) {
+        amba_py_initialize();
+    }
+}
+
+static _Noreturn void amba_py_raise(void) {
+    PyObject *type = NULL;
+    PyObject *value = NULL;
+    PyObject *tb = NULL;
+    char msg[1024];
+    if (amba_py_err_occurred() != NULL && amba_py_err_fetch != NULL) {
+        amba_py_err_fetch(&type, &value, &tb);
+        amba_py_err_normalize(&type, &value, &tb);
+    }
+    msg[0] = '\0';
+    if (value != NULL && amba_py_object_str != NULL) {
+        PyObject *text = amba_py_object_str(value);
+        const char *utf = text != NULL ? amba_py_unicode_utf8(text) : NULL;
+        snprintf(msg, sizeof(msg), "%s", utf != NULL ? utf : "kesalahan Python");
+        if (text != NULL && amba_py_decref != NULL) {
+            amba_py_decref(text);
+        }
+    } else {
+        snprintf(msg, sizeof(msg), "kesalahan Python");
+    }
+    if (type != NULL && amba_py_decref != NULL) {
+        amba_py_decref(type);
+    }
+    if (value != NULL && amba_py_decref != NULL) {
+        amba_py_decref(value);
+    }
+    if (tb != NULL && amba_py_decref != NULL) {
+        amba_py_decref(tb);
+    }
+    fflush(stdout);
+    amba_throw_text("python: %s", msg);
+}
+
+static PyObject *amba_py_owned(PyObject *o) {
+    if (o != NULL && amba_py_incref != NULL) {
+        amba_py_incref(o);
+    }
+    return o;
+}
+
+static AmbaValue amba_py_handle_new(PyObject *o) {
+    if (amba_py_handles.len == amba_py_handles.cap) {
+        size_t cap = amba_py_handles.cap == 0 ? 16 : amba_py_handles.cap * 2;
+        PyObject **items =
+            (PyObject **)realloc(amba_py_handles.items, cap * sizeof(PyObject *));
+        if (items == NULL) {
+            amba_throw_text("memori entek");
+        }
+        amba_py_handles.items = items;
+        amba_py_handles.cap = cap;
+    }
+    amba_py_handles.items[amba_py_handles.len] = o;
+    amba_py_handles.len++;
+    return amba_int((long long)amba_py_handles.len);
+}
+
+static PyObject *amba_py_handle_get(AmbaValue handle) {
+    if (handle.kind != AMBA_ANGKA || handle.as.i < 1 ||
+        (size_t)handle.as.i > amba_py_handles.len ||
+        amba_py_handles.items[handle.as.i - 1] == NULL) {
+        amba_throw_text("handle Python ora valid");
+    }
+    return amba_py_handles.items[handle.as.i - 1];
+}
+
+static const char *amba_py_text(AmbaValue v, const char *what) {
+    if (v.kind != AMBA_TEKS) {
+        amba_throw_text("%s butuh teks", what);
+    }
+    return ((AmbaString *)v.as.ptr)->data;
+}
+
+static PyObject *amba_py_from_value(AmbaValue v) {
+    switch (v.kind) {
+        case AMBA_KOSONG:
+            return amba_py_owned(amba_py_none);
+        case AMBA_ANGKA:
+            return amba_py_long_from(v.as.i);
+        case AMBA_DESIMAL:
+            return amba_py_float_from(v.as.d);
+        case AMBA_LOGIKA:
+            return amba_py_bool_from(v.as.b != 0);
+        case AMBA_TEKS:
+            return amba_py_unicode_from(((AmbaString *)v.as.ptr)->data);
+        case AMBA_LARIK: {
+            AmbaArray *a = (AmbaArray *)v.as.ptr;
+            PyObject *list = amba_py_list_new((Py_ssize_t)a->len);
+            if (list == NULL) {
+                amba_py_raise();
+            }
+            for (size_t i = 0; i < a->len; i++) {
+                PyObject *item = amba_py_from_value(a->data[i]);
+                if (amba_py_list_set(list, (Py_ssize_t)i, item) != 0) {
+                    amba_py_raise();
+                }
+            }
+            return list;
+        }
+        case AMBA_OBJEK: {
+            AmbaMap *m = (AmbaMap *)v.as.ptr;
+            PyObject *dict = amba_py_dict_new();
+            if (dict == NULL) {
+                amba_py_raise();
+            }
+            for (size_t i = 0; i < m->len; i++) {
+                PyObject *item = amba_py_from_value(m->entries[i].value);
+                if (amba_py_dict_set(dict, m->entries[i].key, item) != 0) {
+                    amba_py_raise();
+                }
+                if (amba_py_decref != NULL) {
+                    amba_py_decref(item);
+                }
+            }
+            return dict;
+        }
+        default:
+            amba_throw_text("nilai iki ora bisa dikirim menyang Python");
+    }
+    return NULL;
+}
+
+static AmbaValue amba_py_to_value(PyObject *o) {
+    if (o == NULL || o == amba_py_none) {
+        return amba_null();
+    }
+    if (o == amba_py_true) {
+        return amba_logika(1);
+    }
+    if (o == amba_py_false) {
+        return amba_logika(0);
+    }
+
+    const char *utf = amba_py_unicode_utf8(o);
+    if (utf != NULL && amba_py_err_occurred() == NULL) {
+        return amba_text(utf);
+    }
+    amba_py_err_clear();
+
+    long long n = amba_py_long_as(o);
+    if (amba_py_err_occurred() == NULL) {
+        return amba_int(n);
+    }
+    amba_py_err_clear();
+
+    double d = amba_py_float_as(o);
+    if (amba_py_err_occurred() == NULL) {
+        return amba_des(d);
+    }
+    amba_py_err_clear();
+
+    Py_ssize_t len = amba_py_list_size(o);
+    if (amba_py_err_occurred() == NULL) {
+        AmbaArray *arr = amba_arr_new();
+        for (Py_ssize_t i = 0; i < len; i++) {
+            PyObject *item = amba_py_list_get(o, i);
+            amba_arr_push_raw(arr, amba_py_to_value(item));
+        }
+        return amba_larik(arr);
+    }
+    amba_py_err_clear();
+
+    len = amba_py_dict_size(o);
+    if (amba_py_err_occurred() == NULL) {
+        AmbaMap *map = amba_map_new();
+        Py_ssize_t pos = 0;
+        PyObject *key = NULL;
+        PyObject *val = NULL;
+        while (amba_py_dict_next(o, &pos, &key, &val)) {
+            PyObject *ks = amba_py_object_str(key);
+            const char *k = ks != NULL ? amba_py_unicode_utf8(ks) : NULL;
+            amba_map_set(map, k != NULL ? k : "", k != NULL ? strlen(k) : 0,
+                         amba_py_to_value(val));
+            if (ks != NULL && amba_py_decref != NULL) {
+                amba_py_decref(ks);
+            }
+        }
+        return amba_objek(map);
+    }
+    amba_py_err_clear();
+
+    PyObject *text = amba_py_object_str(o);
+    if (text == NULL) {
+        amba_py_raise();
+    }
+    utf = amba_py_unicode_utf8(text);
+    AmbaValue out = amba_text(utf != NULL ? utf : "<objek>");
+    if (amba_py_decref != NULL) {
+        amba_py_decref(text);
+    }
+    return out;
+}
+
+static PyObject *amba_py_builtin(const char *name) {
+    PyObject *main = amba_py_import("__main__");
+    if (main == NULL) {
+        amba_py_raise();
+    }
+    PyObject *dict = amba_py_getattr(main, "__dict__");
+    if (dict == NULL) {
+        amba_py_raise();
+    }
+    PyObject *builtins = amba_py_getattr(dict, "__builtins__");
+    if (builtins == NULL) {
+        amba_py_raise();
+    }
+    PyObject *fn = amba_py_getattr(builtins, name);
+    if (fn == NULL) {
+        amba_py_raise();
+    }
+    if (amba_py_decref != NULL) {
+        amba_py_decref(main);
+        amba_py_decref(dict);
+        amba_py_decref(builtins);
+    }
+    return fn;
+}
+
+static AmbaValue amba_py_run(AmbaValue code, int want_value) {
+    amba_py_require();
+    PyObject *fn = amba_py_builtin(want_value ? "eval" : "exec");
+    PyObject *arg = amba_py_unicode_from(amba_py_text(code, want_value ? "py_eval" : "py_eksekusi"));
+    PyObject *tuple = amba_py_tuple_new(1);
+    if (arg == NULL || tuple == NULL) {
+        amba_py_raise();
+    }
+    amba_py_tuple_set(tuple, 0, arg);
+    PyObject *res = amba_py_call(fn, tuple, NULL);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(fn);
+        amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    fflush(stdout);
+    fflush(stderr);
+    if (!want_value) {
+        if (amba_py_decref != NULL) {
+            amba_py_decref(res);
+        }
+        return amba_null();
+    }
+    return amba_py_handle_new(res);
+}
+
+static AmbaValue amba_py_impor(AmbaValue name) {
+    amba_py_require();
+    PyObject *module = amba_py_import(amba_py_text(name, "py_impor"));
+    if (module == NULL) {
+        amba_py_raise();
+    }
+    return amba_py_handle_new(module);
+}
+
+static AmbaValue amba_py_eval(AmbaValue code) {
+    return amba_py_run(code, 1);
+}
+
+static AmbaValue amba_py_eksekusi(AmbaValue code) {
+    return amba_py_run(code, 0);
+}
+
+static AmbaValue amba_py_ambil(AmbaValue handle, AmbaValue name) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(handle);
+    const char *key = amba_py_text(name, "py_ambil");
+    PyObject *value = amba_py_getattr(target, key);
+    if (value == NULL) {
+        amba_py_err_clear();
+        PyObject *item = amba_py_dict_get != NULL ? amba_py_dict_get(target, key) : NULL;
+        if (item == NULL) {
+            amba_throw_text("python: objek ora duwe atribut utawa kunci '%s'", key);
+        }
+        value = amba_py_owned(item);
+    }
+    return amba_py_handle_new(value);
+}
+
+static AmbaValue amba_py_set(AmbaValue handle, AmbaValue name, AmbaValue value) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(handle);
+    const char *key = amba_py_text(name, "py_set");
+    PyObject *obj = amba_py_from_value(value);
+    if (amba_py_setattr(target, key, obj) != 0) {
+        amba_py_err_clear();
+        if (amba_py_dict_set(target, key, obj) != 0) {
+            amba_py_raise();
+        }
+    }
+    if (amba_py_decref != NULL) {
+        amba_py_decref(obj);
+    }
+    return amba_null();
+}
+
+static AmbaValue amba_py_panggil(AmbaValue handle, AmbaValue name, AmbaValue args) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(handle);
+    if (args.kind != AMBA_LARIK) {
+        amba_throw_text("py_panggil butuh larik argumen");
+    }
+    PyObject *callable = amba_py_getattr(target, amba_py_text(name, "py_panggil"));
+    if (callable == NULL) {
+        amba_py_raise();
+    }
+    AmbaArray *arr = (AmbaArray *)args.as.ptr;
+    PyObject *tuple = amba_py_tuple_new((Py_ssize_t)arr->len);
+    if (tuple == NULL) {
+        amba_py_raise();
+    }
+    for (size_t i = 0; i < arr->len; i++) {
+        PyObject *item = amba_py_from_value(arr->data[i]);
+        if (amba_py_tuple_set(tuple, (Py_ssize_t)i, item) != 0) {
+            amba_py_raise();
+        }
+    }
+    PyObject *res = amba_py_call(callable, tuple, NULL);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(callable);
+        amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    fflush(stdout);
+    fflush(stderr);
+    return amba_py_handle_new(res);
+}
+
+static AmbaValue amba_py_nilai(AmbaValue handle) {
+    amba_py_require();
+    return amba_py_to_value(amba_py_handle_get(handle));
+}
+
+static AmbaValue amba_py_teks(AmbaValue handle) {
+    amba_py_require();
+    PyObject *text = amba_py_object_str(amba_py_handle_get(handle));
+    if (text == NULL) {
+        amba_py_raise();
+    }
+    const char *utf = amba_py_unicode_utf8(text);
+    AmbaValue out = amba_text(utf != NULL ? utf : "");
+    if (amba_py_decref != NULL) {
+        amba_py_decref(text);
+    }
+    return out;
+}
+
+static AmbaValue amba_py_lepas(AmbaValue handle) {
+    if (handle.kind == AMBA_ANGKA && handle.as.i >= 1 &&
+        (size_t)handle.as.i <= amba_py_handles.len) {
+        PyObject *obj = amba_py_handles.items[handle.as.i - 1];
+        if (obj != NULL) {
+            amba_py_handles.items[handle.as.i - 1] = NULL;
+            if (amba_py_decref != NULL) {
+                amba_py_decref(obj);
+            }
+        }
+    }
+    return amba_null();
+}

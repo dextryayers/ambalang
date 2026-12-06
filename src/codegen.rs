@@ -2277,6 +2277,12 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "busak_berkas" => Some("amba_file_busak"),
             "env" => Some("amba_env_jupuk"),
             "ganti_direktori" => Some("amba_env_ganti_direktori"),
+            "py_impor" => Some("amba_py_impor"),
+            "py_eval" => Some("amba_py_eval"),
+            "py_eksekusi" => Some("amba_py_eksekusi"),
+            "py_nilai" => Some("amba_py_nilai"),
+            "py_teks" => Some("amba_py_teks"),
+            "py_lepas" => Some("amba_py_lepas"),
             _ => None,
         };
         if let Some(f) = call1 {
@@ -2299,6 +2305,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "tulis_berkas" => Some("amba_file_tulis"),
             "set_env" => Some("amba_env_set"),
             "acak_rentang" => Some("amba_sys_acak_rentang"),
+            "py_ambil" => Some("amba_py_ambil"),
             _ => None,
         };
         if let Some(f) = call2 {
@@ -2314,6 +2321,19 @@ impl<'g, 'p> FnGen<'g, 'p> {
             return Ok(Some(self.temp_value(&format!(
                 "amba_text_ganti({}, {}, {})",
                 argv[0], argv[1], argv[2]
+            ))));
+        }
+
+        if name == "py_panggil" || name == "py_set" {
+            arity(3)?;
+            let function = if name == "py_panggil" {
+                "amba_py_panggil"
+            } else {
+                "amba_py_set"
+            };
+            return Ok(Some(self.temp_value(&format!(
+                "{}({}, {}, {})",
+                function, argv[0], argv[1], argv[2]
             ))));
         }
 

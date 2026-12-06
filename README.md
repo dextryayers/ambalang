@@ -57,7 +57,7 @@ rules, module loader, type checker, and borrow checker.
 | Standard library | 28 embedded Ambalang modules under `std/` |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
 | Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
-| Ergonomics | `${...}` text interpolation, REPL, project scaffold, AST dump, debug builds |
+| Ergonomics | `${...}` text interpolation, REPL, project scaffold, test runner, AST dump, debug builds |
 | Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `kanggo`, `cocok` with guards, labeled loops |
 | Error handling | `coba` / `tangkep` / `akhir`, plus `ambyar` and `mumet` |
 | Concurrency | Promise values backed by pthreads |

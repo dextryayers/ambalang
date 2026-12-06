@@ -356,6 +356,9 @@ fn cc_command(extra: &[&str], debug: bool) -> Command {
     let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
     let mut cmd = Command::new(cc);
     cmd.args(["-std=gnu11", "-pthread"]);
+    if cfg!(target_os = "linux") {
+        cmd.arg("-ldl");
+    }
     if debug {
         cmd.args(["-O0", "-g", "-fno-omit-frame-pointer"]);
     } else {
@@ -634,6 +637,23 @@ fn cmd_doctor() -> std::result::Result<(), String> {
             false
         }
     };
+    let python = Command::new("python3")
+        .args([
+            "-c",
+            "import sysconfig, os; lib=sysconfig.get_config_var('LDLIBRARY'); d=sysconfig.get_config_var('LIBDIR'); p=os.path.join(d or '', lib or ''); print(p if lib and os.path.exists(p) else '')",
+        ])
+        .output();
+    match python {
+        Ok(out) if out.status.success() => {
+            let lib = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if lib.is_empty() {
+                println!("  python     : ora ana libpython (jembatan py_* mati)");
+            } else {
+                println!("  python     : {} (jembatan py_*)", lib);
+            }
+        }
+        _ => println!("  python     : ora ditemokake (jembatan py_* mati)"),
+    }
     println!("  std        : {} modul ditanam", pustaka::MODULES.len());
     if let Ok(path) = env::current_exe() {
         println!("  executable : {}", path.display());

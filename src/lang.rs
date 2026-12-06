@@ -132,6 +132,16 @@ pub fn is_builtin_function(word: &str) -> bool {
             | "wektu_mili"
             | "acak"
             | "acak_rentang"
+            // jembatan Python
+            | "py_impor"
+            | "py_panggil"
+            | "py_ambil"
+            | "py_set"
+            | "py_nilai"
+            | "py_teks"
+            | "py_eval"
+            | "py_eksekusi"
+            | "py_lepas"
     )
 }
 
