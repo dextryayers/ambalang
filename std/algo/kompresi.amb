@@ -10,8 +10,8 @@ ekspor gawe rle(x: teks): teks {
     muwani cacah = 1
     muwani i = 1
     muter i < dawa(x) {
-        muwani akhir = i + 1
-        muwani c = x[i..akhir]
+        muwani sawise = i + 1
+        muwani c = x[i..sawise]
         nek c == saiki {
             cacah += 1
         } nekora {

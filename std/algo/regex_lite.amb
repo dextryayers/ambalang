@@ -3,7 +3,7 @@ paket std_regex_lite;
 // Mesin regex cilik: . * + ? [abc] [a-z] ^ $ lan escape \.
 // Ora ndhukung grup tangkapan utawa alternasi.
 
-ekspor gawe cocok(teks: teks, pola: teks): logika {
+ekspor gawe cocok_pola(teks: teks, pola: teks): logika {
     balek golek_pola(teks, pola, 0) >= 0
 }
 
@@ -63,24 +63,24 @@ gawe parse_atom(pola: teks): larik {
     muwani hasil = []
     muwani i = 0
     muter i < dawa(pola) {
-        muwani akhir = i + 1
-        muwani c = pola[i..akhir]
+        muwani sawise = i + 1
+        muwani c = pola[i..sawise]
         muwani atom = {jenis: "harfiah", isi: c, kuantifier: ""}
         nek c == "\\" && i + 1 < dawa(pola) {
             muwani akhir2 = i + 2
             atom = {jenis: "harfiah", isi: pola[akhir..akhir2], kuantifier: ""}
             i += 2
-        } lekora nek c == "." {
+        } lekora c == "." {
             atom = {jenis: "apa", isi: "", kuantifier: ""}
             i += 1
-        } lekora nek c == "[" {
+        } lekora c == "[" {
             muwani tutup = golek(pola[i..dawa(pola)], "]")
             nek tutup < 0 {
                 atom = {jenis: "harfiah", isi: c, kuantifier: ""}
                 i += 1
             } nekora {
                 muwani akhir_set = i + tutup + 1
-                atom = {jenis: "set", isi: pola[akhir..akhir_set], kuantifier: ""}
+                atom = {jenis: "set", isi: pola[sawise..akhir_set], kuantifier: ""}
                 i = akhir_set
             }
         } nekora {
@@ -156,14 +156,14 @@ gawe cocok_atom(teks: teks, atom, posisi: angka): angka {
     nek posisi >= dawa(teks) {
         balek -1
     }
-    muwani akhir = posisi + 1
-    muwani c = teks[posisi..akhir]
+    muwani sawise = posisi + 1
+    muwani c = teks[posisi..sawise]
     nek atom.jenis == "apa" {
-        balek akhir
+        balek sawise
     }
     nek atom.jenis == "harfiah" {
         nek c == atom.isi {
-            balek akhir
+            balek sawise
         }
         balek -1
     }
@@ -179,7 +179,7 @@ gawe cocok_atom(teks: teks, atom, posisi: angka): angka {
         ketemu = !ketemu
     }
     nek ketemu {
-        balek akhir
+        balek sawise
     }
     balek -1
 }
@@ -187,15 +187,15 @@ gawe cocok_atom(teks: teks, atom, posisi: angka): angka {
 gawe ing_set(c: teks, jero: teks): logika {
     muwani i = 0
     muter i < dawa(jero) {
-        muwani akhir = i + 1
-        nek i + 2 < dawa(jero) && jero[akhir..i + 2] == "-" {
+        muwani sawise = i + 1
+        nek i + 2 < dawa(jero) && jero[sawise..i + 2] == "-" {
             muwani akhir3 = i + 3
-            nek c >= jero[i..akhir] && c <= jero[i + 2..akhir3] {
+            nek c >= jero[i..sawise] && c <= jero[i + 2..akhir3] {
                 balek iyo
             }
             i += 3
         } nekora {
-            nek c == jero[i..akhir] {
+            nek c == jero[i..sawise] {
                 balek iyo
             }
             i += 1

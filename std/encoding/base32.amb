@@ -12,15 +12,15 @@ ekspor gawe encode(bytes: larik): teks {
         bit += 8
         muter bit >= 5 {
             muwani indeks = (nilai >> (bit - 5)) & 31
-            muwani akhir = indeks + 1
-            hasil += ALPHABET[indeks..akhir]
+            muwani sawise = indeks + 1
+            hasil += ALPHABET[indeks..sawise]
             bit -= 5
         }
     }
     nek bit > 0 {
         muwani indeks = (nilai << (5 - bit)) & 31
-        muwani akhir = indeks + 1
-        hasil += ALPHABET[indeks..akhir]
+        muwani sawise = indeks + 1
+        hasil += ALPHABET[indeks..sawise]
     }
     balek hasil
 }

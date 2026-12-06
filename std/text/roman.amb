@@ -23,8 +23,8 @@ ekspor gawe saka_romawi(x: teks): angka {
     muwani sadurunge = 0
     muwani i = dawa(x) - 1
     muter i >= 0 {
-        muwani akhir = i + 1
-        muwani c = gedhe(x[i..akhir])
+        muwani sawise = i + 1
+        muwani c = gedhe(x[i..sawise])
         nek !ana_kunci(nilai, c) {
             ambyar("lambang romawi ora valid: " + c)
         }
