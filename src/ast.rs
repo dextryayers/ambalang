@@ -186,6 +186,13 @@ pub struct Catch {
 }
 
 #[derive(Clone, Debug)]
+pub struct NamedArg {
+    pub name: String,
+    pub value: Expr,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
 pub struct MatchArm {
     pub patterns: Vec<Pattern>,
     pub guard: Option<Expr>,
@@ -247,6 +254,7 @@ pub enum ExprKind {
     Call {
         callee: Box<Expr>,
         args: Vec<Expr>,
+        named: Vec<NamedArg>,
     },
     Index {
         object: Box<Expr>,

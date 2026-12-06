@@ -1539,7 +1539,9 @@ impl<'a> Checker<'a> {
                 Ok(Ty::Logika)
             }
             ExprKind::Assign { op, target, value } => self.check_assign(op, target, value, expr.span),
-            ExprKind::Call { callee, args } => self.check_call(callee, args, expr.span),
+            ExprKind::Call { callee, args, named } => {
+                self.check_call_with_named(callee, args, named, expr.span)
+            }
             ExprKind::Index { object, index } => {
                 let o = self.check_expr(object)?;
                 let i = self.check_expr(index)?;
@@ -2123,6 +2125,68 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn check_call_with_named(
+        &mut self,
+        callee: &Expr,
+        args: &[Expr],
+        named: &[NamedArg],
+        span: Span,
+    ) -> Result<Ty> {
+        if named.is_empty() {
+            return self.check_call(callee, args, span);
+        }
+        match &callee.kind {
+            ExprKind::Ident(name) => {
+                if let Some(Ok(Some(sym))) = Some(self.program.lookup_symbol(self.module, name)) {
+                    if matches!(sym, Symbol::Function { .. }) {
+                        let func = self
+                            .program
+                            .function(sym)
+                            .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?
+                            .clone();
+                        let reordered = crate::program::bind_named_args(&func.params, args, named)
+                            .map_err(|m| self.err(span, m))?;
+                        return self.check_call(callee, &reordered, span);
+                    }
+                }
+                for n in named {
+                    self.check_expr(&n.value)?;
+                }
+                Ok(Ty::Unknown)
+            }
+            ExprKind::Field { object, field } => {
+                let object_ty = self.check_expr(object)?;
+                if let Ty::Instance(key) = object_ty {
+                    let method = self
+                        .program
+                        .class(key)
+                        .and_then(|c| c.methods.iter().find(|m| m.name == *field))
+                        .cloned();
+                    if let Some(method) = method {
+                        let reordered =
+                            crate::program::bind_named_args(&method.params, args, named)
+                                .map_err(|m| self.err(span, m))?;
+                        return self.check_call(callee, &reordered, span);
+                    }
+                    return Err(self.err(
+                        span,
+                        format!("golongan iki ora duwe metode '{}'", field),
+                    ));
+                }
+                for n in named {
+                    self.check_expr(&n.value)?;
+                }
+                Ok(Ty::Unknown)
+            }
+            _ => {
+                for n in named {
+                    self.check_expr(&n.value)?;
+                }
+                Ok(Ty::Unknown)
+            }
+        }
+    }
+
     fn check_call(
         &mut self,
         callee: &Expr,
@@ -2260,6 +2324,36 @@ impl<'a> Checker<'a> {
             }
             "py_ambil" => {
                 arity(2, self)?;
+                Ty::Unknown
+            }
+            "py_ana" => {
+                arity(2, self)?;
+                Ty::Logika
+            }
+            "py_jenis" => {
+                arity(1, self)?;
+                Ty::Teks
+            }
+            "py_panggil_kw" => {
+                arity(4, self)?;
+                if !matches!(tys[2], Ty::Larik(_) | Ty::Unknown) {
+                    return Err(self.err(
+                        args[2].span,
+                        format!(
+                            "py_panggil_kw butuh larik argumen, dudu {}",
+                            tys[2].name(self.program)
+                        ),
+                    ));
+                }
+                if !matches!(tys[3], Ty::Objek | Ty::Unknown) {
+                    return Err(self.err(
+                        args[3].span,
+                        format!(
+                            "py_panggil_kw butuh objek kwargs, dudu {}",
+                            tys[3].name(self.program)
+                        ),
+                    ));
+                }
                 Ty::Unknown
             }
             "py_panggil" => {

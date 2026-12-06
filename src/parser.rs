@@ -784,6 +784,7 @@ impl Parser {
                     kind: ExprKind::Text(module),
                     span: start,
                 }],
+                named: Vec::new(),
             },
             span: start,
         };
@@ -1111,10 +1112,10 @@ impl Parser {
             let target = self.parse_range()?;
             let span = value.span;
             value = match target.kind {
-                ExprKind::Call { callee, mut args } => {
+                ExprKind::Call { callee, mut args, named } => {
                     args.insert(0, value);
                     Expr {
-                        kind: ExprKind::Call { callee, args },
+                        kind: ExprKind::Call { callee, args, named },
                         span,
                     }
                 }
@@ -1122,6 +1123,7 @@ impl Parser {
                     kind: ExprKind::Call {
                         callee: Box::new(target),
                         args: vec![value],
+                        named: Vec::new(),
                     },
                     span,
                 },
@@ -1431,12 +1433,13 @@ impl Parser {
         let mut expr = self.parse_primary()?;
         loop {
             if self.eat(&TokKind::LParen) {
-                let args = self.parse_call_args_after_lparen()?;
+                let (args, named) = self.parse_call_args_after_lparen()?;
                 let span = expr.span;
                 expr = Expr {
                     kind: ExprKind::Call {
                         callee: Box::new(expr),
                         args,
+                        named,
                     },
                     span,
                 };
@@ -1603,7 +1606,10 @@ impl Parser {
                         self.advance();
                         let class = self.parse_type_name()?;
                         self.expect(&TokKind::LParen, "'('")?;
-                        let args = self.parse_call_args_after_lparen()?;
+                        let (args, named) = self.parse_call_args_after_lparen()?;
+                        if !named.is_empty() {
+                            return Err(self.err_here("'anyar' ora ndhukung argumen jeneng"));
+                        }
                         Ok(Expr {
                             kind: ExprKind::New { class, args },
                             span,
@@ -1614,14 +1620,20 @@ impl Parser {
                         if self.eat(&TokKind::Dot) {
                             let (name, _) = self.raw_ident("jeneng metode")?;
                             self.expect(&TokKind::LParen, "'('")?;
-                            let args = self.parse_call_args_after_lparen()?;
+                            let (args, named) = self.parse_call_args_after_lparen()?;
+                            if !named.is_empty() {
+                                return Err(self.err_here("'turunan' ora ndhukung argumen jeneng"));
+                            }
                             Ok(Expr {
                                 kind: ExprKind::SuperMethod { name, args },
                                 span,
                             })
                         } else {
                             self.expect(&TokKind::LParen, "'('")?;
-                            let args = self.parse_call_args_after_lparen()?;
+                            let (args, named) = self.parse_call_args_after_lparen()?;
+                            if !named.is_empty() {
+                                return Err(self.err_here("'turunan' ora ndhukung argumen jeneng"));
+                            }
                             Ok(Expr {
                                 kind: ExprKind::SuperCall { args },
                                 span,
@@ -1680,13 +1692,34 @@ impl Parser {
         })
     }
 
-    fn parse_call_args_after_lparen(&mut self) -> Result<Vec<Expr>> {
+    fn parse_call_args_after_lparen(&mut self) -> Result<(Vec<Expr>, Vec<NamedArg>)> {
         let mut args = Vec::new();
+        let mut named = Vec::new();
         if self.eat(&TokKind::RParen) {
-            return Ok(args);
+            return Ok((args, named));
         }
         loop {
-            args.push(self.parse_expr()?);
+            let is_named = matches!(self.peek_kind(), TokKind::Ident(_))
+                && matches!(
+                    self.toks.get(self.pos + 1).map(|t| &t.kind),
+                    Some(TokKind::Colon)
+                );
+            if is_named {
+                let TokKind::Ident(name) = self.peek_kind().clone() else {
+                    unreachable!();
+                };
+                let span = self.advance().span;
+                self.expect(&TokKind::Colon, "':'")?;
+                let value = self.parse_expr()?;
+                named.push(NamedArg { name, value, span });
+            } else {
+                if !named.is_empty() {
+                    return Err(self.err_here(
+                        "argumen posisional ora kena sawise argumen jeneng",
+                    ));
+                }
+                args.push(self.parse_expr()?);
+            }
             if self.eat(&TokKind::Comma) {
                 if self.eat(&TokKind::RParen) {
                     break;
@@ -1696,7 +1729,7 @@ impl Parser {
             self.expect(&TokKind::RParen, "')'")?;
             break;
         }
-        Ok(args)
+        Ok((args, named))
     }
 }
 

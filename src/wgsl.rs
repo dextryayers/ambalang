@@ -646,7 +646,10 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 };
                 Ok((format!("({} {} {})", l, sym, r), WT::Bool))
             }
-            ExprKind::Call { callee, args } => {
+            ExprKind::Call { callee, args, named } => {
+                if !named.is_empty() {
+                    return Err(self.err(callee.span, "argumen jeneng ora didhukung backend WGSL"));
+                }
                 let ExprKind::Ident(name) = &callee.kind else {
                     return Err(self.err(callee.span, "panggilan WGSL mung kanggo fungsi langsung"));
                 };
@@ -936,7 +939,7 @@ fn collect_stmt(stmt: &Stmt, out: &mut Vec<String>) {
 
 fn collect_expr(expr: &Expr, out: &mut Vec<String>) {
     match &expr.kind {
-        ExprKind::Call { callee, args } => {
+        ExprKind::Call { callee, args, .. } => {
             if let ExprKind::Ident(name) = &callee.kind {
                 if !out.contains(name) {
                     out.push(name.clone());

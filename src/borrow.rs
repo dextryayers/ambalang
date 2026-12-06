@@ -614,7 +614,12 @@ impl<'a> BorrowChecker<'a> {
                 self.check_expr(left)?;
                 self.check_expr(right)
             }
-            ExprKind::Call { callee, args } => self.check_call(callee, args),
+            ExprKind::Call { callee, args, named } => {
+                for n in named {
+                    self.check_expr(&n.value)?;
+                }
+                self.check_call(callee, args)
+            }
             ExprKind::Index { object, index } => {
                 self.check_expr(index)?;
                 let r = self.check_expr(object);

@@ -377,6 +377,53 @@ impl Loader {
     }
 }
 
+/// Ngurutake argumen jeneng menyang posisi parameter.
+///
+/// Lubang mung kena ing mburi: parameter tanpa nilai mung diidini yen ora ana
+/// parameter sawise dheweke sing diwenehi nilai.
+pub fn bind_named_args(
+    params: &[Param],
+    args: &[Expr],
+    named: &[NamedArg],
+) -> std::result::Result<Vec<Expr>, String> {
+    if named.is_empty() {
+        return Ok(args.to_vec());
+    }
+    if args.len() > params.len() {
+        return Err(format!(
+            "akeh banget argumen posisional: {} saka {}",
+            args.len(),
+            params.len()
+        ));
+    }
+    let mut slots: Vec<Option<Expr>> = vec![None; params.len()];
+    for (i, a) in args.iter().enumerate() {
+        slots[i] = Some(a.clone());
+    }
+    for n in named {
+        let idx = params
+            .iter()
+            .position(|p| p.name == n.name)
+            .ok_or_else(|| format!("parameter '{}' ora ana", n.name))?;
+        if slots[idx].is_some() {
+            return Err(format!("parameter '{}' diwenehi kaping pindho", n.name));
+        }
+        slots[idx] = Some(n.value.clone());
+    }
+    let Some(last) = slots.iter().rposition(|s| s.is_some()) else {
+        return Ok(Vec::new());
+    };
+    for (i, slot) in slots.iter().enumerate().take(last + 1) {
+        if slot.is_none() {
+            return Err(format!(
+                "parameter '{}' kudu diwenehi amarga '{}' diwenehi",
+                params[i].name, params[last].name
+            ));
+        }
+    }
+    Ok(slots.into_iter().take(last + 1).flatten().collect())
+}
+
 fn sanitize_package(path: &Path) -> String {
     let stem = path
         .file_stem()

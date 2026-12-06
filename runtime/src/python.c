@@ -39,6 +39,8 @@ static PyObject *(*amba_py_dict_get)(PyObject *, const char *);
 static Py_ssize_t (*amba_py_dict_size)(PyObject *);
 static int (*amba_py_dict_next)(PyObject *, Py_ssize_t *, PyObject **, PyObject **);
 static PyObject *(*amba_py_object_str)(PyObject *);
+static int (*amba_py_has_attr)(PyObject *, const char *);
+static PyObject *(*amba_py_type_of)(PyObject *);
 static PyObject *(*amba_py_getitem)(PyObject *, PyObject *);
 static int (*amba_py_setitem)(PyObject *, PyObject *, PyObject *);
 static Py_ssize_t (*amba_py_length)(PyObject *);
@@ -115,6 +117,8 @@ static void amba_py_load(void) {
     amba_py_dict_size = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyDict_Size");
     amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))dlsym(amba_py_lib, "PyDict_Next");
     amba_py_object_str = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Str");
+    amba_py_has_attr = (int (*)(PyObject *, const char *))dlsym(amba_py_lib, "PyObject_HasAttrString");
+    amba_py_type_of = (PyObject * (*)(PyObject *)) dlsym(amba_py_lib, "PyObject_Type");
     amba_py_getitem = (PyObject * (*)(PyObject *, PyObject *)) dlsym(amba_py_lib, "PyObject_GetItem");
     amba_py_setitem = (int (*)(PyObject *, PyObject *, PyObject *))dlsym(amba_py_lib, "PyObject_SetItem");
     amba_py_length = (Py_ssize_t(*)(PyObject *))dlsym(amba_py_lib, "PyObject_Length");
@@ -142,6 +146,7 @@ static void amba_py_load(void) {
         amba_py_list_get == NULL || amba_py_dict_new == NULL ||
         amba_py_dict_set == NULL || amba_py_dict_size == NULL ||
         amba_py_dict_next == NULL || amba_py_object_str == NULL ||
+        amba_py_has_attr == NULL || amba_py_type_of == NULL ||
         amba_py_getitem == NULL || amba_py_setitem == NULL ||
         amba_py_length == NULL || amba_py_richcompare == NULL ||
         amba_py_err_occurred == NULL || amba_py_err_fetch == NULL ||
@@ -489,6 +494,85 @@ static AmbaValue amba_py_panggil(AmbaValue handle, AmbaValue name, AmbaValue arg
     if (amba_py_decref != NULL) {
         amba_py_decref(callable);
         amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    fflush(stdout);
+    fflush(stderr);
+    return amba_py_handle_new(res);
+}
+
+static AmbaValue amba_py_ana(AmbaValue handle, AmbaValue name) {
+    amba_py_require();
+    int has = amba_py_has_attr(
+        amba_py_handle_get(handle), amba_py_text(name, "py_ana"));
+    if (has < 0) {
+        amba_py_raise();
+    }
+    return amba_logika(has);
+}
+
+static AmbaValue amba_py_jenis(AmbaValue handle) {
+    amba_py_require();
+    PyObject *type = amba_py_type_of(amba_py_handle_get(handle));
+    if (type == NULL) {
+        amba_py_raise();
+    }
+    PyObject *name = amba_py_getattr(type, "__name__");
+    if (name == NULL) {
+        amba_py_raise();
+    }
+    const char *utf = amba_py_unicode_utf8(name);
+    AmbaValue out = amba_text(utf != NULL ? utf : "?");
+    if (amba_py_decref != NULL) {
+        amba_py_decref(type);
+        amba_py_decref(name);
+    }
+    return out;
+}
+
+static AmbaValue amba_py_panggil_kw(AmbaValue handle, AmbaValue name,
+                                    AmbaValue args, AmbaValue kwargs) {
+    amba_py_require();
+    PyObject *target = amba_py_handle_get(handle);
+    if (args.kind != AMBA_LARIK || kwargs.kind != AMBA_OBJEK) {
+        amba_throw_text("py_panggil_kw butuh larik argumen lan objek kwargs");
+    }
+    PyObject *callable = amba_py_getattr(target, amba_py_text(name, "py_panggil_kw"));
+    if (callable == NULL) {
+        amba_py_raise();
+    }
+    AmbaArray *arr = (AmbaArray *)args.as.ptr;
+    PyObject *tuple = amba_py_tuple_new((Py_ssize_t)arr->len);
+    if (tuple == NULL) {
+        amba_py_raise();
+    }
+    for (size_t i = 0; i < arr->len; i++) {
+        PyObject *item = amba_py_from_value(arr->data[i]);
+        if (amba_py_tuple_set(tuple, (Py_ssize_t)i, item) != 0) {
+            amba_py_raise();
+        }
+    }
+    AmbaMap *map = (AmbaMap *)kwargs.as.ptr;
+    PyObject *dict = amba_py_dict_new();
+    if (dict == NULL) {
+        amba_py_raise();
+    }
+    for (size_t i = 0; i < map->len; i++) {
+        PyObject *item = amba_py_from_value(map->entries[i].value);
+        if (amba_py_dict_set(dict, map->entries[i].key, item) != 0) {
+            amba_py_raise();
+        }
+        if (amba_py_decref != NULL) {
+            amba_py_decref(item);
+        }
+    }
+    PyObject *res = amba_py_call(callable, tuple, dict);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(callable);
+        amba_py_decref(tuple);
+        amba_py_decref(dict);
     }
     if (res == NULL) {
         amba_py_raise();

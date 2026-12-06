@@ -1827,7 +1827,12 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 Ok(t)
             }
             ExprKind::Assign { op, target, value } => self.assign(op, target, value, span),
-            ExprKind::Call { callee, args } => self.call(callee, args, span),
+            ExprKind::Call { callee, args, named } => {
+                if !named.is_empty() {
+                    return self.call_named(callee, args, named, span);
+                }
+                self.call(callee, args, span)
+            }
             ExprKind::Index { object, index } => {
                 let o = self.expr(object)?;
                 let i = self.expr(index)?;
@@ -2110,6 +2115,93 @@ impl<'g, 'p> FnGen<'g, 'p> {
         name
     }
 
+    fn call_named(
+        &mut self,
+        callee: &Expr,
+        args: &[Expr],
+        named: &[NamedArg],
+        span: Span,
+    ) -> Result<String> {
+        match &callee.kind {
+            ExprKind::Ident(name) => {
+                if self.lookup_local(name).is_none() {
+                    let sym = self
+                        .g
+                        .program
+                        .lookup_symbol(self.module, name)
+                        .map_err(|d| self.conv_err(span, d))?;
+                    if let Some(sym @ Symbol::Function { .. }) = sym {
+                        let func = self
+                            .g
+                            .program
+                            .function(sym)
+                            .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?
+                            .clone();
+                        let reordered =
+                            crate::program::bind_named_args(&func.params, args, named)
+                                .map_err(|m| self.err(span, m))?;
+                        return self.direct_call(sym, &reordered, span);
+                    }
+                }
+                if lang::is_builtin_function(name) {
+                    return Err(self.err(
+                        span,
+                        format!("fungsi bawaan '{}' ora ndhukung argumen jeneng", name),
+                    ));
+                }
+                Err(self.err(span, format!("fungsi '{}' ora ditemokake", name)))
+            }
+            ExprKind::Field { object, field } => {
+                if let ExprKind::Ident(ns) = &object.kind {
+                    if !self.has_value_name(ns)? {
+                        if let Some(sym @ Symbol::Function { .. }) =
+                            self.module_symbol(ns, field, span)?
+                        {
+                            let func = self
+                                .g
+                                .program
+                                .function(sym)
+                                .ok_or_else(|| self.err(span, "fungsi ora ditemokake"))?
+                                .clone();
+                            let reordered =
+                                crate::program::bind_named_args(&func.params, args, named)
+                                    .map_err(|m| self.err(span, m))?;
+                            return self.direct_call(sym, &reordered, span);
+                        }
+                    }
+                }
+                let obj = self.expr(object)?;
+                let mut argv = Vec::new();
+                for arg in args {
+                    argv.push(self.expr(arg)?);
+                }
+                let argc = argv.len();
+                let arr = self.args_array(&argv);
+                let kwargs = self.temp_value("amba_new_object()");
+                for n in named {
+                    let v = self.expr(&n.value)?;
+                    self.line(format!(
+                        "amba_object_set({}, {}, {}, {});",
+                        kwargs,
+                        c_bytes_literal(n.name.as_bytes()),
+                        n.name.as_bytes().len(),
+                        v
+                    ));
+                }
+                Ok(self.temp_value(&format!(
+                    "amba_method_call_kw({}, {}, {}, {}, {}, {})",
+                    obj,
+                    c_string(field),
+                    argc,
+                    arr,
+                    kwargs,
+                    self.caller_expr()
+                )))
+            }
+            _ => Err(self.err(span, "ekspresi iki ora bisa dipanggil")),
+        }
+    }
+
     fn call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> Result<String> {
         match &callee.kind {
             ExprKind::Ident(name) => {
@@ -2312,6 +2404,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "set_env" => Some("amba_env_set"),
             "acak_rentang" => Some("amba_sys_acak_rentang"),
             "py_ambil" => Some("amba_py_ambil"),
+            "py_ana" => Some("amba_py_ana"),
             _ => None,
         };
         if let Some(f) = call2 {
@@ -2327,6 +2420,14 @@ impl<'g, 'p> FnGen<'g, 'p> {
             return Ok(Some(self.temp_value(&format!(
                 "amba_text_ganti({}, {}, {})",
                 argv[0], argv[1], argv[2]
+            ))));
+        }
+
+        if name == "py_panggil_kw" {
+            arity(4)?;
+            return Ok(Some(self.temp_value(&format!(
+                "amba_py_panggil_kw({}, {}, {}, {})",
+                argv[0], argv[1], argv[2], argv[3]
             ))));
         }
 
