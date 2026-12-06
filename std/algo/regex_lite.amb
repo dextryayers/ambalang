@@ -1,0 +1,205 @@
+paket std_regex_lite;
+
+// Mesin regex cilik: . * + ? [abc] [a-z] ^ $ lan escape \.
+// Ora ndhukung grup tangkapan utawa alternasi.
+
+ekspor gawe cocok(teks: teks, pola: teks): logika {
+    balek golek_pola(teks, pola, 0) >= 0
+}
+
+ekspor gawe golek_pola(teks: teks, pola: teks, mulai: angka): angka {
+    muwani bersih = pola
+    muwani jangkar_mulai = ora
+    muwani jangkar_akhir = ora
+    nek wiwiti(bersih, "^") {
+        jangkar_mulai = iyo
+        bersih = bersih[1..dawa(bersih)]
+    }
+    nek pungkasan(bersih, "$") && !pungkasan(bersih, "\\$") {
+        jangkar_akhir = iyo
+        bersih = bersih[0..dawa(bersih) - 1]
+    }
+    muwani pos = mulai
+    muter pos <= dawa(teks) {
+        muwani asil = cocok_ing(teks, bersih, pos)
+        nek asil >= 0 {
+            nek jangkar_akhir && asil != dawa(teks) {
+                nek jangkar_mulai {
+                    balek -1
+                }
+                pos += 1
+                skip
+            }
+            balek pos
+        }
+        nek jangkar_mulai {
+            balek -1
+        }
+        pos += 1
+    }
+    balek -1
+}
+
+// Balek indeks pungkasan kecocokan, utawa -1.
+ekspor gawe kecocokan_lengkap(teks: teks, pola: teks): logika {
+    muwani bersih = pola
+    nek wiwiti(bersih, "^") {
+        bersih = bersih[1..dawa(bersih)]
+    }
+    nek pungkasan(bersih, "$") && !pungkasan(bersih, "\\$") {
+        bersih = bersih[0..dawa(bersih) - 1]
+    }
+    balek cocok_ing(teks, bersih, 0) == dawa(teks)
+}
+
+// Bagian inti: pola diurai dadi atom lan kuantifier.
+gawe cocok_ing(teks: teks, pola: teks, posisi: angka): angka {
+    muwani atoms = parse_atom(pola)
+    balek cocok_atoms(teks, atoms, 0, posisi)
+}
+
+// atoms: larik {jenis, isi, kuantifier}
+gawe parse_atom(pola: teks): larik {
+    muwani hasil = []
+    muwani i = 0
+    muter i < dawa(pola) {
+        muwani akhir = i + 1
+        muwani c = pola[i..akhir]
+        muwani atom = {jenis: "harfiah", isi: c, kuantifier: ""}
+        nek c == "\\" && i + 1 < dawa(pola) {
+            muwani akhir2 = i + 2
+            atom = {jenis: "harfiah", isi: pola[akhir..akhir2], kuantifier: ""}
+            i += 2
+        } lekora nek c == "." {
+            atom = {jenis: "apa", isi: "", kuantifier: ""}
+            i += 1
+        } lekora nek c == "[" {
+            muwani tutup = golek(pola[i..dawa(pola)], "]")
+            nek tutup < 0 {
+                atom = {jenis: "harfiah", isi: c, kuantifier: ""}
+                i += 1
+            } nekora {
+                muwani akhir_set = i + tutup + 1
+                atom = {jenis: "set", isi: pola[akhir..akhir_set], kuantifier: ""}
+                i = akhir_set
+            }
+        } nekora {
+            i += 1
+        }
+        nek i < dawa(pola) {
+            muwani akhir_k = i + 1
+            muwani k = pola[i..akhir_k]
+            nek k == "*" || k == "+" || k == "?" {
+                atom.kuantifier = k
+                i += 1
+            }
+        }
+        dorong(hasil, atom)
+    }
+    balek hasil
+}
+
+gawe cocok_atoms(teks: teks, atoms: larik, indeks: angka, posisi: angka): angka {
+    nek indeks >= dawa(atoms) {
+        balek posisi
+    }
+    muwani atom = atoms[indeks]
+    muwani kuantifier = atom.kuantifier
+    nek kuantifier == "" {
+        muwani sabanjure = cocok_atom(teks, atom, posisi)
+        nek sabanjure < 0 {
+            balek -1
+        }
+        balek cocok_atoms(teks, atoms, indeks + 1, sabanjure)
+    }
+    nek kuantifier == "?" {
+        muwani sabanjure = cocok_atom(teks, atom, posisi)
+        nek sabanjure >= 0 {
+            muwani asil = cocok_atoms(teks, atoms, indeks + 1, sabanjure)
+            nek asil >= 0 {
+                balek asil
+            }
+        }
+        balek cocok_atoms(teks, atoms, indeks + 1, posisi)
+    }
+    // * lan +: coba paling akeh dhisik, banjur mudhun.
+    muwani paling_akeh = posisi
+    muter paling_akeh < dawa(teks) {
+        muwani sabanjure = cocok_atom(teks, atom, paling_akeh)
+        nek sabanjure < 0 {
+            mandek
+        }
+        paling_akeh = sabanjure
+    }
+    muwani minimum = posisi
+    nek kuantifier == "+" {
+        minimum = cocok_atom(teks, atom, posisi)
+        nek minimum < 0 {
+            balek -1
+        }
+    }
+    muwani pos = paling_akeh
+    muter pos >= minimum {
+        muwani asil = cocok_atoms(teks, atoms, indeks + 1, pos)
+        nek asil >= 0 {
+            balek asil
+        }
+        nek pos == minimum {
+            mandek
+        }
+        pos -= 1
+    }
+    balek -1
+}
+
+gawe cocok_atom(teks: teks, atom, posisi: angka): angka {
+    nek posisi >= dawa(teks) {
+        balek -1
+    }
+    muwani akhir = posisi + 1
+    muwani c = teks[posisi..akhir]
+    nek atom.jenis == "apa" {
+        balek akhir
+    }
+    nek atom.jenis == "harfiah" {
+        nek c == atom.isi {
+            balek akhir
+        }
+        balek -1
+    }
+    // set: isi kalebu [ ... ]
+    muwani isi = atom.isi
+    muwani jero = isi[1..dawa(isi) - 1]
+    muwani negasi = wiwiti(jero, "^")
+    nek negasi {
+        jero = jero[1..dawa(jero)]
+    }
+    muwani ketemu = ing_set(c, jero)
+    nek negasi {
+        ketemu = !ketemu
+    }
+    nek ketemu {
+        balek akhir
+    }
+    balek -1
+}
+
+gawe ing_set(c: teks, jero: teks): logika {
+    muwani i = 0
+    muter i < dawa(jero) {
+        muwani akhir = i + 1
+        nek i + 2 < dawa(jero) && jero[akhir..i + 2] == "-" {
+            muwani akhir3 = i + 3
+            nek c >= jero[i..akhir] && c <= jero[i + 2..akhir3] {
+                balek iyo
+            }
+            i += 3
+        } nekora {
+            nek c == jero[i..akhir] {
+                balek iyo
+            }
+            i += 1
+        }
+    }
+    balek ora
+}

@@ -1,0 +1,137 @@
+paket std_sudoku;
+
+// Solver backtracking kanggo papan 9x9 (larik 81 angka, 0 = kosong).
+
+ekspor gawe bongkar(papan: larik): larik {
+    nek dawa(papan) != 81 {
+        ambyar("papan sudoku kudu 81 sel")
+    }
+    muwani kerja = papan[0..81]
+    nek isi(kerja) {
+        balek kerja
+    }
+    balek []
+}
+
+ekspor gawe valid(papan: larik): logika {
+    nek dawa(papan) != 81 {
+        balek ora
+    }
+    muwani baris = 0
+    muter baris < 9 {
+        muwani dilihat = {}
+        muwani kolom = 0
+        muter kolom < 9 {
+            muwani nilai = papan[baris * 9 + kolom]
+            nek nilai != 0 {
+                nek ana_kunci(dilihat, "" + nilai) {
+                    balek ora
+                }
+                dilihat["" + nilai] = iyo
+            }
+            kolom += 1
+        }
+        baris += 1
+    }
+    muwani k = 0
+    muter k < 9 {
+        muwani dilihat = {}
+        muwani sel = 0
+        muter sel < 9 {
+            muwani baris2 = (k / 3) * 3 + sel / 3
+            muwani kolom2 = (k % 3) * 3 + sel % 3
+            muwani nilai = papan[baris2 * 9 + kolom2]
+            nek nilai != 0 {
+                nek ana_kunci(dilihat, "" + nilai) {
+                    balek ora
+                }
+                dilihat["" + nilai] = iyo
+            }
+            sel += 1
+        }
+        k += 1
+    }
+    balek iyo
+}
+
+ekspor gawe teks(papan: larik): teks {
+    muwani hasil = ""
+    muwani baris = 0
+    muter baris < 9 {
+        nek baris > 0 && baris % 3 == 0 {
+            hasil += "------+-------+------\n"
+        }
+        muwani kolom = 0
+        muter kolom < 9 {
+            nek kolom > 0 && kolom % 3 == 0 {
+                hasil += "| "
+            }
+            muwani nilai = papan[baris * 9 + kolom]
+            nek nilai == 0 {
+                hasil += ". "
+            } nekora {
+                hasil += "" + nilai + " "
+            }
+            kolom += 1
+        }
+        hasil += "\n"
+        baris += 1
+    }
+    balek hasil
+}
+
+gawe isi(papan: larik): logika {
+    muwani kosong = -1
+    muwani i = 0
+    muter i < 81 {
+        nek papan[i] == 0 {
+            kosong = i
+            mandek
+        }
+        i += 1
+    }
+    nek kosong < 0 {
+        balek iyo
+    }
+    muwani calon = 1
+    muter calon <= 9 {
+        nek bisa(papan, kosong, calon) {
+            papan[kosong] = calon
+            nek isi(papan) {
+                balek iyo
+            }
+            papan[kosong] = 0
+        }
+        calon += 1
+    }
+    balek ora
+}
+
+gawe bisa(papan: larik, posisi: angka, nilai: angka): logika {
+    muwani baris = posisi / 9
+    muwani kolom = posisi % 9
+    muwani i = 0
+    muter i < 9 {
+        nek papan[baris * 9 + i] == nilai {
+            balek ora
+        }
+        nek papan[i * 9 + kolom] == nilai {
+            balek ora
+        }
+        i += 1
+    }
+    muwani awal_baris = (baris / 3) * 3
+    muwani awal_kolom = (kolom / 3) * 3
+    muwani b = awal_baris
+    muter b < awal_baris + 3 {
+        muwani k = awal_kolom
+        muter k < awal_kolom + 3 {
+            nek papan[b * 9 + k] == nilai {
+                balek ora
+            }
+            k += 1
+        }
+        b += 1
+    }
+    balek iyo
+}

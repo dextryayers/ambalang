@@ -1,0 +1,66 @@
+paket std_ring;
+
+// Ring buffer kanthi kapasitas tetep; penulisan anyar ngganti sing paling tuwa.
+ekspor golongan Ring {
+    pribadi muwani kapasitas: angka = 0
+    pribadi muwani data: larik = []
+    pribadi muwani posisi: angka = 0
+    pribadi muwani cacah: angka = 0
+
+    umum gawe anyar(kapasitas: angka) {
+        nek kapasitas <= 0 {
+            ambyar("kapasitas ring kudu positif")
+        }
+        iki.kapasitas = kapasitas
+        muwani i = 0
+        muter i < kapasitas {
+            dorong(iki.data, kosong)
+            i += 1
+        }
+    }
+
+    umum gawe tulis(x) {
+        iki.data[iki.posisi] = x
+        iki.posisi = (iki.posisi + 1) % iki.kapasitas
+        nek iki.cacah < iki.kapasitas {
+            iki.cacah += 1
+        }
+        balek iki
+    }
+
+    umum gawe kabeh(): larik {
+        muwani hasil = []
+        muwani i = 0
+        muter i < iki.cacah {
+            muwani indeks = (iki.posisi - iki.cacah + i + iki.kapasitas) % iki.kapasitas
+            dorong(hasil, iki.data[indeks])
+            i += 1
+        }
+        balek hasil
+    }
+
+    umum gawe paling_tuwa() {
+        nek iki.cacah == 0 {
+            balek kosong
+        }
+        balek iki.kabeh()[0]
+    }
+
+    umum gawe paling_anyar() {
+        nek iki.cacah == 0 {
+            balek kosong
+        }
+        muwani indeks = (iki.posisi - 1 + iki.kapasitas) % iki.kapasitas
+        balek iki.data[indeks]
+    }
+
+    umum gawe ukuran(): angka {
+        balek iki.cacah
+    }
+
+    umum gawe kosongkan() {
+        iki.posisi = 0
+        iki.cacah = 0
+        balek iki
+    }
+}

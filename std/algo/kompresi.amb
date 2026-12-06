@@ -1,0 +1,83 @@
+paket std_kompresi;
+
+// Run-length encoding kanggo teks: "aaabbc" -> "3a2b1c".
+ekspor gawe rle(x: teks): teks {
+    nek dawa(x) == 0 {
+        balek ""
+    }
+    muwani hasil = ""
+    muwani saiki = x[0..1]
+    muwani cacah = 1
+    muwani i = 1
+    muter i < dawa(x) {
+        muwani akhir = i + 1
+        muwani c = x[i..akhir]
+        nek c == saiki {
+            cacah += 1
+        } nekora {
+            hasil += "" + cacah + saiki
+            saiki = c
+            cacah = 1
+        }
+        i += 1
+    }
+    hasil += "" + cacah + saiki
+    balek hasil
+}
+
+ekspor gawe bongkar_rle(x: teks): teks {
+    muwani hasil = ""
+    muwani angka_teks = ""
+    coli c ing x {
+        nek c >= "0" && c <= "9" {
+            angka_teks += c
+        } nekora {
+            nek dawa(angka_teks) == 0 {
+                ambyar("RLE ora valid")
+            }
+            muwani n = angka_dari(angka_teks)
+            muwani i = 0
+            muter i < n {
+                hasil += c
+                i += 1
+            }
+            angka_teks = ""
+        }
+    }
+    balek hasil
+}
+
+// Kompresi larik kanthi pasangan [nilai, cacah].
+ekspor gawe rle_larik(xs: larik): larik {
+    muwani hasil = []
+    nek dawa(xs) == 0 {
+        balek hasil
+    }
+    muwani saiki = xs[0]
+    muwani cacah = 1
+    muwani i = 1
+    muter i < dawa(xs) {
+        nek xs[i] == saiki {
+            cacah += 1
+        } nekora {
+            dorong(hasil, [saiki, cacah])
+            saiki = xs[i]
+            cacah = 1
+        }
+        i += 1
+    }
+    dorong(hasil, [saiki, cacah])
+    balek hasil
+}
+
+ekspor gawe bongkar_rle_larik(pasangan: larik): larik {
+    muwani hasil = []
+    coli p ing pasangan {
+        muwani i = 0
+        muter i < p[1] {
+            dorong(hasil, p[0])
+            i += 1
+        }
+    }
+    balek hasil
+}

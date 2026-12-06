@@ -1,0 +1,69 @@
+paket std_dsu;
+
+// Union-Find kanthi kompresi jalur lan gabung miturut ukuran.
+ekspor golongan DisjointSet {
+    pribadi muwani induk: larik = []
+    pribadi muwani ukuran: larik = []
+    pribadi muwani cacah: angka = 0
+
+    umum gawe anyar(n: angka) {
+        muwani i = 0
+        muter i < n {
+            dorong(iki.induk, i)
+            dorong(iki.ukuran, 1)
+            i += 1
+        }
+        iki.cacah = n
+    }
+
+    umum gawe tambah(): angka {
+        muwani id = dawa(iki.induk)
+        dorong(iki.induk, id)
+        dorong(iki.ukuran, 1)
+        iki.cacah += 1
+        balek id
+    }
+
+    umum gawe golek(x: angka): angka {
+        muwani akar = x
+        muter iki.induk[akar] != akar {
+            akar = iki.induk[akar]
+        }
+        muwani node = x
+        muter iki.induk[node] != akar {
+            muwani sabanjure = iki.induk[node]
+            iki.induk[node] = akar
+            node = sabanjure
+        }
+        balek akar
+    }
+
+    umum gawe gabung(a: angka, b: angka): logika {
+        muwani ra = iki.golek(a)
+        muwani rb = iki.golek(b)
+        nek ra == rb {
+            balek ora
+        }
+        nek iki.ukuran[ra] < iki.ukuran[rb] {
+            muwani t = ra
+            ra = rb
+            rb = t
+        }
+        iki.induk[rb] = ra
+        iki.ukuran[ra] += iki.ukuran[rb]
+        iki.cacah -= 1
+        balek iyo
+    }
+
+    umum gawe sambung(a: angka, b: angka): logika {
+        balek iki.golek(a) == iki.golek(b)
+    }
+
+    umum gawe jumlah_himpunan(): angka {
+        balek iki.cacah
+    }
+
+    umum gawe ukuran_himpunan(x: angka): angka {
+        balek iki.ukuran[iki.golek(x)]
+    }
+}
