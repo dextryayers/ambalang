@@ -54,7 +54,7 @@ rules, module loader, type checker, and borrow checker.
 | Typing | Static checking with inference and gradual `Unknown` |
 | Memory model | Arena-managed heap values, borrow-checked references, raw pointers only in `baku` |
 | Module system | Packages, imports, aliases, exports, cycle detection |
-| Standard library | 40 embedded Ambalang modules under `std/` |
+| Standard library | 49 embedded Ambalang modules under `std/` |
 | Python interop | Optional `py_*` bridge to the real CPython runtime and its ecosystem |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
 | Declarations | Functions with default and variadic parameters, classes, enums, type aliases, `:=` short declarations |
@@ -599,16 +599,75 @@ gawe rahasia(): angka {
 Main file:
 
 ```amb
-impor "pustaka/math.amb" minangka mt;
+gawe "pustaka/math.amb" minangka mt;
 
 omong(mt.jawaban);
 omong(mt.pinggih(21));
 ```
 
 - `paket` names a module.
-- `impor` loads a file; `minangka` assigns an alias.
+- `gawe "path"` loads an Ambalang library; `minangka` assigns an alias.
+  (`impor "path"` remains accepted as a legacy spelling.)
 - `ekspor` exposes declarations.
 - Import cycles and duplicate package names are rejected.
+
+### Python Libraries
+
+`rodok` imports a real Python module. The interpreter is embedded lazily, and
+the module then behaves like a normal Ambalang value:
+
+```amb
+rodok openai;
+rodok numpy minangka np;
+
+muwani xs = np.array([1, 2, 3]);
+omong(np.sum(xs));
+```
+
+Any module installed for the system Python - standard library or pip package -
+can be used. Field access, calls, indexing, assignment, iteration, truth tests,
+and printing are dispatched to Python for these values.
+
+### Header Libraries (`.sirah`)
+
+A `.sirah` file is an Ambalang header, like `.h`/`.hpp` in C/C++. It declares
+the public surface while the paired `.amb` file provides the bodies:
+
+```amb
+// pustaka/sapa.sirah
+paket sapa;
+
+ekspor gawe salam(jeneng: teks): teks;
+ekspor gawe cacah(n: angka): angka;
+```
+
+```amb
+// pustaka/sapa.amb
+gawe salam(jeneng: teks): teks {
+    balek "Sugeng rawuh, ${jeneng}!";
+}
+
+gawe cacah(n: angka): angka {
+    muwani total = 0;
+    coli i ing 1..=n {
+        total += i;
+    }
+    balek total;
+}
+```
+
+```amb
+gawe "pustaka/sapa.sirah" minangka sapa;
+omong(sapa.salam("Amba"));
+```
+
+- A declaration is `gawe f(...): tipe;` without a body.
+- The loader pairs `foo.sirah` with `foo.amb`; when importing `"foo"` the header
+  is preferred if both exist.
+- Arity, annotated parameter types, return type, and `barengan` must agree
+  between declaration and implementation.
+- A `.sirah` file may also contain full definitions, making it a
+  header-only library.
 
 ### Errors and Async
 
@@ -876,7 +935,7 @@ converted between the two runtimes:
 Native Ambalang syntax is preferred:
 
 ```amb
-impor_py "json" minangka j;
+rodok json minangka j;
 
 muwani data = j.loads("{\"a\": 1, \"b\": [2, 3]}");
 omong(data["a"]);          // indeks
@@ -884,8 +943,8 @@ data["c"] = 9;            // set indeks
 omong(j.dumps(data));     // metode
 ```
 
-`impor_py "modul" minangka alias` binds a Python module to an ordinary
-Ambalang name. Field access, calls, indexing, assignment, iteration, truth
+`rodok modul [minangka alias]` binds a Python module to an ordinary
+Ambalang name (the alias defaults to the last dotted segment). Field access, calls, indexing, assignment, iteration, truth
 tests, and printing are dispatched to Python when the value is a Python object,
 so the code reads like normal Ambalang. The explicit built-ins remain
 available:
@@ -933,6 +992,9 @@ choose their own short alias with `minangka`.
 | --- | --- |
 | `std/text.amb` | Capitalization, title case, repeat, padding, slicing, reversal, truncation. |
 | `std/text/template.amb` | `{kunci}` template rendering and HTML escaping. |
+| `std/text/slug.amb` | Slug, snake, kebab, camel, and Pascal case conversion. |
+| `std/text/markdown.amb` | Minimal Markdown to HTML conversion. |
+| `std/crypto/caesar.amb` | Caesar, Vigenere, and XOR helpers (not secure cryptography). |
 | `std/validasi.amb` | Emptiness, email, URL, integer, range, and choice checks. |
 | `std/encoding/hex.amb` | Hexadecimal encoding and decoding over byte arrays. |
 | `std/net/url.amb` | URL encoding, query parsing, and query building. |
@@ -952,6 +1014,7 @@ choose their own short alias with `minangka`.
 | `std/math/geometry.amb` | Distance, circle and triangle area, hypotenuse, angles, polygon area. |
 | `std/math/stats.amb` | Mean, variance, standard deviation, percentile, correlation, z-score. |
 | `std/math/fraction.amb` | Exact fractions with add, subtract, multiply, divide, and decimal conversion. |
+| `std/math/complex.amb` | Complex numbers with arithmetic, magnitude, angle, and formatting. |
 
 ### Collections
 
@@ -966,6 +1029,11 @@ choose their own short alias with `minangka`.
 | `std/collections/lru.amb` | `Lru` cache with capacity-based eviction. |
 | `std/collections/graph.amb` | Directed graphs with BFS, DFS, and topological ordering. |
 | `std/collections/bitset.amb` | `BitSet` class with set, clear, test, and count. |
+| `std/collections/trie.amb` | `Trie` class with insert, lookup, prefix search, and enumeration. |
+| `std/algo/urut.amb` | Bubble, insertion, merge, and quick sort. |
+| `std/algo/golek.amb` | Binary search, lower bound, KMP, and all-match search. |
+| `std/algo/dinamis.amb` | LCS, edit distance, knapsack, LIS, and coin change. |
+| `std/net/ip.amb` | IPv4 validation, conversion, private ranges, and CIDR checks. |
 | `std/iter.amb` | Ranges with steps, enumerate, zip, cycle, accumulate, pairing. |
 
 ### I/O and System
@@ -1161,7 +1229,8 @@ ambalang/
 │   │   ├── heap.amb
 │   │   ├── lru.amb
 │   │   ├── graph.amb
-│   │   └── bitset.amb
+│   │   ├── bitset.amb
+│   │   └── trie.amb
 │   ├── math/
 │   │   ├── basic.amb
 │   │   ├── random.amb
@@ -1169,13 +1238,22 @@ ambalang/
 │   │   ├── matrix.amb
 │   │   ├── geometry.amb
 │   │   ├── stats.amb
-│   │   └── fraction.amb
+│   │   ├── fraction.amb
+│   │   └── complex.amb
 │   ├── encoding/
 │   │   └── hex.amb
 │   ├── net/
 │   │   └── url.amb
 │   ├── text/
-│   │   └── template.amb
+│   │   ├── template.amb
+│   │   ├── slug.amb
+│   │   └── markdown.amb
+│   ├── algo/
+│   │   ├── urut.amb
+│   │   ├── golek.amb
+│   │   └── dinamis.amb
+│   ├── crypto/
+│   │   └── caesar.amb
 │   ├── io/
 │   │   ├── console.amb
 │   │   ├── file.amb
@@ -1223,6 +1301,13 @@ ambalang/
 │       ├── env.c
 │       ├── system.c
 │       └── python.c
+├── conto/
+│   ├── 01_gaya_anyar.amb
+│   ├── 02_python.amb
+│   ├── 03_sirah.amb
+│   └── pustaka/
+│       ├── sapa.sirah
+│       └── sapa.amb
 ├── examples/
 │   ├── 01_halo.amb
 │   ├── ...
@@ -1278,10 +1363,13 @@ ambalang/
 | `examples/17_python.amb` | The optional Python bridge: import, call, convert, and release handles. |
 | `examples/18_pustaka_luwih.amb` | Geometry, statistics, heap, LRU, hex, URL, validation, and template modules. |
 
+The `conto/` directory collects programs in the newest syntax (`coli`,
+`rodok`, `gawe` imports, and `.sirah` libraries).
+
 Run all examples:
 
 ```sh
-for f in examples/*.amb; do
+for f in examples/*.amb conto/*.amb; do
     ./target/debug/ambalang run "$f"
 done
 ```
@@ -1384,7 +1472,7 @@ Ambalang deliberately chooses a few conservative positions:
 - No move semantics; heap values are arena-managed.
 - No GPU runtime, pipeline builder, or shader validator.
 - No bytecode VM, LLVM backend, or native IR optimizer.
-- The embedded standard library (40 modules) is still growing; there is no
+- The embedded standard library (49 modules) is still growing; there is no
   package manager, language server, or formatter.
 - The Python bridge requires a CPython shared library at runtime, is
   single-threaded, and exposes handles rather than automatic reference

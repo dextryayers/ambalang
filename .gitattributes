@@ -1,3 +1,4 @@
 *.amb text eol=lf
 *.wgsl text eol=lf
 *.tmLanguage.json text eol=lf
+*.sirah text eol=lf

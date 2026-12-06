@@ -742,3 +742,29 @@ fn sirah_can_be_a_header_only_library() {
     assert_eq!(String::from_utf8_lossy(&out.stdout), "42\n");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn algorithm_text_crypto_complex_trie_and_ip_modules_work() {
+    let out = ok(
+        "gawe \"std/algo/dinamis.amb\" minangka dp;\
+gawe \"std/text/slug.amb\" minangka sl;\
+gawe \"std/crypto/caesar.amb\" minangka cr;\
+gawe \"std/math/complex.amb\" minangka cx;\
+gawe \"std/collections/trie.amb\" minangka tr;\
+gawe \"std/net/ip.amb\" minangka ip;\
+omong(dp.lcs(\"ambalang\", \"jawa\"));\
+omong(dp.jarak_edit(\"kucing\", \"kucin\"));\
+omong(dp.koin([1, 5, 6, 9], 11));\
+omong(sl.slug(\"Halo, Dunia!\"));\
+omong(cr.bongkar_caesar(cr.caesar(\"Halo\", 3), 3));\
+omong(cx.teks(cx.ping(cx.kompleks(0.0, 1.0), cx.kompleks(0.0, 1.0))));\
+muwani t = anyar tr.Trie();\nt.pasang(\"amba\");\nt.pasang(\"ambalang\");\nomong(t.ukuran());\
+omong(gabung(t.kabeh_kanthi(\"amba\"), \",\"));\
+omong(ip.valid(\"192.168.1.1\"));\
+omong(ip.saka_angka(ip.menyang_angka(\"10.0.0.1\")));\n",
+    );
+    assert_eq!(
+        out,
+        "aa\n1\n2\nhalo-dunia\nHalo\n-1.0 + 0.0i\n2\namba,ambalang\niyo\n10.0.0.1\n"
+    );
+}
