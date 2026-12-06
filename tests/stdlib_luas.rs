@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -157,6 +156,57 @@ omong("warna=" + (term.abang("ABANG") == "\x1b[31mABANG\x1b[0m" as teks));
         "temp=iyo:isi sauntara",
         "temp_resik=iyo:ora",
         "warna=iyo",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}
+
+#[test]
+fn semicolons_are_optional() {
+    let out = assert_run(
+        r#"gawe pinggih(n: angka): angka {
+    muwani asil = n * 2
+    balek asil
+}
+muwani x = pinggih(21)
+nek x > 40 {
+    omong("gedhe " + x)
+} nekora {
+    omong("cilik")
+}
+muwani xs = [3, 1, 2]
+urut(xs)
+coli v ing xs {
+    omong(v)
+}
+"#,
+    );
+    assert!(out.contains("gedhe 42"), "{out}");
+    assert!(out.contains("1\n2\n3"), "{out}");
+}
+
+#[test]
+fn ordered_map_and_bench_helpers() {
+    let out = assert_run(
+        r#"gawe "std/collections/ordered_map.amb" minangka om;
+gawe "std/testing/bench.amb" minangka bn;
+muwani m = anyar om.OrderedMap();
+m.setel("b", 2).setel("a", 1).setel("c", 3);
+m.setel("b", 20);
+omong("kunci=" + gabung(m.kabeh_kunci(), ","));
+omong("nilai=" + gabung(m.kabeh_nilai(), ","));
+omong("jupuk=" + m.jupuk("b") + " ana=" + (m.ana("z") as teks));
+omong("buang=" + (m.buang("a") as teks) + " dawa=" + m.dawa());
+muwani w = bn.saiki();
+omong("bench=" + ((bn.durasi(w) >= 0) as teks));
+"#,
+    );
+    for want in [
+        "kunci=a,b,c",
+        "nilai=1,20,3",
+        "jupuk=20 ana=ora",
+        "buang=iyo dawa=2",
+        "bench=iyo",
     ] {
         assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
     }

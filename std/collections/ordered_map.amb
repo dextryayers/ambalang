@@ -1,0 +1,121 @@
+paket std_ordered_map;
+
+// Map kanthi kunci urut. Golek nganggo binary search; sisip tetep urut.
+ekspor golongan OrderedMap {
+    pribadi muwani kunci_data: larik = [];
+    pribadi muwani nilai_data: larik = [];
+
+    umum gawe anyar() {
+    }
+
+    umum gawe setel(k, v) {
+        muwani i = iki.indeks(k);
+        nek i >= 0 {
+            iki.nilai_data[i] = v;
+            balek iki;
+        }
+        muwani j = 0;
+        muter j < dawa(iki.kunci_data) && iki.kunci_data[j] < k {
+            j += 1;
+        }
+        iki.sisipake(j, k, v);
+        balek iki;
+    }
+
+    umum gawe jupuk(k, gawan = kosong) {
+        muwani i = iki.indeks(k);
+        nek i < 0 {
+            balek gawan;
+        }
+        balek iki.nilai_data[i];
+    }
+
+    umum gawe ana(k): logika {
+        balek iki.indeks(k) >= 0;
+    }
+
+    umum gawe buang(k): logika {
+        muwani i = iki.indeks(k);
+        nek i < 0 {
+            balek ora;
+        }
+        iki.kunci_data = iki.tanpa(iki.kunci_data, i);
+        iki.nilai_data = iki.tanpa(iki.nilai_data, i);
+        balek iyo;
+    }
+
+    umum gawe dawa(): angka {
+        balek dawa(iki.kunci_data);
+    }
+
+    umum gawe kabeh_kunci(): larik {
+        balek iki.salin(iki.kunci_data);
+    }
+
+    umum gawe kabeh_nilai(): larik {
+        balek iki.salin(iki.nilai_data);
+    }
+
+    umum gawe dadi_objek(): objek {
+        muwani out = {};
+        coli i ing 0..dawa(iki.kunci_data) {
+            out[iki.kunci_data[i]] = iki.nilai_data[i];
+        }
+        balek out;
+    }
+
+    pribadi gawe indeks(k): angka {
+        muwani lo = 0;
+        muwani hi = dawa(iki.kunci_data) - 1;
+        muter lo <= hi {
+            muwani tengah = (lo + hi) / 2;
+            muwani kt = iki.kunci_data[tengah];
+            nek kt == k {
+                balek tengah;
+            }
+            nek kt < k {
+                lo = tengah + 1;
+            } nekora {
+                hi = tengah - 1;
+            }
+        }
+        balek -1;
+    }
+
+    pribadi gawe sisipake(pos: angka, k, v) {
+        muwani kk = [];
+        muwani vv = [];
+        coli i ing 0..dawa(iki.kunci_data) {
+            nek i == pos {
+                dorong(kk, k);
+                dorong(vv, v);
+            }
+            dorong(kk, iki.kunci_data[i]);
+            dorong(vv, iki.nilai_data[i]);
+        }
+        nek pos >= dawa(iki.kunci_data) {
+            dorong(kk, k);
+            dorong(vv, v);
+        }
+        iki.kunci_data = kk;
+        iki.nilai_data = vv;
+    }
+
+    pribadi gawe tanpa(xs: larik, pos: angka): larik {
+        muwani out = [];
+        coli i ing 0..dawa(xs) {
+            nek i != pos {
+                dorong(out, xs[i]);
+            }
+        }
+        balek out;
+    }
+
+    pribadi gawe salin(xs: larik): larik {
+        muwani out = [];
+        coli x ing xs {
+            dorong(out, x);
+        }
+        balek out;
+    }
+}

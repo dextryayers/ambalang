@@ -1,0 +1,16 @@
+paket std_bench;
+
+// Pembantu pangukuran wektu sing prasaja.
+ekspor gawe saiki(): angka {
+    balek wektu_mili();
+}
+
+ekspor gawe durasi(wiwitan: angka): angka {
+    balek wektu_mili() - wiwitan;
+}
+
+ekspor gawe lapor(label: teks, wiwitan: angka): angka {
+    muwani durasi_ms = durasi(wiwitan);
+    omong(label + ": " + durasi_ms + " ms");
+    balek durasi_ms;
+}

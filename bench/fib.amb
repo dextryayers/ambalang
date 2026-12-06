@@ -1,0 +1,10 @@
+gawe fib(n: angka): angka {
+    nek n <= 1 {
+        balek n;
+    }
+    balek fib(n - 1) + fib(n - 2);
+}
+
+muwani wiwitan = wektu_mili();
+muwani asil = fib(24);
+omong("fib(24)=" + asil + " " + (wektu_mili() - wiwitan) + "ms");

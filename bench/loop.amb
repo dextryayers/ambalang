@@ -1,0 +1,6 @@
+muwani wiwitan = wektu_mili();
+muwani total = 0;
+coli i ing 0..500000 {
+    total += i;
+}
+omong("loop=" + total + " " + (wektu_mili() - wiwitan) + "ms");

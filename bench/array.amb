@@ -1,0 +1,11 @@
+muwani wiwitan = wektu_mili();
+muwani xs = [];
+coli i ing 0..5000 {
+    dorong(xs, (i * 7919) % 10007);
+}
+urut(xs);
+muwani total = 0;
+coli x ing xs {
+    total += x;
+}
+omong("array=" + dawa(xs) + ":" + total + " " + (wektu_mili() - wiwitan) + "ms");

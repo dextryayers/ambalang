@@ -1,0 +1,19 @@
+gawe "std/io/buffer.amb" minangka buf;
+
+muwani n = 5000;
+
+muwani wiwitan = wektu_mili();
+muwani s = "";
+coli i ing 0..n {
+    s += "x";
+}
+muwani biasa = wektu_mili() - wiwitan;
+
+wiwitan = wektu_mili();
+muwani b = anyar buf.Buffer();
+coli i ing 0..n {
+    b.tambah("x");
+}
+muwani buffer = wektu_mili() - wiwitan;
+
+omong("string dawa=" + dawa(s) + " biasa=" + biasa + "ms buffer=" + buffer + "ms");

@@ -1,0 +1,84 @@
+# Katalog Standard Library
+
+> Digawe otomatis dening `tools/stdlib-index.sh`; aja diowahi manual.
+
+- `algo/backtracking.amb` - paket `std_backtracking`: Solusi n-ratu: saben solusi minangka larik kolom kanggo saben baris.
+- `algo/bit.amb` - paket `std_bit`
+- `algo/dijkstra.amb` - paket `std_dijkstra`: Graf minangka objek: {simpul: {tetangga: bobot}}.
+- `algo/dinamis.amb` - paket `std_algo_dinamis`: Subsequence paling dawa (LCS) antarane rong teks.
+- `algo/golek.amb` - paket `std_algo_golek`: Pencarian: larik urut lan pola teks.
+- `algo/kompresi.amb` - paket `std_kompresi`: Run-length encoding kanggo teks: "aaabbc" -> "3a2b1c".
+- `algo/regex_lite.amb` - paket `std_regex_lite`: Mesin regex cilik: . * + ? [abc] [a-z] ^ $ lan escape \.
+- `algo/sudoku.amb` - paket `std_sudoku`: Solver backtracking kanggo papan 9x9 (larik 81 angka, 0 = kosong).
+- `algo/urut.amb` - paket `std_algo_urut`: Sawetara algoritma pangurutan, kabeh ngasilake larik anyar.
+- `base64.amb` - paket `std_base64`
+- `collections/array.amb` - paket `std_array`
+- `collections/bitset.amb` - paket `std_bitset`
+- `collections/bloom.amb` - paket `std_bloom`: Bloom filter: bisa ngomong "mesthi ora ana" utawa "mbok menawa ana".
+- `collections/bst.amb` - paket `std_bst`: Wit golek binar (BST) prasaja. Node minangka objek:
+- `collections/deque.amb` - paket `std_deque`: Deque (double-ended queue) kanthi array lan indeks ngarep.
+- `collections/disjoint_set.amb` - paket `std_dsu`: Union-Find kanthi kompresi jalur lan gabung miturut ukuran.
+- `collections/graph.amb` - paket `std_graph`: Graf berarah sederhana: objek {titik: [tetangga, ...]}.
+- `collections/heap.amb` - paket `std_heap`: Tumpukan binar cilik (min-heap).
+- `collections/lru.amb` - paket `std_lru`: Cache LRU: isi paling anyar ana ing mburi larik urutan.
+- `collections/map.amb` - paket `std_map`
+- `collections/ordered_map.amb` - paket `std_ordered_map`: Map kanthi kunci urut. Golek nganggo binary search; sisip tetep urut.
+- `collections/queue.amb` - paket `std_queue`
+- `collections/ring.amb` - paket `std_ring`: Ring buffer kanthi kapasitas tetep; penulisan anyar ngganti sing paling tuwa.
+- `collections/set.amb` - paket `std_set`
+- `collections/stack.amb` - paket `std_stack`
+- `collections/trie.amb` - paket `std_trie`: Trie kanggo panyimpenan lan panggolekan tembung kanthi awalan.
+- `core/conversion.amb` - paket `std_conversion`
+- `core/option.amb` - paket `std_option`
+- `core/result.amb` - paket `std_result`
+- `core/types.amb` - paket `std_core`
+- `crypto/caesar.amb` - paket `std_caesar`: Sandi klasik kanggo sinau lan obfuskasi entheng - dudu kriptografi aman.
+- `csv.amb` - paket `std_csv`
+- `data/ini.amb` - paket `std_ini`: Parser INI: bagean -> kunci -> nilai. Baris tanpa bagean mlebu "gawan".
+- `datetime.amb` - paket `std_datetime`
+- `encoding/base32.amb` - paket `std_base32`: Encode larik byte (0..255) menyang Base32 RFC 4648 tanpa padding.
+- `encoding/base58.amb` - paket `std_base58`: Base58 (alfabet Bitcoin). Digunakake kanggo alamat lan ID cekak tanpa
+- `encoding/hex.amb` - paket `std_hex`
+- `encoding/varint.amb` - paket `std_varint`: LEB128 tanpa tanda: saben byte mawa 7 bit, bit dhuwur minangka penanda
+- `hash.amb` - paket `std_hash`
+- `io/buffer.amb` - paket `std_buffer`: Pengumpul teks: gabungake potongan tanpa konkatenasi kuadratik.
+- `io/console.amb` - paket `std_console`
+- `io/file.amb` - paket `std_file`
+- `io/path.amb` - paket `std_path`
+- `io/tempfile.amb` - paket `std_tempfile`: Berkas sauntara portabel: TMPDIR/TEMP/TMP, banjur /tmp.
+- `iter.amb` - paket `std_iter`
+- `json.amb` - paket `std_json`
+- `log.amb` - paket `std_log`
+- `math/basic.amb` - paket `std_math`
+- `math/bigint.amb` - paket `std_bigint`: Big integer ora negatif: saben digit desimal disimpen ing siji elemen,
+- `math/complex.amb` - paket `std_complex`: Nomer kompleks minangka objek {re, im}.
+- `math/fraction.amb` - paket `std_fraction`
+- `math/geometry.amb` - paket `std_geometry`: titik = [[x, y], [x, y], ...]
+- `math/interpolasi.amb` - paket `std_interpolasi`
+- `math/kombinatorik.amb` - paket `std_kombinatorik`
+- `math/matrix.amb` - paket `std_matrix`
+- `math/number_theory.amb` - paket `std_number_theory`
+- `math/random.amb` - paket `std_random`
+- `math/stats.amb` - paket `std_stats`
+- `math/vector.amb` - paket `std_vector`
+- `net/html.amb` - paket `std_html`: Pembantu scraping HTML: njupuk title, tautan, teks ketok, lan mbuwang
+- `net/http.amb` - paket `std_http`: Klien HTTP tipis liwat `curl`. Ora ana dependensi jaringan ing runtime;
+- `net/ip.amb` - paket `std_ip`
+- `net/url.amb` - paket `std_url`: Encoding iki kanggo teks ASCII; karakter non-ASCII dikirim minangka
+- `otomatisasi.amb` - paket `std_otomatisasi`: Pembungkus printah shell kanggo skrip otomatisasi.
+- `sort.amb` - paket `std_sort`
+- `system/environment.amb` - paket `std_environment`
+- `system/terminal.amb` - paket `std_terminal`: Werna ANSI kanggo CLI. NO_COLOR lan TERM=dumb dihormati.
+- `test.amb` - paket `std_test`
+- `testing/bench.amb` - paket `std_bench`: Pembantu pangukuran wektu sing prasaja.
+- `text.amb` - paket `std_text`
+- `text/format.amb` - paket `std_format`
+- `text/markdown.amb` - paket `std_markdown`: Konverter Markdown minimal menyang HTML: judul, tebal, miring, kode,
+- `text/roman.amb` - paket `std_roman`
+- `text/slug.amb` - paket `std_slug`
+- `text/template.amb` - paket `std_template`: Render `{kunci}` saka objek. `{{` lan `}}` dadi kurung literal.
+- `text/wrap.amb` - paket `std_wrap`
+- `uuid.amb` - paket `std_uuid`
+- `validasi.amb` - paket `std_validasi`
+
+Total: 78 modul
