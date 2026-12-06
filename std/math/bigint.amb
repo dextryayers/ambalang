@@ -1,0 +1,169 @@
+paket std_bigint;
+
+// Big integer ora negatif: saben digit desimal disimpen ing siji elemen,
+// paling cilik (least significant) dhisik. Prasaja nanging bener kanggo
+// angka sing ngluwihi 64-bit.
+
+ekspor gawe nol(): larik {
+    balek [];
+}
+
+ekspor gawe saka_teks(s: teks): larik {
+    muwani t = trim(s);
+    nek t == "" {
+        balek [];
+    }
+    muwani out = [];
+    muwani i = dawa(t) - 1;
+    muter i >= 0 {
+        muwani kode = kode_karakter(t[i]);
+        nek kode < 48 || kode > 57 {
+            ambyar("BigInt: digit ora valid: " + t[i]);
+        }
+        dorong(out, kode - 48);
+        i -= 1;
+    }
+    balek normal(out);
+}
+
+ekspor gawe menyang_teks(xs: larik): teks {
+    muwani out = "";
+    muwani i = dawa(xs) - 1;
+    muter i >= 0 {
+        out += "${xs[i]}";
+        i -= 1;
+    }
+    nek out == "" {
+        balek "0";
+    }
+    balek out;
+}
+
+ekspor gawe tambah(a: larik, b: larik): larik {
+    muwani out = [];
+    muwani carry = 0;
+    muwani i = 0;
+    muter i < dawa(a) || i < dawa(b) || carry > 0 {
+        muwani total = carry;
+        nek i < dawa(a) {
+            total += a[i];
+        }
+        nek i < dawa(b) {
+            total += b[i];
+        }
+        dorong(out, total % 10);
+        carry = total / 10;
+        i += 1;
+    }
+    balek normal(out);
+}
+
+// Mbutuhake a >= b.
+ekspor gawe kurang(a: larik, b: larik): larik {
+    nek bandhingake(a, b) < 0 {
+        ambyar("BigInt: kurang butuh a >= b");
+    }
+    muwani out = [];
+    muwani utang = 0;
+    muwani i = 0;
+    muter i < dawa(a) {
+        muwani nilai = a[i] - utang;
+        nek i < dawa(b) {
+            nilai -= b[i];
+        }
+        nek nilai < 0 {
+            nilai += 10;
+            utang = 1;
+        } nekora {
+            utang = 0;
+        }
+        dorong(out, nilai);
+        i += 1;
+    }
+    balek normal(out);
+}
+
+ekspor gawe ping(a: larik, n: angka): larik {
+    nek n < 0 {
+        ambyar("BigInt: ping butuh n >= 0");
+    }
+    nek n == 0 || dawa(a) == 0 {
+        balek [];
+    }
+    muwani out = [];
+    muwani carry = 0;
+    coli digit ing a {
+        muwani total = digit * n + carry;
+        dorong(out, total % 10);
+        carry = total / 10;
+    }
+    muter carry > 0 {
+        dorong(out, carry % 10);
+        carry = carry / 10;
+    }
+    balek normal(out);
+}
+
+ekspor gawe kali(a: larik, b: larik): larik {
+    nek dawa(a) == 0 || dawa(b) == 0 {
+        balek [];
+    }
+    muwani out = [];
+    coli i ing 0..(dawa(a) + dawa(b)) {
+        dorong(out, 0);
+    }
+    coli i ing 0..dawa(a) {
+        coli j ing 0..dawa(b) {
+            out[i + j] += a[i] * b[j];
+        }
+    }
+    muwani carry = 0;
+    coli i ing 0..dawa(out) {
+        muwani total = out[i] + carry;
+        out[i] = total % 10;
+        carry = total / 10;
+    }
+    muter carry > 0 {
+        dorong(out, carry % 10);
+        carry = carry / 10;
+    }
+    balek normal(out);
+}
+
+// -1 yen a < b, 0 yen padha, 1 yen a > b.
+ekspor gawe bandhingake(a: larik, b: larik): angka {
+    muwani x = normal(salin(a));
+    muwani y = normal(salin(b));
+    nek dawa(x) != dawa(y) {
+        nek dawa(x) < dawa(y) {
+            balek -1;
+        }
+        balek 1;
+    }
+    muwani i = dawa(x) - 1;
+    muter i >= 0 {
+        nek x[i] != y[i] {
+            nek x[i] < y[i] {
+                balek -1;
+            }
+            balek 1;
+        }
+        i -= 1;
+    }
+    balek 0;
+}
+
+ekspor gawe salin(xs: larik): larik {
+    muwani out = [];
+    coli x ing xs {
+        dorong(out, x);
+    }
+    balek out;
+}
+
+ekspor gawe normal(xs: larik): larik {
+    muter dawa(xs) > 0 && xs[dawa(xs) - 1] == 0 {
+        buang(xs);
+    }
+    balek xs;
+}

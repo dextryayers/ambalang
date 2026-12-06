@@ -1,0 +1,96 @@
+paket std_kombinatorik;
+
+ekspor gawe faktorial(n: angka): angka {
+    nek n < 0 {
+        ambyar("Kombinatorik: faktorial butuh n >= 0");
+    }
+    muwani hasil = 1;
+    muwani i = 2;
+    muter i <= n {
+        hasil *= i;
+        i += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe binomial(n: angka, k: angka): angka {
+    nek k < 0 || k > n || n < 0 {
+        balek 0;
+    }
+    muwani j = min(k, n - k);
+    muwani hasil = 1;
+    muwani i = 1;
+    muter i <= j {
+        hasil = hasil * (n - j + i) / i;
+        i += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe permutasi(n: angka, k: angka): angka {
+    nek k < 0 || k > n || n < 0 {
+        balek 0;
+    }
+    muwani hasil = 1;
+    muwani i = 0;
+    muter i < k {
+        hasil *= (n - i);
+        i += 1;
+    }
+    balek hasil;
+}
+
+ekspor gawe salin(xs: larik): larik {
+    muwani out = [];
+    coli x ing xs {
+        dorong(out, x);
+    }
+    balek out;
+}
+
+ekspor gawe kombinasi_larik(xs: larik, k: angka): larik {
+    muwani out = [];
+    nek k < 0 || k > dawa(xs) {
+        balek out;
+    }
+    kombinasi_bantu(xs, k, 0, [], out);
+    balek out;
+}
+
+gawe kombinasi_bantu(xs: larik, k: angka, mulai: angka, saiki: larik, out: larik) {
+    nek dawa(saiki) == k {
+        dorong(out, salin(saiki));
+        balek;
+    }
+    muwani i = mulai;
+    muter i < dawa(xs) {
+        dorong(saiki, xs[i]);
+        kombinasi_bantu(xs, k, i + 1, saiki, out);
+        buang(saiki);
+        i += 1;
+    }
+}
+
+ekspor gawe permutasi_larik(xs: larik): larik {
+    muwani out = [];
+    permutasi_bantu(xs, [], out);
+    balek out;
+}
+
+gawe permutasi_bantu(sisa: larik, saiki: larik, out: larik) {
+    nek dawa(sisa) == 0 {
+        dorong(out, salin(saiki));
+        balek;
+    }
+    coli i ing 0..dawa(sisa) {
+        muwani tanpa = [];
+        coli j ing 0..dawa(sisa) {
+            nek j != i {
+                dorong(tanpa, sisa[j]);
+            }
+        }
+        dorong(saiki, sisa[i]);
+        permutasi_bantu(tanpa, saiki, out);
+        buang(saiki);
+    }
+}

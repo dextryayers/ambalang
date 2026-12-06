@@ -1,0 +1,101 @@
+paket std_bst;
+
+// Wit golek binar (BST) prasaja. Node minangka objek:
+// {nilai, kiwa, tengen}.
+ekspor golongan BST {
+    pribadi muwani oyot = kosong;
+    pribadi muwani cacah: angka = 0;
+
+    umum gawe anyar() {
+    }
+
+    umum gawe lebokake(x) {
+        iki.oyot = iki.lebokake_node(iki.oyot, x);
+        balek iki;
+    }
+
+    umum gawe ngemot(x): logika {
+        balek iki.ngemot_node(iki.oyot, x);
+    }
+
+    umum gawe dawa(): angka {
+        balek iki.cacah;
+    }
+
+    umum gawe urut(): larik {
+        muwani out = [];
+        iki.urut_node(iki.oyot, out);
+        balek out;
+    }
+
+    umum gawe paling_cilik() {
+        muwani node = iki.oyot;
+        nek node == kosong {
+            balek kosong;
+        }
+        muter node.kiwa != kosong {
+            node = node.kiwa;
+        }
+        balek node.nilai;
+    }
+
+    umum gawe paling_gedhe() {
+        muwani node = iki.oyot;
+        nek node == kosong {
+            balek kosong;
+        }
+        muter node.tengen != kosong {
+            node = node.tengen;
+        }
+        balek node.nilai;
+    }
+
+    umum gawe dhuwur(): angka {
+        balek iki.dhuwur_node(iki.oyot);
+    }
+
+    pribadi gawe lebokake_node(node, x): objek {
+        nek node == kosong {
+            iki.cacah += 1;
+            balek {nilai: x, kiwa: kosong, tengen: kosong};
+        }
+        nek x < node.nilai {
+            node.kiwa = iki.lebokake_node(node.kiwa, x);
+        } lekora x > node.nilai {
+            node.tengen = iki.lebokake_node(node.tengen, x);
+        }
+        balek node;
+    }
+
+    pribadi gawe ngemot_node(node, x): logika {
+        nek node == kosong {
+            balek ora;
+        }
+        nek x == node.nilai {
+            balek iyo;
+        }
+        nek x < node.nilai {
+            balek iki.ngemot_node(node.kiwa, x);
+        }
+        balek iki.ngemot_node(node.tengen, x);
+    }
+
+    pribadi gawe urut_node(node, out: larik): larik {
+        nek node == kosong {
+            balek out;
+        }
+        iki.urut_node(node.kiwa, out);
+        dorong(out, node.nilai);
+        iki.urut_node(node.tengen, out);
+        balek out;
+    }
+
+    pribadi gawe dhuwur_node(node): angka {
+        nek node == kosong {
+            balek 0;
+        }
+        muwani kiwa = iki.dhuwur_node(node.kiwa);
+        muwani tengen = iki.dhuwur_node(node.tengen);
+        balek 1 + maks(kiwa, tengen);
+    }
+}

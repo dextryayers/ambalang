@@ -296,6 +296,38 @@ fn generated_c_cross_compiles_for_windows_and_macos_when_available() {
 }
 
 #[test]
+fn scraping_example_extracts_title_links_and_text() {
+    let dir = temp_dir("scrape");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let html = dir.join("kaca.html");
+    std::fs::write(
+        &html,
+        "<html><head><title>Halo &amp; Dunia</title><style>x{}</style></head>\
+         <body><a href=\"https://conto.test/a\">A</a><p>teks <b>ketok</b></p></body></html>",
+    )
+    .expect("tulis html");
+    let out = cli()
+        .arg("run")
+        .arg(root().join("conto/05_scraping.amb"))
+        .arg("--")
+        .arg(&html)
+        .arg("--json")
+        .output()
+        .expect("scraping");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("\"judul\":\"Halo & Dunia\""), "{text}");
+    assert!(text.contains("https://conto.test/a"), "{text}");
+    assert!(text.contains("teks ketok"), "{text}");
+    assert!(!text.contains("x{}"), "isi style kudu dibuang: {text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn test_runner_reports_pass_and_fail() {
     let dir = temp_dir("runner");
     std::fs::create_dir_all(&dir).expect("mkdir");

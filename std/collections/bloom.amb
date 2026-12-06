@@ -1,0 +1,60 @@
+paket std_bloom;
+
+// Bloom filter: bisa ngomong "mesthi ora ana" utawa "mbok menawa ana".
+// Ora ana positif palsu sing bisa dihindari; negatif palsu ora ana.
+ekspor golongan Bloom {
+    pribadi muwani bit: larik = [];
+    pribadi muwani ukuran: angka = 0;
+    pribadi muwani fungsi: angka = 0;
+
+    umum gawe anyar(ukuran: angka = 1024, fungsi: angka = 3) {
+        nek ukuran <= 0 {
+            ambyar("Bloom: ukuran kudu > 0");
+        }
+        nek fungsi <= 0 {
+            ambyar("Bloom: cacah fungsi kudu > 0");
+        }
+        iki.ukuran = ukuran;
+        iki.fungsi = fungsi;
+        muwani tembung = (ukuran + 31) / 32;
+        coli i ing 0..tembung {
+            dorong(iki.bit, 0);
+        }
+    }
+
+    umum gawe tambah(x) {
+        coli i ing 0..iki.fungsi {
+            muwani pos = iki.posisi(x, i);
+            muwani tembung = pos / 32;
+            muwani sisa = pos % 32;
+            iki.bit[tembung] = iki.bit[tembung] | (1 << sisa);
+        }
+        balek iki;
+    }
+
+    umum gawe isi(x): logika {
+        coli i ing 0..iki.fungsi {
+            muwani pos = iki.posisi(x, i);
+            muwani tembung = pos / 32;
+            muwani sisa = pos % 32;
+            nek (iki.bit[tembung] & (1 << sisa)) == 0 {
+                balek ora;
+            }
+        }
+        balek iyo;
+    }
+
+    umum gawe ukuran_bit(): angka {
+        balek iki.ukuran;
+    }
+
+    pribadi gawe posisi(x, seed: angka): angka {
+        muwani s = "" + x;
+        muwani h = 2166136261 + seed * 16777619;
+        coli c ing s {
+            h = h ^ kode_karakter(c);
+            h = (h * 16777619) % 4294967296;
+        }
+        balek mutlak(h) % iki.ukuran;
+    }
+}

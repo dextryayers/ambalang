@@ -56,6 +56,49 @@ fn main() {
 
     let dest = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("runtime_amalgam.c");
     fs::write(&dest, out).expect("gagal menulis amalgamasi runtime");
+
+    generate_std_registry(&manifest);
+}
+
+/// Memindai `std/**/*.amb` dan menghasilkan daftar modul yang ditanam.
+///
+/// Registri manual tidak lagi diperlukan: modul anyar cukup ditambahake
+/// menyang direktori `std/` lan langsung kasedhiya kanggo `impor`/`gawe`.
+fn generate_std_registry(manifest: &Path) {
+    println!("cargo:rerun-if-changed=std");
+    let std_root = manifest.join("std");
+    let mut paths = Vec::new();
+    collect_std_modules(&std_root, &std_root, &mut paths);
+    paths.sort();
+
+    let mut out = String::from("pub const MODULES: &[StdModule] = &[\n");
+    for path in &paths {
+        out.push_str(&format!(
+            "    StdModule {{ path: \"{path}\", source: include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/std/{path}\")) }},\n"
+        ));
+    }
+    out.push_str("];\n");
+
+    let dest = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("std_modules.rs");
+    fs::write(&dest, out).expect("gagal menulis registri std");
+}
+
+fn collect_std_modules(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("gagal membaca {}: {e}", dir.display()));
+    for entry in entries {
+        let entry = entry.expect("entry std");
+        let path = entry.path();
+        if path.is_dir() {
+            collect_std_modules(root, &path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("amb") {
+            let rel = path
+                .strip_prefix(root)
+                .expect("path std relatif")
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push(rel);
+        }
+    }
 }
 
 fn expand(

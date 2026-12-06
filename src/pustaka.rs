@@ -12,80 +12,8 @@ pub struct StdModule {
     pub source: &'static str,
 }
 
-macro_rules! std_modules {
-    ($($path:literal),* $(,)?) => {
-        pub const MODULES: &[StdModule] = &[
-            $(StdModule {
-                path: $path,
-                source: include_str!(concat!("../std/", $path)),
-            }),*
-        ];
-    };
-}
-
-std_modules! {
-    "core/types.amb",
-    "core/conversion.amb",
-    "core/option.amb",
-    "core/result.amb",
-    "text.amb",
-    "text/template.amb",
-    "math/basic.amb",
-    "math/random.amb",
-    "math/vector.amb",
-    "math/matrix.amb",
-    "math/geometry.amb",
-    "math/stats.amb",
-    "collections/array.amb",
-    "collections/map.amb",
-    "collections/set.amb",
-    "collections/stack.amb",
-    "collections/queue.amb",
-    "collections/heap.amb",
-    "collections/lru.amb",
-    "collections/graph.amb",
-    "collections/bitset.amb",
-    "math/fraction.amb",
-    "math/complex.amb",
-    "math/number_theory.amb",
-    "math/interpolasi.amb",
-    "algo/urut.amb",
-    "algo/golek.amb",
-    "algo/dinamis.amb",
-    "algo/kompresi.amb",
-    "algo/regex_lite.amb",
-    "algo/sudoku.amb",
-    "text/slug.amb",
-    "text/markdown.amb",
-    "text/wrap.amb",
-    "text/format.amb",
-    "text/roman.amb",
-    "crypto/caesar.amb",
-    "collections/trie.amb",
-    "collections/disjoint_set.amb",
-    "collections/ring.amb",
-    "net/ip.amb",
-    "encoding/base32.amb",
-    "encoding/varint.amb",
-    "otomatisasi.amb",
-    "encoding/hex.amb",
-    "net/url.amb",
-    "validasi.amb",
-    "iter.amb",
-    "io/console.amb",
-    "io/file.amb",
-    "io/path.amb",
-    "hash.amb",
-    "base64.amb",
-    "csv.amb",
-    "json.amb",
-    "datetime.amb",
-    "uuid.amb",
-    "sort.amb",
-    "log.amb",
-    "test.amb",
-    "system/environment.amb",
-}
+// Daftar modul digenerate dening build.rs saka direktori std/.
+include!(concat!(env!("OUT_DIR"), "/std_modules.rs"));
 
 /// Normalisasi jalur secara leksikal: tanpa filesystem, tanpa `./`, dan
 /// menyelesaikan `..` relatif terhadap komponen sebelumnya.
@@ -109,9 +37,9 @@ pub fn source_for(path: &Path) -> Option<&'static str> {
     let key = normalize(path);
     let key = key.to_string_lossy().replace('\\', "/");
     MODULES
-        .iter()
-        .find(|m| m.path == key)
-        .map(|m| m.source)
+        .binary_search_by(|m| m.path.cmp(key.as_str()))
+        .ok()
+        .map(|idx| MODULES[idx].source)
 }
 
 /// Apakah impor ini menunjuk ke namespace standard library.
@@ -133,6 +61,14 @@ pub fn virtual_import_path(raw: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn std_modules_are_sorted_for_binary_search() {
+        let mut sorted: Vec<&str> = MODULES.iter().map(|m| m.path).collect();
+        sorted.sort_unstable();
+        let actual: Vec<&str> = MODULES.iter().map(|m| m.path).collect();
+        assert_eq!(actual, sorted, "MODULES kudu urut supaya binary_search bener");
+    }
 
     #[test]
     fn all_std_modules_are_unique_and_reachable() {

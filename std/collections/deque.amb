@@ -1,0 +1,93 @@
+paket std_deque;
+
+// Deque (double-ended queue) kanthi array lan indeks ngarep.
+ekspor golongan Deque {
+    pribadi muwani data: larik = [];
+    pribadi muwani ngarep: angka = 0;
+
+    umum gawe anyar() {
+    }
+
+    umum gawe dorong_mburi(x) {
+        dorong(iki.data, x);
+        balek iki;
+    }
+
+    umum gawe dorong_ngarep(x) {
+        nek iki.ngarep == 0 {
+            muwani anyar_data = [x];
+            coli y ing iki.data {
+                dorong(anyar_data, y);
+            }
+            iki.data = anyar_data;
+        } nekora {
+            iki.ngarep -= 1;
+            iki.data[iki.ngarep] = x;
+        }
+        balek iki;
+    }
+
+    umum gawe jupuk_ngarep() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        muwani x = iki.data[iki.ngarep];
+        iki.ngarep += 1;
+        iki.rapikan();
+        balek x;
+    }
+
+    umum gawe jupuk_mburi() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        muwani x = buang(iki.data);
+        iki.rapikan();
+        balek x;
+    }
+
+    umum gawe ngintip_ngarep() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        balek iki.data[iki.ngarep];
+    }
+
+    umum gawe ngintip_mburi() {
+        nek iki.sepi() {
+            balek kosong;
+        }
+        balek iki.data[dawa(iki.data) - 1];
+    }
+
+    umum gawe sepi(): logika {
+        balek iki.ngarep >= dawa(iki.data);
+    }
+
+    umum gawe ukuran(): angka {
+        balek dawa(iki.data) - iki.ngarep;
+    }
+
+    umum gawe dadi_larik(): larik {
+        muwani out = [];
+        coli i ing iki.ngarep..dawa(iki.data) {
+            dorong(out, iki.data[i]);
+        }
+        balek out;
+    }
+
+    pribadi gawe rapikan() {
+        nek iki.ngarep == 0 {
+            balek;
+        }
+        nek iki.ngarep < dawa(iki.data) && iki.ngarep <= 32 {
+            balek;
+        }
+        muwani anyar_data = [];
+        coli i ing iki.ngarep..dawa(iki.data) {
+            dorong(anyar_data, iki.data[i]);
+        }
+        iki.data = anyar_data;
+        iki.ngarep = 0;
+    }
+}
