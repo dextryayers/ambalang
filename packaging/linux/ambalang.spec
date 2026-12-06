@@ -3,9 +3,8 @@ Version:        0.1.26
 Release:        1%{?dist}
 Summary:        Compiler basa Jawa kanthi backend C lan WGSL
 License:        MIT
-URL:            https://github.com/ambalang/ambalang
+URL:            https://github.com/dextryayers/ambalang
 Source0:        %{name}-%{version}.tar.gz
-BuildArch:      noarch
 Requires:       glibc
 Recommends:     gcc
 Recommends:     python3
@@ -27,5 +26,5 @@ install -Dm644 ambalang.1 %{buildroot}%{_mandir}/man1/ambalang.1
 %{_mandir}/man1/ambalang.1
 
 %changelog
-* Sun Dec 06 2026 Ambalang Developers <ambalang@localhost> - 0.1.26-1
+* Sun Dec 06 2026 Ambalang Developers <ytaniipid@gmail.com> - 0.1.26-1
 - Rilis 0.1.26

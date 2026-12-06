@@ -171,6 +171,42 @@ or, to let Cargo manage the binary directory:
 cargo install --path .
 ```
 
+### Native Installers
+
+Prebuilt packages are produced by `.github/workflows/release.yml` for every
+supported platform. All artifacts land in `dist/` and keep version 0.1.26.
+
+| OS | Format | Build command |
+| --- | --- | --- |
+| Linux | `.deb` | `packaging/linux/build-deb.sh amd64` |
+| Linux | `.rpm` | `packaging/linux/build-rpm.sh` |
+| Linux | `.tar.gz` | `packaging/linux/build-tarball.sh linux x86_64` |
+| Windows | `.exe` (Inno Setup) | `packaging/windows/build.ps1 -Arch x86_64` |
+| Windows | `.msi` (WiX) | `packaging/windows/build.ps1 -Arch x86_64` |
+| macOS | `.dmg` | `packaging/macos/build-dmg.sh arm64` |
+| macOS | `.pkg` | `packaging/macos/build-pkg.sh arm64` |
+
+Supported architectures:
+
+- **Linux:** x86_64, aarch64, i686, armv7 (`.deb`, `.rpm`, `.tar.gz`).
+- **Windows:** x86_64, i686, aarch64 (`.exe`, `.msi`).
+- **macOS:** arm64 and x86_64 (`.dmg`, `.pkg`); Apple no longer supports 32-bit.
+
+Install a Debian package:
+
+```sh
+sudo dpkg -i dist/ambalang_0.1.26-1_amd64.deb
+```
+
+Install an RPM:
+
+```sh
+sudo rpm -i dist/ambalang-0.1.26-1.x86_64.rpm
+```
+
+See `packaging/README.md` for prerequisites and notes on code signing,
+Windows C compiler requirements, and cross-architecture builds.
+
 ## Quick Start
 
 Create `hello.amb`:
@@ -1228,6 +1264,20 @@ ambalang/
 ├── build.rs
 ├── install.sh
 ├── uninstall.sh
+├── packaging/
+│   ├── linux/
+│   │   ├── build-deb.sh
+│   │   ├── build-rpm.sh
+│   │   ├── build-tarball.sh
+│   │   ├── ambalang.spec
+│   │   └── ambalang.1
+│   ├── windows/
+│   │   ├── build.ps1
+│   │   ├── ambalang.iss
+│   │   └── ambalang.wxs
+│   └── macos/
+│       ├── build-dmg.sh
+│       └── build-pkg.sh
 ├── README.md
 ├── .gitignore
 ├── public/

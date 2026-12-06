@@ -1,0 +1,148 @@
+name: rilis
+
+# Mbangun installer kanggo kabeh platform saben tag v*:
+#   Linux   : .deb, .rpm, .tar.gz   (x86_64, aarch64, i686, armv7)
+#   Windows : .exe (Inno Setup), .msi (WiX), .exe polos (x86_64, i686, aarch64)
+#   macOS   : .dmg, .pkg            (arm64, x86_64)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            arch: x86_64
+            deb: amd64
+            rpm: x86_64
+            cross: ""
+          - target: aarch64-unknown-linux-gnu
+            arch: aarch64
+            deb: arm64
+            rpm: aarch64
+            cross: gcc-aarch64-linux-gnu
+          - target: i686-unknown-linux-gnu
+            arch: i686
+            deb: i386
+            rpm: i686
+            cross: gcc-multilib
+          - target: armv7-unknown-linux-gnueabihf
+            arch: armv7
+            deb: armhf
+            rpm: armv7hl
+            cross: gcc-arm-linux-gnueabihf
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Pasang toolchain paket
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm ${{ matrix.cross }}
+      - name: Setel linker silang
+        if: matrix.cross != ''
+        run: |
+          triple=$(echo "${{ matrix.target }}" | tr 'a-z' 'A-Z' | tr '-' '_')
+          case "${{ matrix.target }}" in
+            aarch64-*) linker=aarch64-linux-gnu-gcc ;;
+            armv7-*)   linker=arm-linux-gnueabihf-gcc ;;
+            i686-*)    linker=gcc ;;
+            *)         linker=cc ;;
+          esac
+          echo "CARGO_TARGET_${triple}_LINKER=$linker" >> "$GITHUB_ENV"
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Paket Linux
+        run: |
+          BIN=target/${{ matrix.target }}/release/ambalang
+          packaging/linux/build-deb.sh ${{ matrix.deb }} "$BIN"
+          packaging/linux/build-rpm.sh "$BIN" ${{ matrix.rpm }}
+          packaging/linux/build-tarball.sh linux ${{ matrix.arch }} "$BIN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.gz
+
+  windows:
+    name: Windows (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Pasang Inno Setup lan WiX
+        run: |
+          choco install innosetup wixtoolset --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: packaging/windows/build.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.msi
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            arch: arm64
+          - target: x86_64-apple-darwin
+            arch: x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Paket macOS
+        run: |
+          BIN=target/${{ matrix.target }}/release/ambalang
+          packaging/macos/build-dmg.sh ${{ matrix.arch }} "$BIN"
+          packaging/macos/build-pkg.sh ${{ matrix.arch }} "$BIN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+            dist/*.pkg
+
+  release:
+    name: Publikasi rilis
+    needs: [linux, windows, macos]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

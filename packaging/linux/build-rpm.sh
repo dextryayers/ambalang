@@ -2,13 +2,15 @@
 # Gawe paket RPM kanggo ambalang (mbutuhake rpmbuild).
 #
 # Panggunaan:
-#   packaging/linux/build-rpm.sh [binary]
+#   packaging/linux/build-rpm.sh [binary] [arsitektur-rpm]
+#   conto: packaging/linux/build-rpm.sh target/aarch64-unknown-linux-gnu/release/ambalang aarch64
 
 set -eu
 
 VERSION=0.1.26
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 BIN=${1:-$ROOT/target/release/ambalang}
+RPM_ARCH=${2:-}
 
 [ -x "$BIN" ] || { echo "binary ora ditemokake: $BIN" >&2; exit 1; }
 command -v rpmbuild >/dev/null 2>&1 || {
@@ -28,7 +30,11 @@ tar czf "$TOPDIR/SOURCES/ambalang-$VERSION.tar.gz" -C "$TOPDIR/SOURCES" "ambalan
 rm -rf "$STAGE"
 
 cp "$ROOT/packaging/linux/ambalang.spec" "$TOPDIR/SPECS/"
-rpmbuild -bb \
+set --
+if [ -n "$RPM_ARCH" ]; then
+    set -- --target "$RPM_ARCH"
+fi
+rpmbuild -bb "$@" \
     --define "_topdir $TOPDIR" \
     --define "_sourcedir $TOPDIR/SOURCES" \
     "$TOPDIR/SPECS/ambalang.spec" >/dev/null

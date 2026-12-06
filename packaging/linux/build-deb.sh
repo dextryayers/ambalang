@@ -48,7 +48,7 @@ Installed-Size: $SIZE
 Depends: libc6
 Recommends: gcc, python3
 Suggests: clang
-Maintainer: Ambalang Developers <ambalang@localhost>
+Maintainer: Ambalang Developers <ytaniipid@gmail.com>
 Description: compiler basa Jawa kanthi backend C lan WGSL
  Ambalang is a Javanesque programming language with static type
  inference, borrow-checked memory safety, and C and WGSL backends.
