@@ -101,12 +101,16 @@ both the C and WGSL backends.
 ## Requirements
 
 - **Rust:** stable toolchain with edition 2021 support. Tested with Rust 1.85.
-- **C compiler:** `cc` (GCC or Clang) with GNU C11 support.
-- **System libraries:** pthreads, libm, and libdl on Linux.
-- **Python (optional):** a CPython 3 shared library (`libpython3.x.so`) enables
-  the `py_*` bridge. The interpreter and its packages are only loaded when a
-  program uses those built-ins.
-- **Platform:** Linux is the primary target.
+- **C compiler:** GCC or Clang with GNU C11 support: `cc` on Linux and macOS,
+  MinGW-w64 `gcc` or `clang` on Windows.
+- **System libraries:** pthreads, libm, and libdl on Linux. macOS provides
+  pthreads and libm through libSystem; Windows uses winpthreads from MinGW-w64.
+- **Python (optional):** a CPython 3 shared library (`libpython3.x.so`,
+  `libpython3.x.dylib`, or `python3xx.dll`) enables the `py_*` bridge. The
+  interpreter and its packages are only loaded when a program uses those
+  built-ins.
+- **Platform:** Linux (x86_64, aarch64, i686, armv7), macOS (arm64, x86_64),
+  and Windows (x86_64, i686, aarch64 through MinGW-w64).
 
 On Debian or Ubuntu:
 
@@ -115,6 +119,16 @@ sudo apt install build-essential
 # optional, for the Python bridge:
 sudo apt install python3
 ```
+
+On macOS, install the Command Line Tools:
+
+```sh
+xcode-select --install
+```
+
+On Windows, install Rust from <https://rustup.rs> and MinGW-w64 (for example
+through MSYS2 or `winget install MartinStorsjo.LLVM-MinGW`), then make sure
+`gcc` or `clang` is on `PATH`.
 
 No external Rust crates are required.
 
@@ -174,7 +188,8 @@ cargo install --path .
 ### Native Installers
 
 Prebuilt packages are produced by `.github/workflows/release.yml` for every
-supported platform. All artifacts land in `dist/` and keep version 0.1.26.
+supported platform. All artifacts land in `dist/` and use the version from
+`Cargo.toml` (currently 0.1.27).
 
 | OS | Format | Build command |
 | --- | --- | --- |
@@ -187,7 +202,8 @@ supported platform. All artifacts land in `dist/` and keep version 0.1.26.
 | Windows | `.exe` (Inno Setup) | `packaging/windows/build.ps1 -Arch x86_64` |
 | Windows | `.exe` (NSIS, bisa saka Linux) | `packaging/windows/build-nsis.sh x86_64` |
 | Windows | `.msi` (WiX) | `packaging/windows/build.ps1 -Arch x86_64` |
-| macOS | `.dmg` | `packaging/macos/build-dmg.sh arm64` |
+| Windows | `.msi` (wixl, saka Linux) | `packaging/windows/build-wixl.sh x86_64` |
+| macOS | `.dmg` (uga saka Linux) | `packaging/macos/build-dmg.sh arm64` |
 | macOS | `.pkg` | `packaging/macos/build-pkg.sh arm64` |
 | macOS | Homebrew | `brew install --build-from-source packaging/macos/ambalang.rb` |
 
@@ -200,20 +216,23 @@ Supported architectures:
 Install a Debian package:
 
 ```sh
-sudo dpkg -i dist/ambalang_0.1.26-1_amd64.deb
+sudo dpkg -i dist/ambalang_0.1.27-1_amd64.deb
 ```
 
 Install an RPM:
 
 ```sh
-sudo rpm -i dist/ambalang-0.1.26-1.x86_64.rpm
+sudo rpm -i dist/ambalang-0.1.27-1.x86_64.rpm
 ```
 
-Built artifacts for 0.1.26 include `.deb` (amd64, arm64, i386), `.rpm`
-(x86_64, aarch64, i686), `.tar.gz`, Windows `.exe`/`.msi` (x86_64 and i686), all
-verified locally. macOS `.dmg`/`.pkg` must be built on macOS because
-`hdiutil`, `pkgbuild`, and the Apple SDK are macOS-only; the scripts and the
-release workflow are ready for that step.
+Built artifacts for 0.1.27 include `.deb` (amd64, arm64, i386), `.rpm`
+(x86_64, aarch64, i686), `.tar.gz`, `.AppImage` (x86_64), Windows
+`.exe`/`.msi` (x86_64 and i686), and macOS `.dmg` (arm64 and x86_64), all
+verified. `.pkg` still requires macOS,
+because `pkgbuild` and the Apple SDK are macOS-only; the script and the release
+workflow are ready for that step. `.dmg` itself can be built on Linux: the
+script uses `hdiutil` when available, otherwise an HFS+ image (as root) or an
+ISO/HFS hybrid, wrapped in a UDIF trailer by `packaging/macos/udif.py`.
 
 See `packaging/README.md` for prerequisites and notes on code signing,
 Windows C compiler requirements, and cross-architecture builds.
@@ -1276,19 +1295,29 @@ ambalang/
 ├── install.sh
 ├── uninstall.sh
 ├── packaging/
+│   ├── version.sh
 │   ├── linux/
 │   │   ├── build-deb.sh
 │   │   ├── build-rpm.sh
 │   │   ├── build-tarball.sh
+│   │   ├── build-appimage.sh
+│   │   ├── PKGBUILD
+│   │   ├── APKBUILD
 │   │   ├── ambalang.spec
 │   │   └── ambalang.1
 │   ├── windows/
 │   │   ├── build.ps1
+│   │   ├── build-nsis.sh
+│   │   ├── build-wixl.sh
 │   │   ├── ambalang.iss
+│   │   ├── ambalang.nsi
 │   │   └── ambalang.wxs
 │   └── macos/
 │       ├── build-dmg.sh
-│       └── build-pkg.sh
+│       ├── build-pkg.sh
+│       ├── udif.py
+│       ├── install.command
+│       └── ambalang.rb
 ├── README.md
 ├── .gitignore
 ├── public/

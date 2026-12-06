@@ -38,6 +38,8 @@ fi
 rpmbuild -bb "$@" \
     --define "_topdir $TOPDIR" \
     --define "_sourcedir $TOPDIR/SOURCES" \
+    --define "__strip /bin/true" \
     "$TOPDIR/SPECS/ambalang.spec" >/dev/null
 
 find "$TOPDIR/RPMS" -name '*.rpm' -exec sh -c 'mkdir -p "$0/dist" && cp "$1" "$0/dist/" && echo "$0/dist/$(basename "$1")"' "$ROOT" {} \;
+rm -rf "$TOPDIR"

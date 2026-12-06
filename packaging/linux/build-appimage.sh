@@ -49,5 +49,9 @@ EOF
 
 mkdir -p "$ROOT/dist"
 OUT=$ROOT/dist/ambalang-${VERSION}-linux-${ARCH}.AppImage
-ARCH="$ARCH" appimagetool "$APPDIR" "$OUT" >/dev/null
+set --
+if [ -n "${APPIMAGE_RUNTIME:-}" ]; then
+    set -- --runtime-file "$APPIMAGE_RUNTIME"
+fi
+ARCH="$ARCH" appimagetool "$@" "$APPDIR" "$OUT" >/dev/null
 echo "$OUT"

@@ -5,6 +5,65 @@
  * beda path library. Kabeh cabang platform dikumpulake ing modul iki.
  * ------------------------------------------------------------ */
 
+#ifdef _WIN32
+/* CRT Windows nggunakake code page ANSI; path lan printah kita UTF-8. */
+static wchar_t *amba_wide_from_utf8(const char *s) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0);
+    if (n <= 0) {
+        return NULL;
+    }
+    wchar_t *w = (wchar_t *)malloc((size_t)n * sizeof(wchar_t));
+    if (w == NULL) {
+        return NULL;
+    }
+    if (MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n) <= 0) {
+        free(w);
+        return NULL;
+    }
+    return w;
+}
+
+static char *amba_utf8_from_wide(const wchar_t *w) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL);
+    if (n <= 0) {
+        return NULL;
+    }
+    char *s = (char *)malloc((size_t)n);
+    if (s == NULL) {
+        return NULL;
+    }
+    if (WideCharToMultiByte(CP_UTF8, 0, w, -1, s, n, NULL, NULL) <= 0) {
+        free(s);
+        return NULL;
+    }
+    return s;
+}
+#endif
+
+FILE *amba_fopen(const char *path, const char *mode) {
+#ifdef _WIN32
+    wchar_t *wpath = amba_wide_from_utf8(path);
+    wchar_t *wmode = amba_wide_from_utf8(mode);
+    FILE *f = (wpath != NULL && wmode != NULL) ? _wfopen(wpath, wmode) : NULL;
+    free(wpath);
+    free(wmode);
+    return f;
+#else
+    return fopen(path, mode);
+#endif
+}
+
+int amba_remove(const char *path) {
+#ifdef _WIN32
+    wchar_t *wpath = amba_wide_from_utf8(path);
+    int rc = (wpath != NULL) ? _wremove(wpath) : -1;
+    free(wpath);
+    return rc;
+#else
+    return remove(path);
+#endif
+}
+
 long amba_process_id(void) {
 #ifdef _WIN32
     return (long)_getpid();
@@ -64,7 +123,12 @@ void amba_sleep_ms(long long ms) {
 
 int amba_set_env(const char *name, const char *value) {
 #ifdef _WIN32
-    return _putenv_s(name, value);
+    wchar_t *wname = amba_wide_from_utf8(name);
+    wchar_t *wvalue = amba_wide_from_utf8(value);
+    int rc = (wname != NULL && wvalue != NULL) ? _wputenv_s(wname, wvalue) : -1;
+    free(wname);
+    free(wvalue);
+    return rc;
 #else
     return setenv(name, value, 1);
 #endif
@@ -72,7 +136,10 @@ int amba_set_env(const char *name, const char *value) {
 
 int amba_change_dir(const char *path) {
 #ifdef _WIN32
-    return _chdir(path);
+    wchar_t *wpath = amba_wide_from_utf8(path);
+    int rc = (wpath != NULL) ? _wchdir(wpath) : -1;
+    free(wpath);
+    return rc;
 #else
     return chdir(path);
 #endif
@@ -80,7 +147,13 @@ int amba_change_dir(const char *path) {
 
 char *amba_working_dir(void) {
 #ifdef _WIN32
-    return _getcwd(NULL, 0);
+    wchar_t *wide = _wgetcwd(NULL, 0);
+    if (wide == NULL) {
+        return NULL;
+    }
+    char *utf8 = amba_utf8_from_wide(wide);
+    free(wide);
+    return utf8;
 #else
     size_t cap = 256;
     for (;;) {
@@ -102,9 +175,44 @@ char *amba_working_dir(void) {
 
 int amba_file_exists(const char *path) {
 #ifdef _WIN32
-    return _access(path, 0) == 0;
+    wchar_t *wpath = amba_wide_from_utf8(path);
+    int exists = (wpath != NULL) && _waccess(wpath, 0) == 0;
+    free(wpath);
+    return exists;
 #else
     return access(path, F_OK) == 0;
+#endif
+}
+
+int amba_system(const char *command) {
+#ifdef _WIN32
+    wchar_t *wcmd = amba_wide_from_utf8(command);
+    int rc = (wcmd != NULL) ? _wsystem(wcmd) : -1;
+    free(wcmd);
+    return rc;
+#else
+    return system(command);
+#endif
+}
+
+FILE *amba_popen(const char *command, const char *mode) {
+#ifdef _WIN32
+    wchar_t *wcmd = amba_wide_from_utf8(command);
+    wchar_t *wmode = amba_wide_from_utf8(mode);
+    FILE *pipe = (wcmd != NULL && wmode != NULL) ? _wpopen(wcmd, wmode) : NULL;
+    free(wcmd);
+    free(wmode);
+    return pipe;
+#else
+    return popen(command, mode);
+#endif
+}
+
+int amba_pclose(FILE *stream) {
+#ifdef _WIN32
+    return _pclose(stream);
+#else
+    return pclose(stream);
 #endif
 }
 

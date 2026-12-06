@@ -38,7 +38,7 @@ static AmbaValue amba_sys_acak(void) {
 static AmbaValue amba_sys_jalankan(AmbaValue cmd) {
     AmbaString *s = amba_text_arg(cmd, "jalankan");
     fflush(NULL);
-    int status = system(s->data);
+    int status = amba_system(s->data);
     if (status < 0) {
         amba_throw_text("ora bisa nglakokake printah: %s", s->data);
     }
@@ -55,11 +55,7 @@ static AmbaValue amba_sys_jalankan(AmbaValue cmd) {
 static AmbaValue amba_sys_jalankan_output(AmbaValue cmd) {
     AmbaString *s = amba_text_arg(cmd, "jalankan_output");
     fflush(NULL);
-#ifdef _WIN32
-    FILE *pipe = _popen(s->data, "r");
-#else
-    FILE *pipe = popen(s->data, "r");
-#endif
+    FILE *pipe = amba_popen(s->data, "r");
     if (pipe == NULL) {
         amba_throw_text("ora bisa nglakokake printah: %s", s->data);
     }
@@ -69,11 +65,7 @@ static AmbaValue amba_sys_jalankan_output(AmbaValue cmd) {
     while ((n = fread(chunk, 1, sizeof(chunk), pipe)) > 0) {
         amba_buf_put(&buf, chunk, n);
     }
-#ifdef _WIN32
-    int status = _pclose(pipe);
-#else
-    int status = pclose(pipe);
-#endif
+    int status = amba_pclose(pipe);
     if (status < 0) {
         amba_throw_text("printah gagal: %s", s->data);
     }

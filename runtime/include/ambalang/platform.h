@@ -36,6 +36,12 @@ long long amba_wall_millis(void);
 /* Turu kanthi milidetik; nilai negatif dianggep nol. */
 void amba_sleep_ms(long long ms);
 
+/* Buka berkas kanthi path UTF-8. */
+FILE *amba_fopen(const char *path, const char *mode);
+
+/* Busak berkas; bali 0 yen sukses. */
+int amba_remove(const char *path);
+
 /* Setel variabel lingkungan; bali 0 yen sukses. */
 int amba_set_env(const char *name, const char *value);
 
@@ -47,6 +53,13 @@ char *amba_working_dir(void);
 
 /* 1 yen path ana (berkas utawa direktori). */
 int amba_file_exists(const char *path);
+
+/* Nglakokake printah shell; bali status mentah kaya system(). */
+int amba_system(const char *command);
+
+/* Pipe printah shell; padha karo popen()/pclose(). */
+FILE *amba_popen(const char *command, const char *mode);
+int amba_pclose(FILE *stream);
 
 /*
  * Maca siji baris saka stream menyang buffer sing tuwuh.

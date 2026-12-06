@@ -4,7 +4,7 @@
 
 static AmbaValue amba_file_waca(AmbaValue path) {
     AmbaString *p = amba_text_arg(path, "waca_berkas");
-    FILE *f = fopen(p->data, "rb");
+    FILE *f = amba_fopen(p->data, "rb");
     if (f == NULL) {
         amba_throw_text("ora bisa mbukak berkas '%s'", p->data);
     }
@@ -28,7 +28,7 @@ static AmbaValue amba_file_waca(AmbaValue path) {
 static AmbaValue amba_file_tulis(AmbaValue path, AmbaValue content) {
     AmbaString *p = amba_text_arg(path, "tulis_berkas");
     AmbaString *c = amba_text_arg(content, "tulis_berkas");
-    FILE *f = fopen(p->data, "wb");
+    FILE *f = amba_fopen(p->data, "wb");
     if (f == NULL) {
         amba_throw_text("ora bisa nulis berkas '%s'", p->data);
     }
@@ -47,5 +47,5 @@ static AmbaValue amba_file_ana(AmbaValue path) {
 
 static AmbaValue amba_file_busak(AmbaValue path) {
     AmbaString *p = amba_text_arg(path, "busak_berkas");
-    return amba_logika(remove(p->data) == 0);
+    return amba_logika(amba_remove(p->data) == 0);
 }
