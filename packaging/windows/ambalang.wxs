@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WiX: installer ambalang (.msi) kanggo Windows.
+     Didefinisikake saka build.ps1:
+       candle -dAppVersion=0.1.26 -dBinaryPath=... -dOutputDir=... ambalang.wxs
+       light -o dist\ambalang-0.1.26-windows-x86_64.msi ambalang.wixobj -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?ifndef AppVersion?>
+    <?define AppVersion = "0.1.26"?>
+  <?endif?>
+  <?ifndef BinaryPath?>
+    <?define BinaryPath = "..\..\target\release\ambalang.exe"?>
+  <?endif?>
+
+  <Product Id="*"
+           Name="Ambalang"
+           Language="1033"
+           Version="$(var.AppVersion)"
+           Manufacturer="Ambalang Developers"
+           UpgradeCode="A3D8F1B2-45C7-4E9A-8B6D-1C2E3F4A5B60">
+    <Package InstallerVersion="200"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Platform="x64"
+             Description="Compiler basa Jawa kanthi backend C lan WGSL"/>
+    <MajorUpgrade DowngradeErrorMessage="Versi Ambalang sing luwih anyar wis kapasang."/>
+    <MediaTemplate EmbedCab="yes"/>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="Ambalang"/>
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="C4E9A2D3-56F8-4B1C-9D7E-2A3B4C5D6E71" Win64="yes">
+        <File Id="AmbalangExe"
+              Source="$(var.BinaryPath)"
+              KeyPath="yes"/>
+        <Environment Id="PathEntry"
+                     Name="PATH"
+                     Value="[INSTALLFOLDER]"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="yes"/>
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature" Title="Ambalang" Level="1">
+      <ComponentRef Id="MainExecutable"/>
+    </Feature>
+  </Product>
+</Wix>

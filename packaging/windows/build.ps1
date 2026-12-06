@@ -1,0 +1,71 @@
+# Gawe installer Windows kanggo ambalang: .exe (Inno Setup) lan .msi (WiX).
+#
+# Panggunaan (saka root repositori, ing PowerShell):
+#   powershell -ExecutionPolicy Bypass -File packaging/windows/build.ps1
+#   powershell -ExecutionPolicy Bypass -File packaging/windows/build.ps1 -Arch x86_64
+#
+# Prasyarat:
+#   - Rust toolchain (cargo)
+#   - Inno Setup (iscc.exe) kanggo .exe   -> choco install innosetup
+#   - WiX Toolset v3 (candle.exe, light.exe) kanggo .msi -> choco install wixtoolset
+
+param(
+    [string]$Arch = "x86_64",
+    [string]$Configuration = "release"
+)
+
+$ErrorActionPreference = "Stop"
+$Version = "0.1.26"
+$Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$Dist = Join-Path $Root "dist"
+New-Item -ItemType Directory -Force -Path $Dist | Out-Null
+
+# Petakan arsitektur CLI menyang target triple Rust.
+$Targets = @{
+    "x86_64" = "x86_64-pc-windows-msvc"
+    "i686"   = "i686-pc-windows-msvc"
+    "aarch64" = "aarch64-pc-windows-msvc"
+}
+if (-not $Targets.ContainsKey($Arch)) {
+    throw "Arsitektur ora dingerteni: $Arch (nggunakake x86_64, i686, utawa aarch64)"
+}
+$Triple = $Targets[$Arch]
+
+Push-Location $Root
+try {
+    rustup target add $Triple | Out-Null
+    cargo build --$Configuration --target $Triple
+    $Binary = Join-Path $Root "target\$Triple\$Configuration\ambalang.exe"
+    if (-not (Test-Path $Binary)) { throw "Binary ora ditemokake: $Binary" }
+
+    $Iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+    if (-not $Iscc) {
+        $Candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+        if (Test-Path $Candidate) { $Iscc = Get-Item $Candidate }
+    }
+    if ($Iscc) {
+        & $Iscc.Source `
+            "/DAppVersion=$Version" `
+            "/DBinaryPath=$Binary" `
+            "/DOutputDir=$Dist" `
+            "/DArchSuffix=$Arch" `
+            (Join-Path $PSScriptRoot "ambalang.iss")
+    } else {
+        Write-Warning "Inno Setup (iscc.exe) ora ditemokake; .exe dilewati"
+    }
+
+    $Candle = Get-Command candle.exe -ErrorAction SilentlyContinue
+    $Light = Get-Command light.exe -ErrorAction SilentlyContinue
+    if ($Candle -and $Light) {
+        $Obj = Join-Path $Dist "ambalang.wixobj"
+        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+        & $Light.Source -nologo -o (Join-Path $Dist "ambalang-$Version-windows-$Arch.msi") $Obj
+    } else {
+        Write-Warning "WiX Toolset (candle/light) ora ditemokake; .msi dilewati"
+    }
+
+    Copy-Item $Binary (Join-Path $Dist "ambalang-$Version-windows-$Arch.exe") -Force
+    Write-Host "Rampung: installer ana ing $Dist"
+} finally {
+    Pop-Location
+}
