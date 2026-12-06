@@ -25,7 +25,12 @@ Saben format dibangun saka binary `target/<triple>/release/ambalang` sing padha.
 | macOS | `.pkg` | `pkgbuild` | `macos/build-pkg.sh [arsitektur] [binary]` |
 | macOS | Homebrew | `brew` | `macos/ambalang.rb` |
 
-Asil kabeh skrip dilebokake ing `dist/`.
+Asil kabeh skrip dilebokake ing `dist/`. Kanggo mbangun kabeh paket saka
+binary sing wis ana (format sing ora didhukung bakal dilewati kanthi pesen):
+
+```sh
+packaging/build-all.sh
+```
 
 ## Artefak 0.1.27
 

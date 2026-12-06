@@ -1,6 +1,6 @@
 ; NSIS: installer ambalang (.exe) kanggo Windows.
 ; Didefinisikake saka build-nsis.sh:
-;   makensis -DVERSION=0.1.26 -DARCH=x86_64 -DBINARY=... -DOUTFILE=... ambalang.nsi
+;   makensis -DVERSION=<versi> -DARCH=x86_64 -DBINARY=... -DOUTFILE=... ambalang.nsi
 
 !include "MUI2.nsh"
 !include "x64.nsh"

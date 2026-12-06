@@ -1,5 +1,5 @@
 Name:           ambalang
-Version:        0.1.26
+Version:        0.1.27
 Release:        1%{?dist}
 Summary:        Compiler basa Jawa kanthi backend C lan WGSL
 License:        MIT

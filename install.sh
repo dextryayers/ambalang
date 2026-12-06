@@ -2,8 +2,8 @@
 # Pasang compiler Ambalang supaya printah `ambalang` kasedhiya ing CLI.
 #
 # Panggunaan:
-#   ./install.sh                    Pasang kanggo pangguna saiki (~/.local/bin)
-#   ./install.sh --system           Pasang menyang /usr/local/bin
+#   ./install.sh                    Pasang menyang /usr/bin (nganggo sudo yen perlu)
+#   ./install.sh --user             Pasang kanggo pangguna saiki (~/.local/bin)
 #   ./install.sh --bin-dir <dir>     Pasang menyang direktori tartamtu
 #
 # Lingkungan:
@@ -15,7 +15,7 @@
 set -eu
 
 PROGRAM=ambalang
-SYSTEM=0
+USER_MODE=0
 BIN_DIR=${AMBA_BIN_DIR:-}
 
 usage() {
@@ -23,11 +23,13 @@ usage() {
 Panggunaan: ./install.sh [opsi]
 
 Opsi:
-  --system           Pasang menyang /usr/local/bin
-  --bin-dir <dir>    Pasang menyang <dir> (ganti ~/.local/bin)
+  --user             Pasang menyang ~/.local/bin (tanpa root)
+  --system           Pasang menyang /usr/bin (gawan)
+  --bin-dir <dir>    Pasang menyang <dir> tartamtu
   -h, --help         Tampilake pandhuan iki
 
-Tanpa opsi, ambalang dipasang menyang ~/.local/bin.
+Tanpa opsi, ambalang dipasang menyang /usr/bin. Yen direktori kasebut
+ora bisa ditulisi, install.sh nggunakake sudo kanthi otomatis.
 EOF
 }
 
@@ -53,7 +55,8 @@ die() {
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --system) SYSTEM=1 ;;
+        --system) USER_MODE=0 ;;
+        --user) USER_MODE=1 ;;
         --bin-dir)
             [ $# -ge 2 ] || die "--bin-dir mbutuhake direktori"
             BIN_DIR=$2
@@ -90,28 +93,28 @@ BINARY=$SCRIPT_DIR/target/release/$PROGRAM
 [ -x "$BINARY" ] || die "binary release ora ditemokake: $BINARY"
 
 if [ -z "$BIN_DIR" ]; then
-    if [ "$SYSTEM" -eq 1 ]; then
-        BIN_DIR=/usr/local/bin
-    else
+    if [ "$USER_MODE" -eq 1 ]; then
         BIN_DIR=${HOME:?HOME ora disetel}/.local/bin
+    else
+        BIN_DIR=/usr/bin
     fi
 fi
 
 SUDO=
 if ! mkdir -p "$BIN_DIR" 2>/dev/null; then
-    if [ "$SYSTEM" -eq 1 ] && command -v sudo >/dev/null 2>&1; then
+    if command -v sudo >/dev/null 2>&1; then
         SUDO=sudo
         sudo mkdir -p "$BIN_DIR"
     else
-        die "ora bisa nggawe direktori $BIN_DIR"
+        die "ora bisa nggawe direktori $BIN_DIR (butuh root utawa sudo)"
     fi
 fi
 
 if [ ! -w "$BIN_DIR" ]; then
-    if [ "$SYSTEM" -eq 1 ] && command -v sudo >/dev/null 2>&1; then
+    if command -v sudo >/dev/null 2>&1; then
         SUDO=sudo
     else
-        die "$BIN_DIR ora bisa ditulisi; coba 'sudo ./install.sh --system' utawa gunakake --bin-dir"
+        die "$BIN_DIR ora bisa ditulisi; coba 'sudo ./install.sh' utawa gunakake --user"
     fi
 fi
 

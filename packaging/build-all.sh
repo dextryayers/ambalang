@@ -80,6 +80,11 @@ macos_set() {
         return
     fi
     run "$ROOT/packaging/macos/build-dmg.sh" "$arch" "$bin"
+    if have pkgbuild; then
+        run "$ROOT/packaging/macos/build-pkg.sh" "$arch" "$bin"
+    else
+        skip "macOS $arch .pkg (pkgbuild mung ana ing macOS)"
+    fi
 }
 
 linux_set "$ROOT/target/release/ambalang" x86_64 amd64 x86_64

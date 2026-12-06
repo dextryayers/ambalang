@@ -142,14 +142,12 @@ cd ambalang
 ./install.sh
 ```
 
-`install.sh` builds the release binary and installs it as `ambalang` into
-`~/.local/bin`. If that directory is not on your `PATH`, the script prints the
-exact `export PATH=...` line to add to your shell profile.
-
-Install system-wide instead:
+`install.sh` builds the release binary and installs it as `/usr/bin/ambalang`.
+If the directory is not writable, the script uses `sudo` automatically. To
+install for the current user without root instead:
 
 ```sh
-sudo ./install.sh --system      # /usr/local/bin
+./install.sh --user             # ~/.local/bin
 ```
 
 Or choose the destination explicitly:
@@ -161,8 +159,9 @@ Or choose the destination explicitly:
 Remove it later with the matching uninstaller:
 
 ```sh
-./uninstall.sh                  # from ~/.local/bin
-sudo ./uninstall.sh --system    # from /usr/local/bin
+./uninstall.sh                  # from /usr/bin
+./uninstall.sh --user           # from ~/.local/bin
+./uninstall.sh --bin-dir "$HOME/bin"
 ```
 
 Verify:
@@ -234,8 +233,10 @@ workflow are ready for that step. `.dmg` itself can be built on Linux: the
 script uses `hdiutil` when available, otherwise an HFS+ image (as root) or an
 ISO/HFS hybrid, wrapped in a UDIF trailer by `packaging/macos/udif.py`.
 
-See `packaging/README.md` for prerequisites and notes on code signing,
-Windows C compiler requirements, and cross-architecture builds.
+After building the target binaries, `packaging/build-all.sh` regenerates every
+supported package from `dist/` in one step. See `packaging/README.md` for
+prerequisites and notes on code signing, Windows C compiler requirements, and
+cross-architecture builds.
 
 ## Quick Start
 

@@ -1,6 +1,6 @@
 ; Inno Setup: installer ambalang (.exe) kanggo Windows.
 ; Didefinisikake saka packaging/windows/build.ps1:
-;   /DAppVersion=0.1.26 /DBinaryPath=... /DOutputDir=... /DArchSuffix=x86_64
+;   /DAppVersion=<versi> /DBinaryPath=... /DOutputDir=... /DArchSuffix=x86_64
 
 #ifndef AppVersion
 #error AppVersion ora disetel; gunakake /DAppVersion=<versi>

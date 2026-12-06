@@ -2,8 +2,8 @@
 # Busak compiler Ambalang sing dipasang dening install.sh.
 #
 # Panggunaan:
-#   ./uninstall.sh                  Busak saka ~/.local/bin
-#   ./uninstall.sh --system         Busak saka /usr/local/bin
+#   ./uninstall.sh                  Busak saka /usr/bin (nganggo sudo yen perlu)
+#   ./uninstall.sh --user           Busak saka ~/.local/bin
 #   ./uninstall.sh --bin-dir <dir>  Busak saka direktori tartamtu
 #
 # Lingkungan:
@@ -12,7 +12,7 @@
 set -eu
 
 PROGRAM=ambalang
-SYSTEM=0
+USER_MODE=0
 BIN_DIR=${AMBA_BIN_DIR:-}
 
 usage() {
@@ -20,11 +20,13 @@ usage() {
 Panggunaan: ./uninstall.sh [opsi]
 
 Opsi:
-  --system           Busak saka /usr/local/bin
-  --bin-dir <dir>    Busak saka <dir> (ganti ~/.local/bin)
+  --user             Busak saka ~/.local/bin
+  --system           Busak saka /usr/bin (gawan)
+  --bin-dir <dir>    Busak saka <dir> tartamtu
   -h, --help         Tampilake pandhuan iki
 
-Tanpa opsi, ambalang dibusak saka ~/.local/bin.
+Tanpa opsi, ambalang dibusak saka /usr/bin. Yen direktori kasebut
+ora bisa ditulisi, uninstall.sh nggunakake sudo kanthi otomatis.
 EOF
 }
 
@@ -49,7 +51,8 @@ die() {
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --system) SYSTEM=1 ;;
+        --system) USER_MODE=0 ;;
+        --user) USER_MODE=1 ;;
         --bin-dir)
             [ $# -ge 2 ] || die "--bin-dir mbutuhake direktori"
             BIN_DIR=$2
@@ -65,10 +68,10 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$BIN_DIR" ]; then
-    if [ "$SYSTEM" -eq 1 ]; then
-        BIN_DIR=/usr/local/bin
-    else
+    if [ "$USER_MODE" -eq 1 ]; then
         BIN_DIR=${HOME:?HOME ora disetel}/.local/bin
+    else
+        BIN_DIR=/usr/bin
     fi
 fi
 
@@ -80,12 +83,20 @@ fi
 
 SUDO=
 if [ ! -w "$BIN_DIR" ]; then
-    if [ "$SYSTEM" -eq 1 ] && command -v sudo >/dev/null 2>&1; then
+    if command -v sudo >/dev/null 2>&1; then
         SUDO=sudo
     else
-        die "$BIN_DIR ora bisa ditulisi; coba 'sudo ./uninstall.sh --system'"
+        die "$BIN_DIR ora bisa ditulisi; coba 'sudo ./uninstall.sh'"
     fi
 fi
 
 $SUDO rm -f "$TARGET"
+if [ -e "$TARGET" ]; then
+    die "gagal mbusak $TARGET"
+fi
 ok "✓ $PROGRAM dibusak saka $TARGET"
+
+# Yen isih ana ambalang liya ing PATH, kandhani pangguna supaya ora bingung.
+if command -v "$PROGRAM" >/dev/null 2>&1; then
+    info "isih ana $PROGRAM liya ing PATH: $(command -v "$PROGRAM")"
+fi

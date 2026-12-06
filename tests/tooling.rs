@@ -52,6 +52,11 @@ fn install_scripts_are_posix_shell() {
         let text = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("baca {script}"));
         assert!(text.starts_with("#!/bin/sh"), "{script} kudu POSIX sh");
         assert!(text.contains("ambalang"), "{script} kudu nyebut ambalang");
+        assert!(
+            text.contains("/usr/bin"),
+            "{script} kudu nggunakake /usr/bin minangka gawan"
+        );
+        assert!(text.contains("--user"), "{script} kudu ndhukung --user");
     }
 }
 
