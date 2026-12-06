@@ -10,6 +10,14 @@
   <?ifndef BinaryPath?>
     <?define BinaryPath = "..\..\target\release\ambalang.exe"?>
   <?endif?>
+  <?ifndef Platform?>
+    <?define Platform = "x64"?>
+  <?endif?>
+  <?if $(var.Platform) = "x86"?>
+    <?define Win64 = "no"?>
+  <?else?>
+    <?define Win64 = "yes"?>
+  <?endif?>
 
   <Product Id="*"
            Name="Ambalang"
@@ -20,7 +28,7 @@
     <Package InstallerVersion="200"
              Compressed="yes"
              InstallScope="perMachine"
-             Platform="x64"
+             Platform="$(var.Platform)"
              Description="Compiler basa Jawa kanthi backend C lan WGSL"/>
     <MajorUpgrade DowngradeErrorMessage="Versi Ambalang sing luwih anyar wis kapasang."/>
     <MediaTemplate EmbedCab="yes"/>
@@ -32,7 +40,7 @@
     </Directory>
 
     <DirectoryRef Id="INSTALLFOLDER">
-      <Component Id="MainExecutable" Guid="C4E9A2D3-56F8-4B1C-9D7E-2A3B4C5D6E71" Win64="yes">
+      <Component Id="MainExecutable" Guid="C4E9A2D3-56F8-4B1C-9D7E-2A3B4C5D6E71" Win64="$(var.Win64)">
         <File Id="AmbalangExe"
               Source="$(var.BinaryPath)"
               KeyPath="yes"/>

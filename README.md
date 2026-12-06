@@ -181,10 +181,14 @@ supported platform. All artifacts land in `dist/` and keep version 0.1.26.
 | Linux | `.deb` | `packaging/linux/build-deb.sh amd64` |
 | Linux | `.rpm` | `packaging/linux/build-rpm.sh` |
 | Linux | `.tar.gz` | `packaging/linux/build-tarball.sh linux x86_64` |
+| Linux (Arch) | `PKGBUILD` | `cd packaging/linux && makepkg -si` |
+| Linux (Alpine) | `APKBUILD` | `abuild -r` |
+| Linux (semua) | `.AppImage` | `packaging/linux/build-appimage.sh x86_64` |
 | Windows | `.exe` (Inno Setup) | `packaging/windows/build.ps1 -Arch x86_64` |
 | Windows | `.msi` (WiX) | `packaging/windows/build.ps1 -Arch x86_64` |
 | macOS | `.dmg` | `packaging/macos/build-dmg.sh arm64` |
 | macOS | `.pkg` | `packaging/macos/build-pkg.sh arm64` |
+| macOS | Homebrew | `brew install --build-from-source packaging/macos/ambalang.rb` |
 
 Supported architectures:
 

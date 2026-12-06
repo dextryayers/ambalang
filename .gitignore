@@ -2,3 +2,4 @@
 /examples/*.out
 *.ambc
 *.generated.c
+/dist

@@ -1,0 +1,35 @@
+# APKBUILD kanggo Alpine Linux.
+#
+# Panggunaan (ing sistem Alpine kanthi abuild):
+#   abuild -r
+#
+# Disiapake kanggo 0.1.26; ganti sha512sums kanthi asil `abuild checksum`.
+
+pkgname=ambalang
+pkgver=0.1.26
+pkgrel=0
+pkgdesc="Compiler basa Jawa kanthi backend C lan WGSL"
+url="https://github.com/dextryayers/ambalang"
+arch="all"
+license="MIT"
+depends="gcc"
+makedepends="cargo rust musl-dev"
+subpackages=""
+source="$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/ambalang-$pkgver"
+sha512sums="SKIP"
+
+build() {
+    cd "$builddir"
+    export CARGO_TARGET_DIR=target
+    cargo build --release --locked
+}
+
+package() {
+    cd "$builddir"
+    install -Dm755 target/release/ambalang "$pkgdir/usr/bin/ambalang"
+    install -Dm644 packaging/linux/ambalang.1 \
+        "$pkgdir/usr/share/man/man1/ambalang.1"
+    install -Dm644 README.md \
+        "$pkgdir/usr/share/doc/ambalang/README.md"
+}

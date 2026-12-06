@@ -38,13 +38,15 @@ try {
     $Binary = Join-Path $Root "target\$Triple\$Configuration\ambalang.exe"
     if (-not (Test-Path $Binary)) { throw "Binary ora ditemokake: $Binary" }
 
+    $IsccPath = $null
     $Iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
-    if (-not $Iscc) {
+    if ($Iscc) { $IsccPath = $Iscc.Source }
+    if (-not $IsccPath) {
         $Candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-        if (Test-Path $Candidate) { $Iscc = Get-Item $Candidate }
+        if (Test-Path $Candidate) { $IsccPath = $Candidate }
     }
-    if ($Iscc) {
-        & $Iscc.Source `
+    if ($IsccPath) {
+        & $IsccPath `
             "/DAppVersion=$Version" `
             "/DBinaryPath=$Binary" `
             "/DOutputDir=$Dist" `
@@ -57,8 +59,13 @@ try {
     $Candle = Get-Command candle.exe -ErrorAction SilentlyContinue
     $Light = Get-Command light.exe -ErrorAction SilentlyContinue
     if ($Candle -and $Light) {
+        $Platform = switch ($Arch) {
+            "i686" { "x86" }
+            "aarch64" { "arm64" }
+            default { "x64" }
+        }
         $Obj = Join-Path $Dist "ambalang.wixobj"
-        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+        & $Candle.Source -nologo "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
         & $Light.Source -nologo -o (Join-Path $Dist "ambalang-$Version-windows-$Arch.msi") $Obj
     } else {
         Write-Warning "WiX Toolset (candle/light) ora ditemokake; .msi dilewati"

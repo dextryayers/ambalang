@@ -26,7 +26,6 @@ mkdir -p "$STAGE/Ambalang"
 install -m 755 "$BIN" "$STAGE/Ambalang/ambalang"
 install -m 644 "$ROOT/README.md" "$STAGE/Ambalang/README.md"
 install -m 644 "$ROOT/packaging/linux/ambalang.1" "$STAGE/Ambalang/ambalang.1"
-ln -s /usr/local/bin "$STAGE/Ambalang/bin"
 
 mkdir -p "$ROOT/dist"
 OUT=$ROOT/dist/ambalang-${VERSION}-macos-${ARCH}.dmg

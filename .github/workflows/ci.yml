@@ -1,0 +1,32 @@
+name: ci
+
+# Bukti dhukungan lintas-OS: suite lengkap mlaku ing Linux, Windows, lan macOS
+# saben push lan pull request.
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Tes (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-14]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Pasang compiler C (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install mingw --no-progress -y
+          echo "CC=gcc" >> $env:GITHUB_ENV
+      - name: Build
+        run: cargo build --verbose
+      - name: Tes
+        run: cargo test --verbose

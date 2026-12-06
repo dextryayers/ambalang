@@ -1,0 +1,35 @@
+# PKGBUILD kanggo Arch Linux lan turunane (Manjaro, EndeavourOS, ...).
+#
+# Panggunaan (saka direktori iki):
+#   makepkg -si
+#
+# Disiapake kanggo dirilis 0.1.26; ganti sha256sums kanthi asil
+# `updpkgsums` sawise tarball sumber kasedhiya.
+
+pkgname=ambalang
+pkgver=0.1.26
+pkgrel=1
+pkgdesc="Compiler basa Jawa kanthi backend C lan WGSL"
+arch=('x86_64' 'aarch64' 'i686' 'armv7h')
+url="https://github.com/dextryayers/ambalang"
+license=('MIT')
+depends=('glibc' 'gcc')
+makedepends=('cargo' 'rust')
+optdepends=('python: jembatan py_* lan rodok')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+    cd "$srcdir/ambalang-$pkgver"
+    export CARGO_TARGET_DIR=target
+    cargo build --release --locked
+}
+
+package() {
+    cd "$srcdir/ambalang-$pkgver"
+    install -Dm755 target/release/ambalang "$pkgdir/usr/bin/ambalang"
+    install -Dm644 packaging/linux/ambalang.1 \
+        "$pkgdir/usr/share/man/man1/ambalang.1"
+    install -Dm644 README.md \
+        "$pkgdir/usr/share/doc/ambalang/README.md"
+}
