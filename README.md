@@ -1474,7 +1474,8 @@ Original Ambalang meme cards, stored as-is in `public/`:
 
 ## Contributing
 
-Contributions are welcome. Keep the suite green:
+Contributions are welcome. See [`CONTRIBUTE.md`](CONTRIBUTE.md) for the
+full guide. Keep the suite green:
 
 ```sh
 cargo test --release
