@@ -100,6 +100,10 @@ impl Ui {
             ("check", "Priksa front-end lan compiler C"),
             ("emit-c", "Tulisen program C mandiri"),
             ("emit-wgsl", "Tulisen WGSL saka subset numerik"),
+            ("emit-ast", "Tulisen AST modul utama"),
+            ("repl", "Mlebu ing sesi interaktif"),
+            ("new", "Gawe proyek anyar"),
+            ("doctor", "Priksa lingkungan lan toolchain"),
             ("version", "Tampilake versi compiler"),
             ("help", "Tampilake pandhuan iki"),
         ] {
@@ -109,11 +113,14 @@ impl Ui {
         println!();
         println!("{}", s.bold("BENTUK"));
         for line in [
-            "ambalang run <berkas.amb> [--] [argumen...]",
-            "ambalang build <berkas.amb> [-o <output>]",
+            "ambalang run [--debug] <berkas.amb> [--] [argumen...]",
+            "ambalang build [--debug] <berkas.amb> [-o <output>]",
             "ambalang check <berkas.amb>",
             "ambalang emit-c <berkas.amb> [-o <output>]",
             "ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]",
+            "ambalang emit-ast <berkas.amb>",
+            "ambalang repl",
+            "ambalang new <direktori>",
         ] {
             println!("  {line}");
         }
@@ -121,8 +128,9 @@ impl Ui {
         println!("{}", s.bold("CONTO"));
         for line in [
             "ambalang run examples/01_halo.amb",
-            "ambalang build examples/01_halo.amb -o halo",
+            "ambalang build --debug examples/01_halo.amb -o halo",
             "ambalang emit-c examples/01_halo.amb > program.c",
+            "ambalang new proyekku && ambalang run proyekku/main.amb",
         ] {
             println!("  {line}");
         }

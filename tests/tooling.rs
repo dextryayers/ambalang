@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -107,4 +108,115 @@ fn linguist_samples_exist_and_are_licensed_as_mit() {
     let guide = std::fs::read_to_string(root().join("contrib/linguist/README.md"))
         .expect("baca panduan Linguist");
     assert!(guide.contains("MIT"));
+}
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_dir(tag: &str) -> PathBuf {
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "ambalang-{tag}-{}-{n}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn repl_keeps_declarations_and_prints_expression_values() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = cli()
+        .arg("repl")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("repl");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"muwani x = 2\nx * 3\nomong(\"hai\")\n:quit\n")
+        .expect("tulis input");
+    let out = child.wait_with_output().expect("tunggu repl");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "6\nhai\n");
+}
+
+#[test]
+fn new_scaffolds_a_runnable_project() {
+    let dir = temp_dir("new");
+    let out = cli().arg("new").arg(&dir).output().expect("new");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let run = cli()
+        .arg("run")
+        .arg(dir.join("main.amb"))
+        .output()
+        .expect("run proyek");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "Halo, amba!\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn emit_ast_dumps_the_main_module() {
+    let out = cli()
+        .arg("emit-ast")
+        .arg(root().join("examples/01_halo.amb"))
+        .output()
+        .expect("emit-ast");
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("ModuleAst"), "{text}");
+    assert!(text.contains("Halo, ambalang!"), "{text}");
+}
+
+#[test]
+fn doctor_reports_the_toolchain() {
+    let out = cli().arg("doctor").output().expect("doctor");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("compiler C"), "{text}");
+    assert!(text.contains("std"), "{text}");
+}
+
+#[test]
+fn debug_build_produces_a_working_binary() {
+    let dir = temp_dir("debug");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let exe = dir.join("halo");
+    let out = cli()
+        .args(["build", "--debug"])
+        .arg(root().join("examples/01_halo.amb"))
+        .arg("-o")
+        .arg(&exe)
+        .output()
+        .expect("build debug");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let run = Command::new(&exe).output().expect("jalankan binary debug");
+    assert!(run.status.success());
+    assert_eq!(String::from_utf8_lossy(&run.stdout), "Halo, ambalang!\n");
+    let _ = std::fs::remove_dir_all(&dir);
 }

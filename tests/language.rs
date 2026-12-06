@@ -565,3 +565,29 @@ fn wgsl_supports_math_builtins_and_range_loops() {
     assert!(wgsl.contains("sqrt("), "{wgsl}");
     assert!(wgsl.contains("sin("), "{wgsl}");
 }
+
+#[test]
+fn string_interpolation_joins_expressions_as_text() {
+    let out = ok("muwani jeneng = \"Amba\";\nmuwani n = 2;\nomong(\"Halo, ${jeneng}! ${n + 1} kali\");\n");
+    assert_eq!(out, "Halo, Amba! 3 kali\n");
+}
+
+#[test]
+fn interpolation_handles_nesting_braces_and_escapes() {
+    let out = ok(
+        "muwani o = {jeneng: \"Joko\"};\nomong(\"${{a: 1}.a} ${o.jeneng} {}\");\nomong(\"\\${ora interpolasi}\");\n",
+    );
+    assert_eq!(out, "1 Joko {}\n${ora interpolasi}\n");
+}
+
+#[test]
+fn interpolation_rejects_empty_expressions() {
+    let err = fail("omong(\"${}\");\n");
+    assert!(err.contains("interpolasi kosong"), "{err}");
+}
+
+#[test]
+fn short_declaration_is_mutable_and_inferred() {
+    let out = ok("x := 1;\nx += 2;\nomong(x);\nomong(\"${x}\");\n");
+    assert_eq!(out, "3\n3\n");
+}

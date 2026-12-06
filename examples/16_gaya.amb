@@ -1,0 +1,20 @@
+// Gaya campuran: deklarasi singkat ala Go, interpolasi ala JavaScript,
+// iterasi ala Python, lan tabel ala Lua.
+
+jeneng := "Amba";
+umur := 3;
+
+omong("${jeneng} umur ${umur} taun");
+
+kanggo i ing 1..=3 {
+    omong("iterasi ${i}: ${i * i}");
+}
+
+muwani kutha = {jeneng: "Surabaya", pulo: "Jawa"};
+kanggo kunci, nilai ing kutha {
+    omong("${kunci} = ${nilai}");
+}
+
+muwani angka = [3, 1, 2];
+urut(angka);
+omong("urut: ${gabung(angka, ", ")}");

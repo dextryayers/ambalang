@@ -22,12 +22,31 @@ use cli::Ui;
 use program::load_program;
 
 fn main() {
+    restore_sigpipe();
     let ui = Ui::detect();
     if let Err(err) = run(&ui) {
         ui.error(&err);
         process::exit(1);
     }
 }
+
+/// Rust nglirwakake SIGPIPE kanthi gawan, mula `println!` bakal panic nalika
+/// konsumen pipa mandheg luwih dhisik (contone `ambalang emit-c ... | head`).
+/// Bali menyang prilaku standar Unix supaya piranti CLI metu kanthi tenang.
+#[cfg(unix)]
+fn restore_sigpipe() {
+    unsafe {
+        extern "C" {
+            fn signal(signum: i32, handler: usize) -> usize;
+        }
+        const SIGPIPE: i32 = 13;
+        const SIG_DFL: usize = 0;
+        signal(SIGPIPE, SIG_DFL);
+    }
+}
+
+#[cfg(not(unix))]
+fn restore_sigpipe() {}
 
 fn run(ui: &Ui) -> std::result::Result<(), String> {
     let mut args = env::args().skip(1);
@@ -150,9 +169,10 @@ fn cmd_run(
     ui: &Ui,
     input: &Path,
     program_args: &[String],
+    debug: bool,
 ) -> std::result::Result<(), String> {
     let output = temp_path("exe");
-    compile_with_ui(ui, input, &output)?;
+    compile_with_ui(ui, input, &output, debug)?;
     let status = Command::new(&output)
         .args(program_args)
         .status()
@@ -169,11 +189,12 @@ fn cmd_build(
     ui: &Ui,
     input: &Path,
     output: Option<&Path>,
+    debug: bool,
 ) -> std::result::Result<(), String> {
     let output = output
         .map(Path::to_path_buf)
         .unwrap_or_else(|| default_output(input));
-    compile_with_ui(ui, input, &output)?;
+    compile_with_ui(ui, input, &output, debug)?;
     println!("{}", output.display());
     Ok(())
 }
@@ -196,7 +217,7 @@ fn cmd_check(ui: &Ui, input: &Path) -> std::result::Result<(), String> {
 
 fn check(input: &Path) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
-    let status = cc_command(&[])
+    let status = cc_command(&[], false)
         .args(["-x", "c", "-", "-fsyntax-only"])
         .stdin(Stdio::piped())
         .stdout(Stdio::inherit())
@@ -275,10 +296,15 @@ fn cmd_emit_wgsl(
     Ok(())
 }
 
-fn compile_with_ui(ui: &Ui, input: &Path, output: &Path) -> std::result::Result<(), String> {
+fn compile_with_ui(
+    ui: &Ui,
+    input: &Path,
+    output: &Path,
+    debug: bool,
+) -> std::result::Result<(), String> {
     let started = Instant::now();
     ui.step("nyusun", &input.display().to_string());
-    match compile(input, output) {
+    match compile(input, output, debug) {
         Ok(()) => {
             ui.done(started, None);
             Ok(())
@@ -290,9 +316,9 @@ fn compile_with_ui(ui: &Ui, input: &Path, output: &Path) -> std::result::Result<
     }
 }
 
-fn compile(input: &Path, output: &Path) -> std::result::Result<(), String> {
+fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
-    let mut child = cc_command(&[])
+    let mut child = cc_command(&[], debug)
         .args(["-x", "c", "-", "-o"])
         .arg(output)
         .arg("-lm")
@@ -322,10 +348,15 @@ fn compile_source(input: &Path) -> std::result::Result<String, String> {
     codegen::generate(&program).map_err(|d: error::Diag| d.render())
 }
 
-fn cc_command(extra: &[&str]) -> Command {
+fn cc_command(extra: &[&str], debug: bool) -> Command {
     let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
     let mut cmd = Command::new(cc);
-    cmd.args(["-std=gnu11", "-O2", "-pthread"]);
+    cmd.args(["-std=gnu11", "-pthread"]);
+    if debug {
+        cmd.args(["-O0", "-g", "-fno-omit-frame-pointer"]);
+    } else {
+        cmd.arg("-O2");
+    }
     cmd.args(extra);
     cmd
 }
@@ -337,6 +368,291 @@ fn default_output(input: &Path) -> PathBuf {
         .filter(|s| !s.is_empty())
         .unwrap_or("a.out");
     input.with_file_name(stem)
+}
+
+const REPL_HELP: &str = "\
+Pandhuan REPL:
+  <ekspresi>        Evaluasi lan tampilake asile
+  muwani x = 1      Deklarasi disimpen ing sesi
+  x := 1            Deklarasi singkat disimpen ing sesi
+  :help             Pandhuan iki
+  :reset            Ngosongake sesi
+  :metu, :quit      Metu saka REPL
+";
+
+fn cmd_repl(ui: &Ui) -> std::result::Result<(), String> {
+    let interactive = std::io::stdin().is_terminal();
+    let mut session: Vec<String> = Vec::new();
+    if interactive {
+        println!(
+            "ambalang repl {} · :help kanggo pandhuan, :metu kanggo metu",
+            cli::VERSION
+        );
+    }
+    let stdin = std::io::stdin();
+    let mut pending = String::new();
+    loop {
+        if interactive {
+            if pending.is_empty() {
+                print!("amb> ");
+            } else {
+                print!("..> ");
+            }
+            let _ = std::io::stdout().flush();
+        }
+        let mut line = String::new();
+        let read = stdin
+            .read_line(&mut line)
+            .map_err(|e| format!("ora bisa maca input: {e}"))?;
+        if read == 0 {
+            break;
+        }
+        if pending.is_empty() {
+            let trimmed = line.trim();
+            if let Some(command) = trimmed.strip_prefix(':') {
+                match command.split_whitespace().next().unwrap_or("") {
+                    "quit" | "q" | "metu" => break,
+                    "reset" => {
+                        session.clear();
+                        println!("sesi direset");
+                    }
+                    "help" | "h" | "?" => print!("{REPL_HELP}"),
+                    other => {
+                        println!("printah REPL '{other}' ora dingerteni; coba :help");
+                    }
+                }
+                continue;
+            }
+        }
+        pending.push_str(&line);
+        if brace_balance(&pending) > 0 {
+            continue;
+        }
+        let snippet = pending.trim().to_string();
+        pending.clear();
+        if snippet.is_empty() {
+            continue;
+        }
+        let result = if repl_persists(&snippet) {
+            match eval_repl(&session, &snippet, false) {
+                Ok(()) => {
+                    session.push(snippet);
+                    Ok(())
+                }
+                Err(err) => Err(err),
+            }
+        } else {
+            match eval_repl(&session, &snippet, true) {
+                Ok(()) => Ok(()),
+                Err(expr_err) => match eval_repl(&session, &snippet, false) {
+                    Ok(()) => Ok(()),
+                    Err(_) => Err(expr_err),
+                },
+            }
+        };
+        if let Err(err) = result {
+            ui.error(&err);
+        }
+    }
+    Ok(())
+}
+
+/// Cek imbangan kurung kurawal ing njaba teks lan komentar, kanggo nglanjutake
+/// input multi-baris ing REPL.
+fn brace_balance(source: &str) -> i32 {
+    let chars: Vec<char> = source.chars().collect();
+    let mut depth = 0;
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut line_comment = false;
+    let mut block_comment = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if line_comment {
+            if c == '\n' {
+                line_comment = false;
+            }
+        } else if block_comment {
+            if c == '*' && chars.get(i + 1) == Some(&'/') {
+                block_comment = false;
+                i += 1;
+            }
+        } else if let Some(q) = quote {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == q {
+                quote = None;
+            }
+        } else {
+            match c {
+                '"' | '\'' => quote = Some(c),
+                '#' => line_comment = true,
+                '/' if chars.get(i + 1) == Some(&'/') => {
+                    line_comment = true;
+                    i += 1;
+                }
+                '/' if chars.get(i + 1) == Some(&'*') => {
+                    block_comment = true;
+                    i += 1;
+                }
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+        }
+        i += 1;
+    }
+    depth
+}
+
+fn repl_persists(line: &str) -> bool {
+    let first = line.split_whitespace().next().unwrap_or("");
+    matches!(
+        first,
+        "muwani"
+            | "saklek"
+            | "gawe"
+            | "golongan"
+            | "pilihan"
+            | "tipe"
+            | "impor"
+            | "paket"
+            | "ekspor"
+            | "barengan"
+    ) || line.contains(":=")
+        || looks_like_assignment(line)
+}
+
+fn looks_like_assignment(line: &str) -> bool {
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    if !bytes
+        .first()
+        .map_or(false, |b| b.is_ascii_alphabetic() || *b == b'_')
+    {
+        return false;
+    }
+    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+        i += 1;
+    }
+    while i < bytes.len() && bytes[i] == b' ' {
+        i += 1;
+    }
+    let rest = &line[i..];
+    ["+=", "-=", "*=", "/=", "%=", "="]
+        .iter()
+        .any(|op| rest.starts_with(op))
+        && !rest.starts_with("==")
+}
+
+fn eval_repl(
+    session: &[String],
+    snippet: &str,
+    as_expression: bool,
+) -> std::result::Result<(), String> {
+    let mut source = String::new();
+    for line in session {
+        source.push_str(line);
+        source.push('\n');
+    }
+    if as_expression {
+        source.push_str("muwani __repl_asil = (\n");
+        source.push_str(snippet);
+        source.push_str("\n);\nnek opo __repl_asil != \"kosong\" {\n    omong(__repl_asil);\n}\n");
+    } else {
+        source.push_str(snippet);
+        source.push('\n');
+    }
+
+    let path = temp_path("amb");
+    fs::write(&path, source).map_err(|e| format!("ora bisa nulis sesi REPL: {e}"))?;
+    let label = path.display().to_string();
+    let exe = temp_path("exe");
+    if let Err(err) = compile(&path, &exe, false) {
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&exe);
+        return Err(err.replace(&label, "<repl>"));
+    }
+    let _ = fs::remove_file(&path);
+
+    let status = Command::new(&exe).status();
+    let _ = fs::remove_file(&exe);
+    match status {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(format!(
+            "program rampung kanthi status {}",
+            status.code().unwrap_or(1)
+        )),
+        Err(e) => Err(format!("ora bisa nglakokake program REPL: {e}")),
+    }
+}
+
+const NEW_PROJECT: &str = r#"gawe salam(jeneng: teks): teks {
+    balek "Halo, ${jeneng}!";
+}
+
+muwani jeneng = "amba";
+omong(salam(jeneng));
+"#;
+
+fn cmd_new(dir: &Path) -> std::result::Result<(), String> {
+    if dir.exists() {
+        return Err(format!("'{}' wis ana", dir.display()));
+    }
+    fs::create_dir_all(dir)
+        .map_err(|e| format!("ora bisa nggawe direktori '{}': {e}", dir.display()))?;
+    let main = dir.join("main.amb");
+    fs::write(&main, NEW_PROJECT)
+        .map_err(|e| format!("ora bisa nulis '{}': {e}", main.display()))?;
+    println!("{}", main.display());
+    Ok(())
+}
+
+fn cmd_doctor() -> std::result::Result<(), String> {
+    println!("ambalang {}", cli::VERSION);
+    println!("  platform   : {} {}", env::consts::OS, env::consts::ARCH);
+    let cc = env::var("CC").unwrap_or_else(|_| "cc".to_string());
+    let cc_ok = match Command::new(&cc).arg("--version").output() {
+        Ok(out) if out.status.success() => {
+            let first = String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .next()
+                .unwrap_or("")
+                .to_string();
+            println!("  compiler C : {} ({})", cc, first);
+            true
+        }
+        _ => {
+            println!("  compiler C : {} (ora ditemokake)", cc);
+            false
+        }
+    };
+    println!("  std        : {} modul ditanam", pustaka::MODULES.len());
+    if let Ok(path) = env::current_exe() {
+        println!("  executable : {}", path.display());
+    }
+    if cc_ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "compiler C '{}' ora ditemokake; 'run' lan 'build' ora bakal bisa",
+            cc
+        ))
+    }
+}
+
+fn cmd_emit_ast(input: &Path) -> std::result::Result<(), String> {
+    let program = load_program(input).map_err(|d| d.render())?;
+    let module = &program.modules[program.main];
+    println!("// {}", module.path.display());
+    if let Some(package) = &module.ast.package {
+        println!("// paket {}", package.name);
+    }
+    println!("{:#?}", module.ast);
+    Ok(())
 }
 
 fn temp_path(extension: &str) -> PathBuf {
