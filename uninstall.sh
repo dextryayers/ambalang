@@ -2,8 +2,9 @@
 # Busak compiler Ambalang sing dipasang dening install.sh.
 #
 # Panggunaan:
-#   ./uninstall.sh                  Busak saka /usr/bin (nganggo sudo yen perlu)
+#   ./uninstall.sh                  Busak saka lokasi standar OS
 #   ./uninstall.sh --user           Busak saka ~/.local/bin
+#   ./uninstall.sh --system         Busak saka lokasi sistem
 #   ./uninstall.sh --bin-dir <dir>  Busak saka direktori tartamtu
 #
 # Lingkungan:
@@ -11,22 +12,42 @@
 
 set -eu
 
-PROGRAM=ambalang
 USER_MODE=0
 BIN_DIR=${AMBA_BIN_DIR:-}
 
+deteksi_os() {
+    case "$(uname -s 2>/dev/null || echo unknown)" in
+        Linux*) echo linux ;;
+        Darwin*) echo macos ;;
+        MINGW* | MSYS* | CYGWIN*) echo windows ;;
+        *) echo unknown ;;
+    esac
+}
+
+OS=$(deteksi_os)
+PROGRAM=ambalang
+if [ "$OS" = windows ]; then
+    PROGRAM=ambalang.exe
+fi
+
 usage() {
-    cat <<'EOF'
+    cat <<EOF
 Panggunaan: ./uninstall.sh [opsi]
+
+OS sing dideteksi: $OS
 
 Opsi:
   --user             Busak saka ~/.local/bin
-  --system           Busak saka /usr/bin (gawan)
+  --system           Busak saka lokasi sistem OS
   --bin-dir <dir>    Busak saka <dir> tartamtu
   -h, --help         Tampilake pandhuan iki
 
-Tanpa opsi, ambalang dibusak saka /usr/bin. Yen direktori kasebut
-ora bisa ditulisi, uninstall.sh nggunakake sudo kanthi otomatis.
+Lokasi standar:
+  Linux   : /usr/bin
+  macOS   : /usr/local/bin
+  Windows : %LOCALAPPDATA%/Programs/Ambalang/bin
+
+Yen direktori ora bisa ditulisi, uninstall.sh nggunakake sudo ing Linux/macOS.
 EOF
 }
 
@@ -67,11 +88,28 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+win_appdata() {
+    if [ -n "${LOCALAPPDATA:-}" ]; then
+        if command -v cygpath >/dev/null 2>&1; then
+            cygpath -u "$LOCALAPPDATA"
+        else
+            printf '%s' "$LOCALAPPDATA"
+        fi
+    else
+        printf '%s/AppData/Local' "$HOME"
+    fi
+}
+
 if [ -z "$BIN_DIR" ]; then
     if [ "$USER_MODE" -eq 1 ]; then
         BIN_DIR=${HOME:?HOME ora disetel}/.local/bin
     else
-        BIN_DIR=/usr/bin
+        case "$OS" in
+            linux) BIN_DIR=/usr/bin ;;
+            macos) BIN_DIR=/usr/local/bin ;;
+            windows) BIN_DIR="$(win_appdata)/Programs/Ambalang/bin" ;;
+            *) BIN_DIR=/usr/local/bin ;;
+        esac
     fi
 fi
 
@@ -83,10 +121,10 @@ fi
 
 SUDO=
 if [ ! -w "$BIN_DIR" ]; then
-    if command -v sudo >/dev/null 2>&1; then
+    if [ "$OS" != windows ] && command -v sudo >/dev/null 2>&1; then
         SUDO=sudo
     else
-        die "$BIN_DIR ora bisa ditulisi; coba 'sudo ./uninstall.sh'"
+        die "$BIN_DIR ora bisa ditulisi; gunakake --user utawa --bin-dir"
     fi
 fi
 

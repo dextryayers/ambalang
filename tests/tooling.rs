@@ -55,7 +55,15 @@ fn install_scripts_are_posix_shell() {
         assert!(text.contains("ambalang"), "{script} kudu nyebut ambalang");
         assert!(
             text.contains("/usr/bin"),
-            "{script} kudu nggunakake /usr/bin minangka gawan"
+            "{script} kudu nggunakake /usr/bin minangka gawan Linux"
+        );
+        assert!(
+            text.contains("/usr/local/bin"),
+            "{script} kudu nggunakake /usr/local/bin kanggo macOS"
+        );
+        assert!(
+            text.contains("MINGW"),
+            "{script} kudu ndeteksi Windows (MINGW/MSYS/Cygwin)"
         );
         assert!(text.contains("--user"), "{script} kudu ndhukung --user");
     }
