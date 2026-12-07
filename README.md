@@ -67,13 +67,13 @@ rules, module loader, type checker, and borrow checker.
 | Standard library | **84 embedded Ambalang modules** |
 | Python interop | Optional `py_*` bridge to the real CPython runtime |
 | Object model | Classes, inheritance, constructors, access modifiers, nominal enums |
-| Declarations | Functions with defaults and varargs, classes, enums, type aliases, `:=` |
+| Declarations | Functions with defaults and varargs, lambdas, classes, enums, type aliases, `:=` |
 | Ergonomics | `${...}` interpolation, REPL, project scaffold, test runner, AST dump, debug builds |
 | Control flow | `nek`/`lekora`/`nekora`, `muter`, `nganti`, `coli`, `cocok`, labeled loops |
 | Error handling | `coba` / `tangkep` / `akhir`, `ambyar`, `mumet`, `gas`, `wis` |
 | Concurrency | Promise values backed by pthreads |
 | Platforms | Linux (x86_64, i686, aarch64, armv7), Windows (x86_64, i686, aarch64), macOS (arm64, x86_64) |
-| Tests | 102 automated tests plus cross-compilation and sanitizer audits |
+| Tests | 105 automated tests plus cross-compilation and sanitizer audits |
 | License | MIT |
 
 ## What Changed in 0.1.27
@@ -118,7 +118,9 @@ the same language surface while making the implementation much more mature.
   iteration rules.
 - **`nganggo` (with):** `nganggo x = expr { ... }` calls `x.mlebu()` and
   guarantees `x.metu()` through `coba`/`akhir`, including when the body throws.
-- Lambda/closure syntax is not part of this release; see **Limitations**.
+- **Lambdas:** `gawe (x: angka): angka { ... }` is an expression with a
+  function type. Values can be stored, passed, returned, and called. Capture of
+  outer locals is not supported yet; see **Limitations**.
 
 ### Standard library and tooling
 
@@ -146,7 +148,7 @@ the same language surface while making the implementation much more mature.
 
 ### Verification performed for this release
 
-- `cargo test --release`: **102 tests pass**, zero compiler warnings.
+- `cargo test --release`: **105 tests pass**, zero compiler warnings.
 - AddressSanitizer + UndefinedBehaviorSanitizer: **0 findings** across all
   examples and an async/allocation stress program.
 - ThreadSanitizer: **0 data races** on the async stress program.
@@ -1245,7 +1247,36 @@ nganggo s = anyar Sumber("db") {
 `mlebu` lan `metu`. `metu` tetep mlaku nalika blok `balek`, `mandek`, utawa
 `ambyar`.
 
-### 66. Complete example
+### 66. Lambda expression
+
+```amb
+gawe (x: angka): angka {
+    balek x * 2
+}
+```
+
+A lambda is an expression: it can be stored, put in an array, passed as an
+argument, returned, and called.
+
+```amb
+muwani pinggih = gawe (x: angka): angka { balek x * 2 }
+omong(pinggih(21))
+
+gawe "std/collections/array.amb" minangka a
+omong(gabung(a.peta([1, 2, 3], gawe (x: angka): angka { balek x * x }), ","))
+```
+
+- Parameter and return annotations are optional; unannotated ones are
+  `Unknown`.
+- Default and variadic parameters are not supported in lambdas yet.
+- A lambda currently **does not capture outer local variables** (no closure
+  capture). Global variables and functions remain accessible.
+- `iki` from an enclosing method is not available inside a lambda.
+
+Lambda types print as `fungsi(param...) -> hasil`, and calling a non-function
+value is an error.
+
+### 67. Complete example
 
 ```amb
 paket conto
@@ -1615,7 +1646,7 @@ index for lookup. The standard-library registry uses binary search.
 ## Quality and Testing
 
 ```sh
-cargo test --release          # 102 tests
+cargo test --release          # 105 tests
 tools/stdlib-check.sh        # every embedded std module
 bench/run.sh                 # runtime benchmarks
 packaging/build-all.sh       # all installers
@@ -1764,8 +1795,8 @@ accepts it.
 
 - Unannotated function parameters are gradual, not fully inferred across all
   call sites.
-- No generics, traits, interfaces, operator overloading, or lambda/closure
-  syntax.
+- No generics, traits, interfaces, or operator overloading.
+- Lambdas exist but do not capture outer locals yet; there are no closures.
 - Enum variants are integers at runtime; use `cocok` to render a readable name.
 - No move semantics; heap values live for the process.
 - No GPU runtime, pipeline builder, or shader validator.
@@ -1785,7 +1816,7 @@ accepts it.
 | Next | Grow the standard library toward a broad, documented catalog. |
 | Next | Expand WGSL to arrays, structs, workgroup memory, and validation. |
 | Next | Add an intermediate representation, verifier, and optimization passes. |
-| Next | First-class functions, lambdas, and closures. |
+| Next | Closure capture and environment analysis for lambdas. |
 | Later | Package management, formatting, LSP, and debugging. |
 | Later | Deeper ownership analysis and additional native backends. |
 
@@ -1807,7 +1838,7 @@ currently unsigned; verify checksums or build from source.
 
 ## Contributing
 
-Contributions are welcome. See [`CONTRIBUTE.md`](CONTRIBUTE.md) for the
+Contributions are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
 full guide. Keep the suite green:
 
 ```sh

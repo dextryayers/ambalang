@@ -13,3 +13,7 @@ omong(nek dawa(xs) > 3 { "akeh" } nekora { "sithik" });
 nganggo s = anyar Sumber("conto") {
     omong("nganggo " + s.jeneng);
 }
+
+// Lambda minangka nilai fungsi.
+muwani pinggih = gawe (x: angka): angka { balek x * 2; };
+omong(pinggih(21));
