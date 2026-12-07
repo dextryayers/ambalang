@@ -2430,6 +2430,12 @@ impl<'a> Checker<'a> {
                     if let Ty::Fungsi { params, ret } = info.ty {
                         return self.check_fn_call(&params, *ret, args, span);
                     }
+                    if info.ty.is_unknown() {
+                        for a in args {
+                            self.check_expr(a)?;
+                        }
+                        return Ok(Ty::Unknown);
+                    }
                     return Err(self.err(span, format!("'{}' dudu fungsi", name)));
                 }
                 let sym = self.symbol_for(name, span)?;

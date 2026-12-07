@@ -161,3 +161,30 @@ ekspor gawe kelompok(xs) {
 ekspor gawe ringkas(xs) {
     balek "[" + gabung(xs, ", ") + "]";
 }
+
+// Fungsi kelas dhuwur: f minangka nilai fungsi.
+ekspor gawe peta(xs: larik, f): larik {
+    muwani out = [];
+    coli x ing xs {
+        dorong(out, f(x));
+    }
+    balek out;
+}
+
+ekspor gawe saring(xs: larik, f): larik {
+    muwani out = [];
+    coli x ing xs {
+        nek f(x) {
+            dorong(out, x);
+        }
+    }
+    balek out;
+}
+
+ekspor gawe lipat(xs: larik, awal, f) {
+    muwani acc = awal;
+    coli x ing xs {
+        acc = f(acc, x);
+    }
+    balek acc;
+}
