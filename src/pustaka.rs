@@ -34,12 +34,26 @@ pub fn normalize(path: &Path) -> PathBuf {
 }
 
 pub fn source_for(path: &Path) -> Option<&'static str> {
+    fn cari(key: &str) -> Option<&'static str> {
+        MODULES
+            .binary_search_by(|m| m.path.cmp(key))
+            .ok()
+            .map(|idx| MODULES[idx].source)
+    }
+
     let key = normalize(path);
     let key = key.to_string_lossy().replace('\\', "/");
-    MODULES
-        .binary_search_by(|m| m.path.cmp(key.as_str()))
-        .ok()
-        .map(|idx| MODULES[idx].source)
+    if let Some(source) = cari(&key) {
+        return Some(source);
+    }
+    // Impor ditulis "std/...", nanging registri nyimpen path relatif marang
+    // std/. Uga nrima path absolut sing ngandhut komponen std/.
+    let parts: Vec<&str> = key.split('/').filter(|p| !p.is_empty()).collect();
+    let pos = parts.iter().rposition(|p| *p == "std")?;
+    if pos + 1 >= parts.len() {
+        return None;
+    }
+    cari(&parts[pos + 1..].join("/"))
 }
 
 /// Apakah impor ini menunjuk ke namespace standard library.
@@ -61,6 +75,14 @@ pub fn virtual_import_path(raw: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn std_prefix_is_accepted_from_any_base() {
+        assert!(source_for(Path::new("math/basic.amb")).is_some());
+        assert!(source_for(Path::new("std/math/basic.amb")).is_some());
+        assert!(source_for(Path::new("/tmp/proyek/std/math/basic.amb")).is_some());
+        assert!(source_for(Path::new("std/math/ora_ana.amb")).is_none());
+    }
 
     #[test]
     fn std_modules_are_sorted_for_binary_search() {

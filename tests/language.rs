@@ -22,6 +22,9 @@ fn run(source: &str) -> (bool, String, String) {
     let out = Command::new(bin())
         .arg("run")
         .arg(&path)
+        // Aja ngandelake cwd repositori: std/ kudu ditemokake saka registri
+        // sing ditanam, dudu saka direktori kerja.
+        .current_dir(path.parent().expect("direktori sumber"))
         .output()
         .expect("jalankan ambalang");
     (
@@ -34,6 +37,7 @@ fn run(source: &str) -> (bool, String, String) {
 fn run_with_args(source: &str, args: &[&str]) -> (bool, String, String) {
     let path = source_file(source);
     let mut cmd = Command::new(bin());
+    cmd.current_dir(path.parent().expect("direktori sumber"));
     cmd.arg("run").arg(&path).arg("--");
     for arg in args {
         cmd.arg(arg);
