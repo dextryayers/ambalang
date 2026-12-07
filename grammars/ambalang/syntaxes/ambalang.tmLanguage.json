@@ -2,18 +2,44 @@
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "Ambalang",
   "scopeName": "source.ambalang",
-  "fileTypes": ["amb"],
+  "fileTypes": [
+    "amb",
+    "sirah"
+  ],
   "patterns": [
-    { "include": "#comments" },
-    { "include": "#declarations" },
-    { "include": "#strings" },
-    { "include": "#numbers" },
-    { "include": "#constants" },
-    { "include": "#keywords" },
-    { "include": "#builtins" },
-    { "include": "#types" },
-    { "include": "#operators" },
-    { "include": "#punctuation" }
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#operators"
+    },
+    {
+      "include": "#punctuation"
+    }
   ],
   "repository": {
     "comments": {
@@ -36,31 +62,124 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(gawe)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "\\b(gawe)\\s+(?!anyar\\b)([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "keyword.declaration.function.ambalang" },
-            "2": { "name": "entity.name.function.ambalang" }
+            "1": {
+              "name": "keyword.declaration.function.ambalang"
+            },
+            "2": {
+              "name": "entity.name.function.ambalang"
+            }
           }
         },
         {
           "match": "\\b(golongan)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "keyword.declaration.class.ambalang" },
-            "2": { "name": "entity.name.type.class.ambalang" }
+            "1": {
+              "name": "keyword.declaration.class.ambalang"
+            },
+            "2": {
+              "name": "entity.name.type.class.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b(pilihan)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.enum.ambalang"
+            },
+            "2": {
+              "name": "entity.name.type.enum.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b(tipe)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.type.ambalang"
+            },
+            "2": {
+              "name": "entity.name.type.alias.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b(anyar)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.class.ambalang"
+            },
+            "2": {
+              "name": "entity.name.type.class.ambalang"
+            }
           }
         },
         {
           "match": "\\b(paket)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "keyword.other.package.ambalang" },
-            "2": { "name": "entity.name.namespace.ambalang" }
+            "1": {
+              "name": "keyword.other.package.ambalang"
+            },
+            "2": {
+              "name": "entity.name.namespace.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b(rodok)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.import.python.ambalang"
+            },
+            "2": {
+              "name": "entity.name.namespace.python.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b(minangka)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.alias.ambalang"
+            },
+            "2": {
+              "name": "entity.name.namespace.alias.ambalang"
+            }
           }
         },
         {
           "match": "\\b(muwani|saklek)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
-            "1": { "name": "storage.modifier.ambalang" },
-            "2": { "name": "variable.other.ambalang" }
+            "1": {
+              "name": "storage.modifier.ambalang"
+            },
+            "2": {
+              "name": "variable.other.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b([A-Z][A-Za-z0-9_]*)\\.([A-Z][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": {
+              "name": "support.type.enum.ambalang"
+            },
+            "2": {
+              "name": "variable.other.enummember.ambalang"
+            }
+          }
+        },
+        {
+          "match": "^\\s*([A-Za-z_][A-Za-z0-9_]*)(:)(?=\\s*(?:coli|muter|nganti)\\b)",
+          "captures": {
+            "1": {
+              "name": "entity.name.label.ambalang"
+            },
+            "2": {
+              "name": "punctuation.separator.colon.ambalang"
+            }
           }
         }
       ]
@@ -72,8 +191,12 @@
           "end": "\"",
           "name": "string.quoted.double.ambalang",
           "patterns": [
-            { "match": "\\$\\{[^}]*\\}", "name": "meta.interpolation.ambalang" },
-            { "match": "\\\\.", "name": "constant.character.escape.ambalang" }
+            {
+              "include": "#interpolation"
+            },
+            {
+              "include": "#string_escapes"
+            }
           ]
         },
         {
@@ -81,25 +204,73 @@
           "end": "'",
           "name": "string.quoted.single.ambalang",
           "patterns": [
-            { "match": "\\$\\{[^}]*\\}", "name": "meta.interpolation.ambalang" },
-            { "match": "\\\\.", "name": "constant.character.escape.ambalang" }
+            {
+              "include": "#interpolation"
+            },
+            {
+              "include": "#string_escapes"
+            }
           ]
+        }
+      ]
+    },
+    "string_escapes": {
+      "patterns": [
+        {
+          "match": "\\\\(x[0-9a-fA-F]{2}|u\\{[0-9a-fA-F]+\\}|[nrtbf0\\\\'\"$])",
+          "name": "constant.character.escape.ambalang"
+        }
+      ]
+    },
+    "interpolation": {
+      "begin": "\\$\\{",
+      "end": "\\}",
+      "name": "meta.interpolation.ambalang",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#constants"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#builtins"
+        },
+        {
+          "include": "#operators"
         }
       ]
     },
     "numbers": {
       "patterns": [
         {
-          "match": "\\b0[xX][0-9a-fA-F_]+\\b",
+          "match": "\\b0[xX][0-9a-fA-F_]+",
           "name": "constant.numeric.hex.ambalang"
         },
         {
-          "match": "\\b0[bB][01_]+\\b",
+          "match": "\\b0[bB][01_]+",
           "name": "constant.numeric.binary.ambalang"
         },
         {
-          "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*)?([eE][+-]?[0-9]+)?\\b",
-          "name": "constant.numeric.ambalang"
+          "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*([eE][+-]?[0-9]+)?",
+          "name": "constant.numeric.float.ambalang"
+        },
+        {
+          "match": "\\b[0-9][0-9_]*[eE][+-]?[0-9]+",
+          "name": "constant.numeric.float.ambalang"
+        },
+        {
+          "match": "\\b[0-9][0-9_]*",
+          "name": "constant.numeric.integer.ambalang"
         }
       ]
     },
@@ -118,24 +289,84 @@
     "keywords": {
       "patterns": [
         {
-          "match": "\\b(muwani|saklek|gawe|golongan|pilihan|tipe|impor|rodok|ekspor|paket|minangka|as|barengan|warisan|umum|pribadi|terlindungi|anyar|iki|turunan|nek|lekora|nekora|muter|coli|ing|nganti|mandek|skip|balek|cocok|nalika|gas|wis|coba|tangkep|akhir|ambyar|mumet|opo|enteni|janji|alamat|referensi|pinjam|baku)\\b",
-          "name": "keyword.control.ambalang"
-        }
-      ]
-    },
-    "builtins": {
-      "patterns": [
+          "match": "\\b(muwani|saklek|gawe|golongan|pilihan|tipe|impor|rodok|ekspor|paket|minangka|as|barengan)\\b",
+          "name": "keyword.declaration.ambalang"
+        },
         {
-          "match": "\\b(omong|raimu|takon|dawa|dorong|buang|kunci|sabar|alokasi|bebas|tulis|gedhe|cilik|trim|pecah|gabung|ganti|golek|wiwiti|pungkasan|angka_dari|desimal_dari|kode_karakter|karakter_dari|byte_dari|akar|mutlak|lantai|langit|bulat|min|maks|sin|cos|tan|log|exp|urut|balik|indeks|ana_kunci|jupuk|buang_kunci|waca_berkas|tulis_berkas|ana_berkas|busak_berkas|argumen|env|set_env|direktori_kerja|ganti_direktori|wektu|wektu_mili|acak|acak_rentang)\\b",
-          "name": "support.function.builtin.ambalang"
+          "match": "\\b(warisan|umum|pribadi|terlindungi|anyar|iki|turunan)\\b",
+          "name": "keyword.other.class.ambalang"
+        },
+        {
+          "match": "\\b(nek|lekora|nekora|muter|coli|ing|nganti|mandek|skip|balek|cocok|nalika|nganggo|gas|wis)\\b",
+          "name": "keyword.control.ambalang"
+        },
+        {
+          "match": "\\b(coba|tangkep|akhir|ambyar|mumet)\\b",
+          "name": "keyword.control.exception.ambalang"
+        },
+        {
+          "match": "\\b(alamat|referensi|pinjam|baku)\\b",
+          "name": "keyword.other.memory.ambalang"
+        },
+        {
+          "match": "\\b(opo|enteni|janji)\\b",
+          "name": "keyword.operator.word.ambalang"
         }
       ]
     },
     "types": {
       "patterns": [
         {
-          "match": "\\b(angka|desimal|teks|logika|larik|objek|janji|penunjuk|pinjaman)\\b",
+          "match": "\\b(angka|desimal|teks|logika|larik|objek|kosong|janji|penunjuk|pinjaman)\\b",
           "name": "support.type.primitive.ambalang"
+        }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        {
+          "match": "\\b(omong|raimu|takon|dawa|dorong|buang|kunci|sabar|alokasi|bebas|tulis)\\b",
+          "name": "support.function.builtin.core.ambalang"
+        },
+        {
+          "match": "\\b(gedhe|cilik|trim|pecah|gabung|ganti|golek|wiwiti|pungkasan|angka_dari|desimal_dari|kode_karakter|karakter_dari|byte_dari)\\b",
+          "name": "support.function.builtin.text.ambalang"
+        },
+        {
+          "match": "\\b(akar|mutlak|lantai|langit|bulat|min|maks|sin|cos|tan|atan2|log|exp)\\b",
+          "name": "support.function.builtin.math.ambalang"
+        },
+        {
+          "match": "\\b(urut|balik|indeks|ana_kunci|jupuk|buang_kunci)\\b",
+          "name": "support.function.builtin.collection.ambalang"
+        },
+        {
+          "match": "\\b(waca_berkas|tulis_berkas|ana_berkas|busak_berkas|argumen|env|set_env|direktori_kerja|ganti_direktori|wektu|wektu_mili|acak|acak_rentang|jalankan|jalankan_output)\\b",
+          "name": "support.function.builtin.system.ambalang"
+        },
+        {
+          "match": "\\b(py_impor|py_panggil|py_ambil|py_ana|py_jenis|py_panggil_kw|py_set|py_nilai|py_teks|py_eval|py_eksekusi|py_lepas)\\b",
+          "name": "support.function.builtin.python.ambalang"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "match": "\\.([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.method.ambalang"
+            }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.ambalang"
+            }
+          }
         }
       ]
     },
@@ -154,8 +385,44 @@
     "punctuation": {
       "patterns": [
         {
-          "match": "[(){}\\[\\],;:]",
-          "name": "punctuation.ambalang"
+          "match": "\\(",
+          "name": "punctuation.section.parens.begin.ambalang"
+        },
+        {
+          "match": "\\)",
+          "name": "punctuation.section.parens.end.ambalang"
+        },
+        {
+          "match": "\\[",
+          "name": "punctuation.section.brackets.begin.ambalang"
+        },
+        {
+          "match": "\\]",
+          "name": "punctuation.section.brackets.end.ambalang"
+        },
+        {
+          "match": "\\{",
+          "name": "punctuation.section.braces.begin.ambalang"
+        },
+        {
+          "match": "\\}",
+          "name": "punctuation.section.braces.end.ambalang"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.comma.ambalang"
+        },
+        {
+          "match": ";",
+          "name": "punctuation.terminator.ambalang"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.colon.ambalang"
+        },
+        {
+          "match": "\\.",
+          "name": "punctuation.accessor.dot.ambalang"
         }
       ]
     }

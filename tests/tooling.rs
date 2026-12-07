@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -60,20 +61,70 @@ fn install_scripts_are_posix_shell() {
     }
 }
 
+fn grammar_words(text: &str) -> HashSet<String> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|w| !w.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+fn quoted_words(block: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let bytes = block.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'"' {
+            let start = i + 1;
+            let mut end = start;
+            while end < bytes.len() && bytes[end] != b'"' {
+                end += 1;
+            }
+            if end < bytes.len() {
+                out.push(block[start..end].to_string());
+                i = end;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
 #[test]
-fn textmate_grammar_matches_the_language() {
+fn textmate_grammar_covers_the_language_vocabulary() {
     let grammar = std::fs::read_to_string(
         root().join("grammars/ambalang/syntaxes/ambalang.tmLanguage.json"),
     )
     .expect("baca grammar");
-    assert!(grammar.contains("\"name\": \"Ambalang\""));
-    assert!(grammar.contains("\"scopeName\": \"source.ambalang\""));
-    assert!(grammar.contains("\"fileTypes\": [\"amb\"]"));
-    assert!(grammar.contains("lekora"));
-    assert!(grammar.contains("pilihan"));
-    assert!(grammar.contains("omong"));
-    assert!(grammar.contains("pinjaman"));
-    assert!(!grammar.contains("lek-ora"), "grammar ora kena mulangake sintaks ambigu");
+    let words = grammar_words(&grammar);
+
+    let lang = std::fs::read_to_string(root().join("src/lang.rs")).expect("baca lang.rs");
+    for (label, start, end) in [
+        ("keyword", "pub fn is_keyword", "pub fn is_builtin_function"),
+        (
+            "builtin",
+            "pub fn is_builtin_function",
+            "pub fn is_builtin_type_name",
+        ),
+    ] {
+        let from = lang.find(start).unwrap_or_else(|| panic!("{start} ora ana"));
+        let to = lang.find(end).unwrap_or_else(|| panic!("{end} ora ana"));
+        let vocab = quoted_words(&lang[from..to]);
+        assert!(!vocab.is_empty(), "{label} kosong");
+        for word in vocab {
+            assert!(words.contains(&word), "{label} '{word}' ora ana ing grammar");
+        }
+    }
+
+    for tipe in [
+        "angka", "desimal", "teks", "logika", "larik", "objek", "kosong", "janji",
+        "penunjuk", "pinjaman",
+    ] {
+        assert!(words.contains(tipe), "tipe '{tipe}' ora ana ing grammar");
+    }
+    assert!(
+        !grammar.contains("lek-ora"),
+        "grammar ora kena mulangake sintaks ambigu"
+    );
 }
 
 #[test]
@@ -83,6 +134,13 @@ fn grammar_package_declares_the_scope() {
     assert!(package.contains("\"license\": \"MIT\""));
     assert!(package.contains("\"scopeName\": \"source.ambalang\""));
     assert!(package.contains("syntaxes/ambalang.tmLanguage.json"));
+    assert!(package.contains("language-configuration.json"));
+    let config = std::fs::read_to_string(
+        root().join("grammars/ambalang/language-configuration.json"),
+    )
+    .expect("baca konfigurasi basa");
+    assert!(config.contains("lineComment"));
+    assert!(config.contains("autoClosingPairs"));
 }
 
 #[test]

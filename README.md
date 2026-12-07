@@ -1726,7 +1726,18 @@ done
 
 ## Language Tooling
 
-- **TextMate grammar:** `grammars/ambalang`, scope `source.ambalang`, MIT.
+- **TextMate grammar:** `grammars/ambalang/syntaxes/ambalang.tmLanguage.json`,
+  scope `source.ambalang`, MIT. It colors declarations, classes, enums,
+  aliases, namespaces, labels, enum variants, method and function calls,
+  comments, both string styles with `${...}` interpolation and every escape,
+  decimal/hex/binary/float numbers, booleans, null, every keyword group, every
+  built-in function group, primitive types, operators, and bracket punctuation.
+- **VS Code extension manifest:** `grammars/ambalang/package.json` registers
+  `.amb` and `.sirah`, the grammar, and `language-configuration.json`
+  (comments, brackets, auto-closing/surrounding pairs, indentation rules).
+- **Try it:** open `grammars/ambalang` in VS Code and press `F5` to launch the
+  extension host, then open any `.amb` file. Other editors can load the
+  TextMate grammar directly.
 - **Linguist submission package:** `contrib/linguist` with a ready-to-paste
   `languages.yml` entry, MIT-licensed samples, and upstream PR steps.
 - **Proposed GitHub color:** `#0B6E8A` (sea blue).

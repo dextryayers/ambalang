@@ -1,14 +1,44 @@
 {
-  "name": "ambalang-tmlanguage",
+  "name": "ambalang",
+  "displayName": "Ambalang",
+  "description": "Syntax highlighting and editor configuration for the Ambalang programming language",
   "version": "0.1.0",
-  "description": "TextMate grammar for the Ambalang programming language",
+  "publisher": "ambalang",
   "license": "MIT",
-  "keywords": ["ambalang", "textmate", "grammar", "syntax-highlighting"],
-  "grammars": [
-    {
-      "language": "ambalang",
-      "scopeName": "source.ambalang",
-      "path": "./syntaxes/ambalang.tmLanguage.json"
-    }
-  ]
+  "keywords": [
+    "ambalang",
+    "textmate",
+    "grammar",
+    "syntax-highlighting",
+    "vscode"
+  ],
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "ambalang",
+        "aliases": [
+          "Ambalang",
+          "ambalang"
+        ],
+        "extensions": [
+          ".amb",
+          ".sirah"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ambalang",
+        "scopeName": "source.ambalang",
+        "path": "./syntaxes/ambalang.tmLanguage.json"
+      }
+    ]
+  }
 }
