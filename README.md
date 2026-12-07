@@ -1798,6 +1798,13 @@ Original Ambalang meme cards, stored as-is in `public/`:
 | ![Meme 1](public/meme1.jpeg) | ![Meme 2](public/meme2.jpeg) |
 | ![Meme 3](public/meme3.jpeg) | ![Meme 4](public/meme4.jpeg) |
 
+## Security
+
+Ambalang runs with the privileges of the user: treat an `.amb` file like a
+shell script. Report vulnerabilities privately following
+[`SECURITY.md`](SECURITY.md) - not in a public issue. Prebuilt installers are
+currently unsigned; verify checksums or build from source.
+
 ## Contributing
 
 Contributions are welcome. See [`CONTRIBUTE.md`](CONTRIBUTE.md) for the
