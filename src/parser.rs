@@ -1694,6 +1694,24 @@ impl Parser {
                             span,
                         })
                     }
+                    "gawe" => {
+                        self.advance();
+                        let params = self.parse_params()?;
+                        let ret_type = if self.eat(&TokKind::Colon) {
+                            Some(self.parse_type_name()?)
+                        } else {
+                            None
+                        };
+                        let body = self.parse_block()?;
+                        Ok(Expr {
+                            kind: ExprKind::Lambda {
+                                params,
+                                ret_type,
+                                body,
+                            },
+                            span,
+                        })
+                    }
                     "anyar" => {
                         self.advance();
                         let class = self.parse_type_name()?;

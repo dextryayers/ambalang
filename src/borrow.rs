@@ -648,6 +648,24 @@ impl<'a> BorrowChecker<'a> {
                 self.pop_scope();
                 result
             }
+            ExprKind::Lambda { params, body, .. } => {
+                // Lambda tanpa capture: scope njaba didhelikake sajrone awak.
+                let saved = std::mem::take(&mut self.scopes);
+                self.push_scope();
+                let mut result = Ok(());
+                for p in params {
+                    result = self.declare(&p.name, false, p.span);
+                    if result.is_err() {
+                        break;
+                    }
+                }
+                if result.is_ok() {
+                    result = self.block(body);
+                }
+                self.pop_scope();
+                self.scopes = saved;
+                result
+            }
             ExprKind::Unary { expr, .. } => self.check_expr(expr),
             ExprKind::Binary { left, right, .. } => {
                 self.check_expr(left)?;

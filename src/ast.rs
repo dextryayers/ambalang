@@ -310,6 +310,12 @@ pub enum ExprKind {
         target: String,
         checked: bool,
     },
+    /// `gawe (param) : tipe { ... }` minangka ekspresi.
+    Lambda {
+        params: Vec<Param>,
+        ret_type: Option<String>,
+        body: Vec<Stmt>,
+    },
     TypeOf(Box<Expr>),
     Await(Box<Expr>),
     Promise(Box<Expr>),

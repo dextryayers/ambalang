@@ -30,6 +30,7 @@ pub enum Ty {
     Janji(Box<Ty>),
     Penunjuk,
     Pinjaman { mutable: bool, inner: Box<Ty> },
+    Fungsi { params: Vec<Ty>, ret: Box<Ty> },
 }
 
 impl Ty {
@@ -59,6 +60,10 @@ impl Ty {
                 } else {
                     format!("pinjaman {}", inner.name(program))
                 }
+            }
+            Ty::Fungsi { params, ret } => {
+                let ps: Vec<String> = params.iter().map(|p| p.name(program)).collect();
+                format!("fungsi({}) -> {}", ps.join(", "), ret.name(program))
             }
         }
     }
@@ -672,6 +677,22 @@ impl<'a> Checker<'a> {
             (Ty::Janji(a), Ty::Janji(b)) => self.compatible(a, b) || self.compatible(b, a),
             (Ty::Instance(child), Ty::Instance(parent)) => {
                 self.program.is_subclass(*child, *parent).unwrap_or(false)
+            }
+            (
+                Ty::Fungsi {
+                    params: from_params,
+                    ret: from_ret,
+                },
+                Ty::Fungsi {
+                    params: to_params,
+                    ret: to_ret,
+                },
+            ) => {
+                from_params.len() == to_params.len()
+                    && from_params.iter().zip(to_params).all(|(a, b)| {
+                        self.compatible(a, b) && self.compatible(b, a)
+                    })
+                    && self.compatible(from_ret, to_ret)
             }
             (
                 Ty::Pinjaman {
@@ -1795,6 +1816,89 @@ impl<'a> Checker<'a> {
                 self.check_expr(expr)?;
                 self.resolve_annotation(self.module, target, expr.span)
             }
+            ExprKind::Lambda {
+                params,
+                ret_type,
+                body,
+            } => {
+                let ret_ann = match ret_type {
+                    Some(t) => self.resolve_annotation(self.module, t, expr.span)?,
+                    None => Ty::Unknown,
+                };
+                let annotated = ret_type.is_some();
+                let old_scopes = std::mem::replace(&mut self.scopes, vec![Scope::new()]);
+                let old_self = self.self_class.take();
+                let old_in_fn = self.in_function;
+                let old_ret = std::mem::replace(&mut self.ret_ty, ret_ann.clone());
+                let old_ann = self.ret_annotated;
+                self.ret_annotated = annotated;
+                let old_returns = std::mem::take(&mut self.return_types);
+                let old_unsafe = self.unsafe_depth;
+                self.unsafe_depth = 0;
+                let old_loop = self.loop_depth;
+                self.loop_depth = 0;
+                let old_labels = std::mem::take(&mut self.loop_labels);
+                let old_pending = self.pending_label.take();
+                self.in_function = true;
+
+                let mut param_tys = Vec::new();
+                let mut result: Result<()> = Ok(());
+                for p in params {
+                    if p.default.is_some() || p.variadic {
+                        result = Err(self.err(
+                            p.span,
+                            "lambda durung ndhukung param gawan utawa variadic",
+                        ));
+                        break;
+                    }
+                    let ty = match &p.type_ann {
+                        Some(ann) => match self.resolve_annotation(self.module, ann, p.span) {
+                            Ok(t) => t,
+                            Err(e) => {
+                                result = Err(e);
+                                break;
+                            }
+                        },
+                        None => Ty::Unknown,
+                    };
+                    param_tys.push(ty.clone());
+                    if let Err(e) = self.declare(&p.name, ty, false, p.span) {
+                        result = Err(e);
+                        break;
+                    }
+                }
+                if result.is_ok() {
+                    result = self.check_block(body);
+                }
+
+                let returns = std::mem::take(&mut self.return_types);
+                let inferred = if annotated {
+                    ret_ann
+                } else if returns.is_empty() {
+                    Ty::Kosong
+                } else {
+                    returns
+                        .into_iter()
+                        .fold(Ty::Unknown, |acc, t| join(&acc, &t))
+                };
+
+                self.scopes = old_scopes;
+                self.self_class = old_self;
+                self.in_function = old_in_fn;
+                self.ret_ty = old_ret;
+                self.ret_annotated = old_ann;
+                self.return_types = old_returns;
+                self.unsafe_depth = old_unsafe;
+                self.loop_depth = old_loop;
+                self.loop_labels = old_labels;
+                self.pending_label = old_pending;
+
+                result?;
+                Ok(Ty::Fungsi {
+                    params: param_tys,
+                    ret: Box::new(inferred),
+                })
+            }
             ExprKind::TypeOf(inner) => {
                 self.check_expr(inner)?;
                 Ok(Ty::Teks)
@@ -2322,7 +2426,10 @@ impl<'a> Checker<'a> {
     ) -> Result<Ty> {
         match &callee.kind {
             ExprKind::Ident(name) => {
-                if self.lookup_local(name).is_some() {
+                if let Some(info) = self.lookup_local(name) {
+                    if let Ty::Fungsi { params, ret } = info.ty {
+                        return self.check_fn_call(&params, *ret, args, span);
+                    }
                     return Err(self.err(span, format!("'{}' dudu fungsi", name)));
                 }
                 let sym = self.symbol_for(name, span)?;
@@ -2404,8 +2511,38 @@ impl<'a> Checker<'a> {
                     )),
                 }
             }
-            _ => Err(self.err(span, "ekspresi iki ora bisa dipanggil")),
+            _ => {
+                let cty = self.check_expr(callee)?;
+                if let Ty::Fungsi { params, ret } = cty {
+                    return self.check_fn_call(&params, *ret, args, span);
+                }
+                Err(self.err(span, "ekspresi iki ora bisa dipanggil"))
+            }
         }
+    }
+
+    fn check_fn_call(
+        &mut self,
+        params: &[Ty],
+        ret: Ty,
+        args: &[Expr],
+        span: Span,
+    ) -> Result<Ty> {
+        if args.len() != params.len() {
+            return Err(self.err(
+                span,
+                format!(
+                    "fungsi butuh {} argumen, diwenehi {}",
+                    params.len(),
+                    args.len()
+                ),
+            ));
+        }
+        for (arg, want) in args.iter().zip(params) {
+            let got = self.check_expr(arg)?;
+            self.check_assignable(&got, want, arg.span, "argumen fungsi")?;
+        }
+        Ok(ret)
     }
 
     fn check_builtin(
@@ -2917,6 +3054,19 @@ fn join(a: &Ty, b: &Ty) -> Ty {
     }
     if let (Ty::Janji(x), Ty::Janji(y)) = (a, b) {
         return Ty::Janji(Box::new(join(x, y)));
+    }
+    if let (
+        Ty::Fungsi { params: pa, ret: ra },
+        Ty::Fungsi { params: pb, ret: rb },
+    ) = (a, b)
+    {
+        if pa.len() == pb.len() {
+            let params = pa.iter().zip(pb).map(|(x, y)| join(x, y)).collect();
+            return Ty::Fungsi {
+                params,
+                ret: Box::new(join(ra, rb)),
+            };
+        }
     }
     Ty::Unknown
 }
