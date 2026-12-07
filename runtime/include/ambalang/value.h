@@ -14,6 +14,7 @@ typedef enum {
     AMBA_INSTANCE,
     AMBA_JANJI,
     AMBA_PENUNJUK,
+    AMBA_FUNGSI,
     AMBA_PY
 } AmbaKind;
 
@@ -22,6 +23,7 @@ typedef struct AmbaString AmbaString;
 typedef struct AmbaArray AmbaArray;
 typedef struct AmbaMap AmbaMap;
 typedef struct AmbaPromise AmbaPromise;
+typedef struct AmbaFunction AmbaFunction;
 typedef struct AmbaPointer AmbaPointer;
 typedef struct AmbaClass AmbaClass;
 typedef struct AmbaInstance AmbaInstance;

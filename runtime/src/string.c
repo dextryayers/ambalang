@@ -222,6 +222,9 @@ static void amba_fmt_value(char **out, size_t *out_len, AmbaValue v, int depth) 
     case AMBA_JANJI:
         amba_buf_puts(&b, "<janji>");
         break;
+    case AMBA_FUNGSI:
+        amba_buf_puts(&b, "<fungsi>");
+        break;
     case AMBA_PENUNJUK:
         amba_buf_printf(&b, "<penunjuk %p>", v.as.ptr);
         break;
@@ -298,6 +301,7 @@ static int amba_truthy(AmbaValue v) {
     }
     case AMBA_INSTANCE:
     case AMBA_JANJI:
+    case AMBA_FUNGSI:
         return 1;
     case AMBA_PENUNJUK: {
         AmbaPointer *p = (AmbaPointer *)v.as.ptr;

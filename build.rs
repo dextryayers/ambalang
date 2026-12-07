@@ -29,6 +29,7 @@ fn main() {
         "platform.c",
         "value.c",
         "error.c",
+        "function.c",
         "string.c",
         "array.c",
         "convert.c",

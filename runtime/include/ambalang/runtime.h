@@ -20,6 +20,7 @@
 
 #include "ambalang/platform.h"
 #include "ambalang/value.h"
+#include "ambalang/function.h"
 #include "ambalang/string.h"
 #include "ambalang/array.h"
 #include "ambalang/memory.h"

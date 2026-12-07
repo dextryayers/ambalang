@@ -16,6 +16,7 @@ static const char *amba_kind_name(AmbaValue v) {
         return in != NULL && in->cls != NULL ? in->cls->name : "instance";
     }
     case AMBA_JANJI: return "janji";
+    case AMBA_FUNGSI: return "fungsi";
     case AMBA_PENUNJUK: return "penunjuk";
     default: return "?";
     }
