@@ -325,8 +325,14 @@ fn compile_with_ui(
     debug: bool,
 ) -> std::result::Result<(), String> {
     let started = Instant::now();
-    ui.step("nyusun", &input.display().to_string());
-    match compile(input, output, debug) {
+    let source = match ui.animate(&format!("nyusun {}", input.display()), || compile_source(input)) {
+        Ok(source) => source,
+        Err(err) => {
+            ui.failed(started);
+            return Err(err);
+        }
+    };
+    match compile_from_source(&source, input, output, debug) {
         Ok(()) => {
             ui.done(started, None);
             Ok(())
@@ -413,19 +419,29 @@ fn simpen_cache(cache: &Path, cached: &Path, output: &Path) {
 
 fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
+    compile_from_source(&source, input, output, debug)
+}
 
+fn compile_from_source(
+    source: &str,
+    input: &Path,
+    output: &Path,
+    debug: bool,
+) -> std::result::Result<(), String> {
     if let Some(cache) = cache_root() {
-        let key = cache_key(&source, debug);
+        let key = cache_key(source, debug);
         let cached = cache.join(format!("{key:016x}.{}", cache_extension()));
         if cached.is_file() {
             return copy_executable(&cached, output);
         }
-        compile_c(&source, output, debug).map_err(|e| format!("{e}\n  sumber  : {}", input.display()))?;
+        compile_c(source, output, debug)
+            .map_err(|e| format!("{e}\n  sumber  : {}", input.display()))?;
         simpen_cache(&cache, &cached, output);
         return Ok(());
     }
 
-    compile_c(&source, output, debug).map_err(|e| format!("{e}\n  sumber  : {}", input.display()))
+    compile_c(source, output, debug)
+        .map_err(|e| format!("{e}\n  sumber  : {}", input.display()))
 }
 
 fn compile_c(source: &str, output: &Path, debug: bool) -> std::result::Result<(), String> {

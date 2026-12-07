@@ -15,6 +15,9 @@ const DIM: &str = "\x1b[2m";
 const CYAN: &str = "\x1b[36m";
 const GREEN: &str = "\x1b[32m";
 const RED: &str = "\x1b[31m";
+const MAGENTA: &str = "\x1b[35m";
+const BRIGHT_CYAN: &str = "\x1b[1;96m";
+const CYAN_DIM: &str = "\x1b[38;5;45m";
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -62,6 +65,18 @@ impl Style {
     fn error(self, text: &str) -> String {
         self.paint("\x1b[1;31m", text)
     }
+
+    fn magenta(self, text: &str) -> String {
+        self.paint(MAGENTA, text)
+    }
+
+    fn bright(self, text: &str) -> String {
+        self.paint(BRIGHT_CYAN, text)
+    }
+
+    fn wave(self, text: &str) -> String {
+        self.paint(CYAN_DIM, text)
+    }
 }
 
 pub struct Ui {
@@ -81,15 +96,24 @@ impl Ui {
         }
     }
 
+    /// Banner AMBALANG kanthi gradasi warna.
+    fn banner(&self) {
+        let s = self.out;
+        println!("{}", s.bright("  ▄▀█ █▀▄▀█ █▄▄ ▄▀█ █   ▄▀█ █▄░█ █▀▀"));
+        println!("{}", s.wave("  █▀█ █░▀░█ █▄█ █▀█ █▄▄ █▀█ █░▀█ █▄█"));
+        println!(
+            "{} {}",
+            s.dim(&format!("  ambalang {VERSION}")),
+            s.dim("· compiler basa Jawa · C lan WGSL")
+        );
+        println!("  {}", s.magenta("By AniipID"));
+        println!();
+    }
+
     /// Banner bantuan lengkap.
     pub fn help(&self) {
         let s = self.out;
-        println!(
-            "{} {}",
-            s.bold(&format!("ambalang {VERSION}")),
-            s.dim("· compiler basa Jawa")
-        );
-        println!();
+        self.banner();
         println!("{}", s.bold("PANGUUNAAN"));
         println!("  ambalang <printah> [opsi]");
         println!();
@@ -138,17 +162,69 @@ impl Ui {
         }
         println!();
         println!("{}", s.dim("Mbutuhake compiler C (cc), pthread, lan libm."));
+        println!("{}", s.magenta("By AniipID"));
     }
 
     pub fn version(&self) {
         let s = self.out;
-        println!("ambalang {VERSION}");
+        println!("ambalang {VERSION}  {}", s.magenta("· By AniipID"));
         if s.enabled {
             println!(
                 "{}",
                 s.dim("compiler basa Jawa · backend C lan WGSL · runtime C11")
             );
         }
+    }
+
+    /// Animasi ombak nalika pakaryan suwe. Yen pakaryan rampung kurang saka
+    /// 80 ms, ora ana frame sing dicet lan ora ana wektu tambahan.
+    pub fn animate<T>(&self, label: &str, work: impl FnOnce() -> T) -> T {
+        if !self.progress {
+            return work();
+        }
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let style = self.err;
+        let label = label.to_string();
+        let handle = std::thread::spawn(move || {
+            if rx
+                .recv_timeout(std::time::Duration::from_millis(80))
+                .is_ok()
+            {
+                return;
+            }
+            const FRAMES: &[&str] = &[
+                "▁▂▃▄▅▆▇█",
+                "▂▃▄▅▆▇█▇",
+                "▃▄▅▆▇█▇▆",
+                "▄▅▆▇█▇▆▅",
+                "▅▆▇█▇▆▅▄",
+                "▆▇█▇▆▅▄▃",
+                "▇█▇▆▅▄▃▂",
+                "█▇▆▅▄▃▂▁",
+            ];
+            let mut i = 0usize;
+            loop {
+                let frame = FRAMES[i % FRAMES.len()];
+                eprint!(
+                    "\r\x1b[2K{} {} {}",
+                    style.wave(frame),
+                    style.accent("›"),
+                    style.bold(&label)
+                );
+                let _ = std::io::stderr().flush();
+                i += 1;
+                match rx.recv_timeout(std::time::Duration::from_millis(80)) {
+                    Ok(()) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                }
+            }
+            eprint!("\r\x1b[2K");
+            let _ = std::io::stderr().flush();
+        });
+        let result = work();
+        let _ = tx.send(());
+        let _ = handle.join();
+        result
     }
 
     /// Langkah sing lagi mlaku; mung katon ing terminal.
@@ -214,5 +290,22 @@ impl Ui {
             s.red(&counts)
         };
         println!("{}  {counts}", s.bold("asil:"));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn animate_runs_work_once() {
+        let ui = Ui::detect();
+        let mut count = 0;
+        let result = ui.animate("uji", || {
+            count += 1;
+            42
+        });
+        assert_eq!(result, 42);
+        assert_eq!(count, 1);
     }
 }
