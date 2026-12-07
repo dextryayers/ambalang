@@ -33,6 +33,7 @@
 - `core/result.amb` - paket `std_result`
 - `core/types.amb` - paket `std_core`
 - `crypto/caesar.amb` - paket `std_caesar`: Sandi klasik kanggo sinau lan obfuskasi entheng - dudu kriptografi aman.
+- `crypto/sha256.amb` - paket `std_sha256`: SHA-256 lan HMAC-SHA256 (FIPS 180-4 / RFC 2104).
 - `csv.amb` - paket `std_csv`
 - `data/ini.amb` - paket `std_ini`: Parser INI: bagean -> kunci -> nilai. Baris tanpa bagean mlebu "gawan".
 - `data/xml.amb` - paket `std_xml`: Parser XML cilik: elemen, atribut, teks, komentar, lan prolog dilewati.
@@ -86,4 +87,4 @@
 - `uuid.amb` - paket `std_uuid`
 - `validasi.amb` - paket `std_validasi`
 
-Total: 83 modul
+Total: 84 modul

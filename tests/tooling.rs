@@ -386,6 +386,44 @@ fn scraping_example_extracts_title_links_and_text() {
 }
 
 #[test]
+fn build_cache_is_reused_and_keyed_by_source() {
+    let dir = temp_dir("cache");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let run = |file: &str| {
+        let out = cli()
+            .env("AMBALANG_CACHE", &dir)
+            .arg("run")
+            .arg(root().join(file))
+            .output()
+            .expect("run");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+
+    run("examples/01_halo.amb");
+    let sawise_siji = std::fs::read_dir(&dir).expect("cache").count();
+    assert_eq!(sawise_siji, 1, "cache kudu ngemot siji entri");
+
+    run("examples/01_halo.amb");
+    assert_eq!(
+        std::fs::read_dir(&dir).expect("cache").count(),
+        1,
+        "entri cache kudu digunakake maneh"
+    );
+
+    run("examples/19_fitur_anyar.amb");
+    assert_eq!(
+        std::fs::read_dir(&dir).expect("cache").count(),
+        2,
+        "sumber beda kudu ngasilake kunci beda"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn temp_directory_can_be_overridden() {
     let dir = temp_dir("tmpdir");
     std::fs::create_dir_all(&dir).expect("mkdir");

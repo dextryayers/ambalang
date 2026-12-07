@@ -825,6 +825,10 @@ fn cmd_doctor() -> std::result::Result<(), String> {
             tmp.display()
         );
     }
+    match cache_root() {
+        Some(dir) => println!("  cache      : {}", dir.display()),
+        None => println!("  cache      : mati (AMBALANG_NO_CACHE)"),
+    }
     println!("  std        : {} modul ditanam", pustaka::MODULES.len());
     if let Ok(path) = env::current_exe() {
         println!("  executable : {}", path.display());
