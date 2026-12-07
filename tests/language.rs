@@ -915,3 +915,24 @@ muwani papan = [5,3,0,0,7,0,0,0,0, 6,0,0,1,9,5,0,0,0, 0,9,8,0,0,0,0,6,0, 8,0,0,0
         "2,3,5,7\n24\n50\na b\nc\n1,234\nIX\nJBUQ\n[172, 2]\niyo\n[2, 3]\n2a1b\niyo\niyo\niyo\n"
     );
 }
+
+#[test]
+fn lambda_values_are_first_class() {
+    let out = ok(
+        r#"muwani pinggih = gawe (x: angka): angka { balek x * 2; };
+omong(pinggih(21));
+muwani fns = [pinggih, gawe (x: angka): angka { balek x + 100; }];
+coli f ing fns { omong(f(5)); }
+omong((gawe (a: angka, b: angka): angka { balek a + b; })(2, 3));
+"#,
+    );
+    assert_eq!(out, "42\n10\n105\n5\n");
+}
+
+#[test]
+fn lambda_capture_of_outer_local_is_rejected() {
+    let err = fail(
+        "gawe uji() {\n    muwani x = 1;\n    muwani f = gawe () { balek x; };\n    balek f();\n}\nomong(uji());\n",
+    );
+    assert!(err.contains("variabel 'x' ora ditemokake"), "{err}");
+}

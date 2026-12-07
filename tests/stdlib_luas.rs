@@ -300,3 +300,15 @@ omong("hmac=" + sha.hmac("key", "The quick brown fox jumps over the lazy dog"));
         assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
     }
 }
+
+#[test]
+fn higher_order_array_helpers() {
+    let out = assert_run(
+        r#"gawe "std/collections/array.amb" minangka a;
+omong(gabung(a.peta([1, 2, 3], gawe (x: angka): angka { balek x * 2; }), ","));
+omong(gabung(a.saring([1, 2, 3, 4], gawe (x: angka): logika { balek x % 2 == 0; }), ","));
+omong(a.lipat([1, 2, 3, 4], 0, gawe (acc: angka, x: angka): angka { balek acc + x; }));
+"#,
+    );
+    assert_eq!(out, "2,4,6\n2,4\n10\n");
+}
