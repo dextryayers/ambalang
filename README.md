@@ -350,6 +350,198 @@ CC=clang ambalang build hello.amb
 The CLI colors output only when the stream is a terminal. `NO_COLOR=1`
 disables color explicitly.
 
+## Syntax Cheat Sheet
+
+Ringkasan saben unsur sintaks. Referensi rinci ana ing
+[Syntax Reference](#syntax-reference) ing ngisor iki.
+
+### Variabel lan nilai
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Variabel mutable | `muwani` | `muwani x = 1` |
+| Variabel immutable | `saklek` | `saklek pi = 3.14` |
+| Deklarasi singkat | `:=` | `y := 2` |
+| Anotasi tipe | `:` | `muwani n: angka = 1` |
+| Assignment | `=` | `x = 3` |
+| Assignment gabungan | `+=` `-=` `*=` `/=` `%=` | `x += 1` |
+| Bener / salah | `iyo` / `ora` | `muwani aktif = iyo` |
+| Nilai kosong | `kosong` | `muwani data = kosong` |
+
+### Tipe bawaan
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Integer | `angka` | `muwani n: angka = 1` |
+| Pecahan | `desimal` | `muwani d: desimal = 1.5` |
+| Teks | `teks` | `muwani s: teks = "halo"` |
+| Boolean | `logika` | `muwani b: logika = iyo` |
+| Larik | `larik` | `muwani xs: larik = [1, 2]` |
+| Objek | `objek` | `muwani o: objek = {a: 1}` |
+| Null / unit | `kosong` | `muwani z: kosong = kosong` |
+| Promise | `janji` | `muwani p: janji = janji(1)` |
+| Pointer mentah | `penunjuk` | mung ing `baku` |
+| Referensi pinjaman | `pinjaman` | `muwani r: pinjaman = pinjam x` |
+
+### Literal lan koleksi
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Integer desimal | digit | `42`, `1_000` |
+| Integer heksadesimal | `0x` | `0xFF_00` |
+| Integer biner | `0b` | `0b1010` |
+| Desimal | `.` / `e` | `3.14`, `1e6`, `2.5e-2` |
+| Teks | `"..."` utawa `'...'` | `"halo"`, `'halo'` |
+| Interpolasi teks | `${...}` | `"Halo, ${jeneng}"` |
+| Larik | `[...]` | `[1, 2, 3]` |
+| Objek | `{kunci: nilai}` | `{a: 1, b: 2}` |
+| Range eksklusif | `..` | `0..5` |
+| Range inklusif | `..=` | `0..=5` |
+| Akses indeks | `[...]` | `xs[0]`, `o["k"]` |
+| Slice | `[a..b]` | `xs[1..3]`, `xs[..=1]`, `xs[2..]` |
+| Akses anggota | `.` | `o.jeneng`, `k.suara()` |
+
+### Kontrol alur
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| If | `nek` | `nek x > 0 { ... }` |
+| Else if | `lekora` | `lekora x == 0 { ... }` |
+| Else | `nekora` | `nekora { ... }` |
+| While | `muter` | `muter i < 5 { i += 1 }` |
+| Do-until | `nganti` | `nganti i >= 3 { i += 1 }` |
+| For-each | `coli` | `coli x ing xs { ... }` |
+| For-each karo indeks | `coli i, x ing xs` | `coli i, x ing xs { ... }` |
+| Iterasi range | `coli n ing 1..=3` | `coli n ing 1..=3 { ... }` |
+| Break | `mandek` | `mandek` |
+| Continue | `skip` | `skip` |
+| Break berlabel | `mandek ing label` | `mandek ing luar` |
+| Continue berlabel | `skip ing label` | `skip ing dalam` |
+| Label loop | `label:` | `luar: coli i ing 0..3 { ... }` |
+| Return | `balek` | `balek nilai` |
+| Exit program | `wis` | `wis 1` |
+| Fire-and-forget | `gas` | `gas kerja()` |
+| Match | `cocok` | `cocok x { ... }` |
+| Case | `nalika` | `nalika 1 { ... }` |
+| Default match | `nekora` | `nekora { ... }` |
+| With / scope guard | `nganggo` | `nganggo r = buka() { ... }` |
+
+### Fungsi lan lambda
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Fungsi | `gawe` | `gawe f(a: angka): angka { balek a }` |
+| Fungsi async | `barengan gawe` | `barengan gawe kerja() { ... }` |
+| Lambda | `gawe (...) { ... }` | `muwani f = gawe (x) { balek x * 2 }` |
+| Parameter default | `= nilai` | `gawe f(a: angka = 10)` |
+| Parameter variadic | `...nama: tipe` | `gawe f(...xs: angka)` |
+| Argumen bernama | `nama: nilai` | `f(a: 1)` |
+| Await | `enteni` | `muwani asil = enteni p` |
+| Bungkus promise | `janji` | `janji(5)` |
+
+### Kelas lan OOP
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Kelas | `golongan` | `golongan Kewan { ... }` |
+| Warisan | `warisan` | `golongan Kucing warisan Kewan` |
+| Akses publik | `umum` | `umum muwani jeneng = ""` |
+| Akses privat | `pribadi` | `pribadi muwani kunci = 1` |
+| Akses terlindungi | `terlindungi` | `terlindungi gawe bantu()` |
+| Konstruktor | `gawe anyar` | `umum gawe anyar(n: teks)` |
+| Instansiasi | `anyar` | `anyar Kucing("Tom")` |
+| Objek saiki | `iki` | `iki.jeneng` |
+| Parent / super | `turunan` | `turunan(jeneng)` |
+
+### Enum lan tipe
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Enum | `pilihan` | `pilihan Warna { Abang, Ijo }` |
+| Varian enum | `Nama.Varian` | `Warna.Ijo` |
+| Alias tipe | `tipe` | `tipe Id = angka` |
+
+### Modul lan impor
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Paket modul | `paket` | `paket math` |
+| Ekspor | `ekspor` | `ekspor gawe pinggih()` |
+| Impor | `gawe "path"` | `gawe "pustaka/math.amb" minangka m` |
+| Impor lama | `impor "path"` | `impor "pustaka/math.amb" minangka m` |
+| Alias | `minangka` | `gawe "std/json.amb" minangka j` |
+| Impor Python | `rodok` | `rodok json minangka j` |
+| Header | `.sirah` | `gawe "sapa.sirah" minangka s` |
+
+### Kesalahan
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Try | `coba` | `coba { ... }` |
+| Catch | `tangkep` | `tangkep e { ... }` |
+| Finally | `akhir` | `akhir { ... }` |
+| Lempar error | `ambyar` | `ambyar("rusak")` |
+| Error fatal | `mumet` | `mumet("mandheg")` |
+
+### Memori lan pointer
+
+| Konsep | Ambalang | Conto |
+| --- | --- | --- |
+| Pinjam biasa | `pinjam` | `muwani p = pinjam x` |
+| Pinjam mutable | `pinjam muwani` | `muwani p = pinjam muwani x` |
+| Alamat mentah | `alamat` | `alamat x` |
+| Dereferensi | `referensi` | `referensi p` |
+| Tulis liwat pointer | `tulis` | `tulis(p, 20)` |
+| Alokasi mentah | `alokasi` | `alokasi(16)` |
+| Bebas memori | `bebas` | `bebas(p)` |
+| Blok pointer mentah | `baku` | `baku { ... }` |
+
+### Operator
+
+| Konsep | Operator | Catatan |
+| --- | --- | --- |
+| Aritmetika | `+ - * / % **` | angka; `/` integer memotong |
+| Gabung teks | `+` | yen salah siji teks |
+| Gabung larik | `+` | larik + larik |
+| Perbandingan | `== != < <= > >=` | angka utawa teks |
+| Logika | `&& \|\| !` | butuh `logika` |
+| Bitwise | `& \| ^ << >> ~` | integer |
+| Keanggotaan | `ing` | larik, teks, objek |
+| Range | `..` `..=` | dadi nilai larik |
+| Pipe | `\|>` | nilai dilebokake minangka argumen kapisan |
+| Cast | `as` | `"42" as angka` |
+| Tipe saka | `opo` | `opo 42` → `"angka"` |
+| Assignment | `=` `+=` `-=` `*=` `/=` `%=` | target bisa di-assign |
+
+### Daftar cepat konsep → tembung
+
+| Basa Inggris / Indonesia | Ambalang |
+| --- | --- |
+| variable | `muwani` |
+| constant | `saklek` |
+| function | `gawe` |
+| lambda | `gawe (...)` |
+| class | `golongan` |
+| enum | `pilihan` |
+| type alias | `tipe` |
+| if / else if / else | `nek` / `lekora` / `nekora` |
+| while | `muter` |
+| do-until | `nganti` |
+| for each | `coli` |
+| in | `ing` |
+| break / continue | `mandek` / `skip` |
+| return | `balek` |
+| match / case | `cocok` / `nalika` |
+| try / catch / finally | `coba` / `tangkep` / `akhir` |
+| throw / fatal | `ambyar` / `mumet` |
+| import / export / package | `gawe` / `ekspor` / `paket` |
+| as / alias | `as` / `minangka` |
+| async / await | `barengan` / `enteni` |
+| new / this / super | `anyar` / `iki` / `turunan` |
+| borrow / mutable borrow | `pinjam` / `pinjam muwani` |
+| raw block | `baku` |
+| exit | `wis` |
+
 ## Syntax Reference
 
 This section lists the Ambalang syntax element by element. Keywords are
