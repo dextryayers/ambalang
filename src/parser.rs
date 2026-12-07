@@ -692,6 +692,37 @@ impl Parser {
                         span: start,
                     });
                 }
+                "nganggo" => {
+                    self.advance();
+                    let (name, _) = self.raw_ident("jeneng variabel nganggo")?;
+                    self.expect(&TokKind::Assign, "'='")?;
+                    let init = self.parse_expr()?;
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    let decl = Stmt {
+                        kind: StmtKind::VarDecl {
+                            mutable: false,
+                            name: name.clone(),
+                            type_ann: None,
+                            init: Some(init),
+                        },
+                        span: start,
+                    };
+                    let enter = method_call_stmt(&name, "mlebu", start);
+                    let exit = method_call_stmt(&name, "metu", start);
+                    let try_stmt = Stmt {
+                        kind: StmtKind::Try {
+                            body,
+                            catch: None,
+                            finally: Some(vec![exit]),
+                        },
+                        span: start,
+                    };
+                    return Ok(Stmt {
+                        kind: StmtKind::Block(vec![decl, enter, try_stmt]),
+                        span: start,
+                    });
+                }
                 "cocok" => return self.parse_match(),
                 "gas" => {
                     self.advance();
@@ -1585,7 +1616,37 @@ impl Parser {
                 let mut items = Vec::new();
                 if !self.eat(&TokKind::RBracket) {
                     loop {
-                        items.push(self.parse_expr()?);
+                        let item = self.parse_expr()?;
+                        if items.is_empty() && self.check_word("coli") {
+                            self.advance();
+                            let (a, _) = self.raw_ident("jeneng variabel komprehensi")?;
+                            let (key, value) = if self.eat(&TokKind::Comma) {
+                                let (b, _) = self.raw_ident("jeneng variabel komprehensi")?;
+                                (Some(a), b)
+                            } else {
+                                (None, a)
+                            };
+                            self.expect_word("ing")?;
+                            let iterable = self.parse_expr()?;
+                            let guard = if self.check_word("nek") {
+                                self.advance();
+                                Some(Box::new(self.parse_expr()?))
+                            } else {
+                                None
+                            };
+                            self.expect(&TokKind::RBracket, "']'")?;
+                            return Ok(Expr {
+                                kind: ExprKind::ListComp {
+                                    element: Box::new(item),
+                                    key,
+                                    value,
+                                    iterable: Box::new(iterable),
+                                    guard,
+                                },
+                                span,
+                            });
+                        }
+                        items.push(item);
                         if self.eat(&TokKind::Comma) {
                             if self.eat(&TokKind::RBracket) {
                                 break;
@@ -1714,19 +1775,56 @@ impl Parser {
         let mut entries = Vec::new();
         if !self.eat(&TokKind::RBrace) {
             loop {
-                let key = match self.peek_kind().clone() {
+                let (key, key_is_text) = match self.peek_kind().clone() {
                     TokKind::Text(s) => {
                         self.advance();
-                        s
+                        (s, true)
                     }
                     TokKind::Ident(s) => {
                         self.advance();
-                        s
+                        (s, false)
                     }
                     _ => return Err(self.err_here("kunci objek kudu teks utawa jeneng")),
                 };
                 self.expect(&TokKind::Colon, "':'")?;
                 let value = self.parse_expr()?;
+                if entries.is_empty() && self.check_word("coli") {
+                    self.advance();
+                    let (key_var, _) = self.raw_ident("jeneng variabel komprehensi")?;
+                    self.expect(&TokKind::Comma, "','")?;
+                    let (value_var, _) = self.raw_ident("jeneng variabel komprehensi")?;
+                    self.expect_word("ing")?;
+                    let iterable = self.parse_expr()?;
+                    let guard = if self.check_word("nek") {
+                        self.advance();
+                        Some(Box::new(self.parse_expr()?))
+                    } else {
+                        None
+                    };
+                    self.expect(&TokKind::RBrace, "'}'")?;
+                    let key_expr = if key_is_text {
+                        Expr {
+                            kind: ExprKind::Text(key),
+                            span,
+                        }
+                    } else {
+                        Expr {
+                            kind: ExprKind::Ident(key),
+                            span,
+                        }
+                    };
+                    return Ok(Expr {
+                        kind: ExprKind::ObjectComp {
+                            key: Box::new(key_expr),
+                            value: Box::new(value),
+                            key_var,
+                            value_var,
+                            iterable: Box::new(iterable),
+                            guard,
+                        },
+                        span,
+                    });
+                }
                 entries.push((key, value));
                 if self.eat(&TokKind::Comma) {
                     if self.eat(&TokKind::RBrace) {
@@ -1786,3 +1884,30 @@ impl Parser {
 }
 
 
+
+/// Statement panggilan metode tanpa argumen: `x.nama()`.
+fn method_call_stmt(name: &str, method: &str, span: Span) -> Stmt {
+    let object = Expr {
+        kind: ExprKind::Ident(name.to_string()),
+        span,
+    };
+    let field = Expr {
+        kind: ExprKind::Field {
+            object: Box::new(object),
+            field: method.to_string(),
+        },
+        span,
+    };
+    let call = Expr {
+        kind: ExprKind::Call {
+            callee: Box::new(field),
+            args: Vec::new(),
+            named: Vec::new(),
+        },
+        span,
+    };
+    Stmt {
+        kind: StmtKind::Expr(call),
+        span,
+    }
+}

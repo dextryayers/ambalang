@@ -1449,6 +1449,23 @@ impl<'a> Checker<'a> {
         None
     }
 
+    fn iter_pair_ty(&mut self, iterable: &Expr) -> Result<(Ty, Ty)> {
+        let it = self.check_expr(iterable)?;
+        match &it {
+            Ty::Larik(t) => Ok((Ty::Angka, (**t).clone())),
+            Ty::Teks => Ok((Ty::Angka, Ty::Teks)),
+            Ty::Objek => Ok((Ty::Teks, Ty::Unknown)),
+            Ty::Unknown => Ok((Ty::Unknown, Ty::Unknown)),
+            other => Err(self.err(
+                iterable.span,
+                format!(
+                    "coli butuh larik, teks, utawa objek, dudu {}",
+                    other.name(self.program)
+                ),
+            )),
+        }
+    }
+
     fn check_expr(&mut self, expr: &Expr) -> Result<Ty> {
         match &expr.kind {
             ExprKind::Null => Ok(Ty::Null),
@@ -1485,6 +1502,96 @@ impl<'a> Checker<'a> {
                         return Err(self.err(value.span, "referensi ora kena disimpen ing objek"));
                     }
                 }
+                Ok(Ty::Objek)
+            }
+            ExprKind::ListComp {
+                element,
+                key,
+                value,
+                iterable,
+                guard,
+            } => {
+                let (key_ty, value_ty) = self.iter_pair_ty(iterable)?;
+                self.push_scope();
+                let mut result = Ok(());
+                if let Some(k) = key {
+                    result = self.declare(k, key_ty, false, expr.span);
+                }
+                if result.is_ok() {
+                    result = self.declare(value, value_ty, false, expr.span);
+                }
+                if result.is_ok() {
+                    if let Some(g) = guard {
+                        match self.check_expr(g) {
+                            Ok(t) if matches!(t, Ty::Logika | Ty::Unknown) => {}
+                            Ok(t) => {
+                                result = Err(self.err(
+                                    g.span,
+                                    format!("guard komprehensi kudu logika, dudu {}", t.name(self.program)),
+                                ))
+                            }
+                            Err(e) => result = Err(e),
+                        }
+                    }
+                }
+                let mut elem_ty = Ty::Unknown;
+                if result.is_ok() {
+                    match self.check_expr(element) {
+                        Ok(t) => elem_ty = t,
+                        Err(e) => result = Err(e),
+                    }
+                }
+                self.pop_scope();
+                result?;
+                Ok(Ty::Larik(Box::new(elem_ty)))
+            }
+            ExprKind::ObjectComp {
+                key,
+                value,
+                key_var,
+                value_var,
+                iterable,
+                guard,
+            } => {
+                let (key_ty, value_ty) = self.iter_pair_ty(iterable)?;
+                self.push_scope();
+                let mut result = self.declare(key_var, key_ty, false, expr.span);
+                if result.is_ok() {
+                    result = self.declare(value_var, value_ty, false, expr.span);
+                }
+                if result.is_ok() {
+                    if let Some(g) = guard {
+                        match self.check_expr(g) {
+                            Ok(t) if matches!(t, Ty::Logika | Ty::Unknown) => {}
+                            Ok(t) => {
+                                result = Err(self.err(
+                                    g.span,
+                                    format!("guard komprehensi kudu logika, dudu {}", t.name(self.program)),
+                                ))
+                            }
+                            Err(e) => result = Err(e),
+                        }
+                    }
+                }
+                if result.is_ok() {
+                    match self.check_expr(key) {
+                        Ok(Ty::Teks) | Ok(Ty::Unknown) => {}
+                        Ok(t) => {
+                            result = Err(self.err(
+                                key.span,
+                                format!("kunci komprehensi kudu teks, dudu {}", t.name(self.program)),
+                            ))
+                        }
+                        Err(e) => result = Err(e),
+                    }
+                }
+                if result.is_ok() {
+                    if let Err(e) = self.check_expr(value) {
+                        result = Err(e);
+                    }
+                }
+                self.pop_scope();
+                result?;
                 Ok(Ty::Objek)
             }
             ExprKind::Unary { op, expr } => {

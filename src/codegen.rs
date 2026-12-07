@@ -877,6 +877,14 @@ impl<'g, 'p> FnGen<'g, 'p> {
         self.g.next_temp()
     }
 
+    /// Scope sementara kanggo variabel internal komprehensi.
+    fn comp_scope(&mut self, f: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
+        self.scopes.push(HashMap::new());
+        let result = f(self);
+        self.scopes.pop();
+        result
+    }
+
     fn temp_value(&mut self, expr: &str) -> String {
         let t = self.temp();
         self.line(format!("AmbaValue {} = {};", t, expr));
@@ -1719,6 +1727,70 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 } else {
                     Ok("self".to_string())
                 }
+            }
+            ExprKind::ListComp {
+                element,
+                key,
+                value,
+                iterable,
+                guard,
+            } => {
+                let acc = self.temp();
+                let hidden = format!("__comp_{}", acc);
+                let mark = self.buf.len();
+                self.comp_scope(|this| {
+                    this.line(format!("AmbaValue {} = amba_new_array();", acc));
+                    this.declare_existing(&hidden, acc.clone(), true, None, span)?;
+                    let body = guard_stmt(guard, dorong_stmt(&hidden, element, span), span);
+                    this.for_each(key.as_deref(), value, iterable, &[body], span)
+                })?;
+                let captured = self.buf.split_off(mark);
+                Ok(format!("({{ {} {}; }})", captured, acc))
+            }
+            ExprKind::ObjectComp {
+                key,
+                value,
+                key_var,
+                value_var,
+                iterable,
+                guard,
+            } => {
+                let acc = self.temp();
+                let hidden = format!("__comp_obj_{}", acc);
+                let mark = self.buf.len();
+                self.comp_scope(|this| {
+                    this.line(format!("AmbaValue {} = amba_new_object();", acc));
+                    this.declare_existing(&hidden, acc.clone(), true, None, span)?;
+                    let obj = Expr {
+                        kind: ExprKind::Ident(hidden.clone()),
+                        span,
+                    };
+                    let target = Expr {
+                        kind: ExprKind::Index {
+                            object: Box::new(obj),
+                            index: key.clone(),
+                        },
+                        span,
+                    };
+                    let assign = Expr {
+                        kind: ExprKind::Assign {
+                            op: AssignOp::Assign,
+                            target: Box::new(target),
+                            value: value.clone(),
+                        },
+                        span,
+                    };
+                    let body = guard_stmt(guard, expr_stmt(assign, span), span);
+                    this.for_each(
+                        Some(key_var.as_str()),
+                        value_var.as_str(),
+                        iterable,
+                        &[body],
+                        span,
+                    )
+                })?;
+                let captured = self.buf.split_off(mark);
+                Ok(format!("({{ {} {}; }})", captured, acc))
             }
             ExprKind::Array(items) => {
                 let arr = self.temp_value("amba_new_array()");
@@ -2703,4 +2775,47 @@ fn c_bytes_literal(bytes: &[u8]) -> String {
     }
     out.push('"');
     out
+}
+
+fn expr_stmt(e: Expr, span: Span) -> Stmt {
+    Stmt {
+        kind: StmtKind::Expr(e),
+        span,
+    }
+}
+
+fn dorong_stmt(target: &str, value: &Expr, span: Span) -> Stmt {
+    let callee = Expr {
+        kind: ExprKind::Ident("dorong".to_string()),
+        span,
+    };
+    let target = Expr {
+        kind: ExprKind::Ident(target.to_string()),
+        span,
+    };
+    expr_stmt(
+        Expr {
+            kind: ExprKind::Call {
+                callee: Box::new(callee),
+                args: vec![target, value.clone()],
+                named: Vec::new(),
+            },
+            span,
+        },
+        span,
+    )
+}
+
+fn guard_stmt(guard: &Option<Box<Expr>>, body: Stmt, span: Span) -> Stmt {
+    match guard {
+        Some(g) => Stmt {
+            kind: StmtKind::If {
+                cond: (**g).clone(),
+                then_branch: vec![body],
+                else_branch: None,
+            },
+            span,
+        },
+        None => body,
+    }
 }

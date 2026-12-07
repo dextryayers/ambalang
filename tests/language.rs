@@ -81,6 +81,54 @@ fn ternary_condition_must_be_boolean() {
 }
 
 #[test]
+fn comprehension_builds_arrays_and_objects() {
+    let out = ok(
+        r#"muwani xs = [1, 2, 3, 4, 5];
+omong(gabung([x * 2 coli x ing xs], ","));
+omong(gabung([x coli x ing xs nek x % 2 == 0], ","));
+muwani o = {a: 1, b: 2};
+omong(gabung([k + "=" + v coli k, v ing o], ","));
+muwani kuadrat = {k: v * v coli k, v ing o};
+omong(kuadrat["b"]);
+"#,
+    );
+    assert_eq!(out, "2,4,6,8,10\n2,4\na=1,b=2\n4\n");
+}
+
+#[test]
+fn comprehension_guard_must_be_boolean() {
+    let err = fail("muwani xs = [1 coli x ing [1] nek 1];");
+    assert!(err.contains("guard komprehensi kudu logika"), "{err}");
+}
+
+#[test]
+fn with_statement_enters_and_exits_scope() {
+    let out = ok(
+        r#"golongan Sumber {
+    umum muwani jeneng: teks = "";
+    umum gawe anyar(j: teks) { iki.jeneng = j }
+    umum gawe mlebu() { omong("buka " + iki.jeneng) }
+    umum gawe metu() { omong("tutup " + iki.jeneng) }
+}
+nganggo s = anyar Sumber("db") {
+    omong("nganggo " + s.jeneng)
+}
+coba {
+    nganggo t = anyar Sumber("file") {
+        ambyar("rusak")
+    }
+} tangkep e {
+    omong("ketangkep: " + e)
+}
+"#,
+    );
+    assert_eq!(
+        out,
+        "buka db\nnganggo db\ntutup db\nbuka file\ntutup file\nketangkep: rusak\n"
+    );
+}
+
+#[test]
 fn inference_locks_variable_type() {
     let err = fail("muwani umur = 20;\numur = \"a\";\n");
     assert!(err.contains("kudu angka"), "{err}");

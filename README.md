@@ -73,7 +73,7 @@ rules, module loader, type checker, and borrow checker.
 | Error handling | `coba` / `tangkep` / `akhir`, `ambyar`, `mumet`, `gas`, `wis` |
 | Concurrency | Promise values backed by pthreads |
 | Platforms | Linux (x86_64, i686, aarch64, armv7), Windows (x86_64, i686, aarch64), macOS (arm64, x86_64) |
-| Tests | 91 automated tests plus cross-compilation and sanitizer audits |
+| Tests | 98 automated tests plus cross-compilation and sanitizer audits |
 | License | MIT |
 
 ## What Changed in 0.1.27
@@ -108,6 +108,18 @@ the same language surface while making the implementation much more mature.
 - The recursive-descent parser has a nesting limit of 512, producing a clean
   diagnostic instead of a stack overflow.
 
+### Language surface
+
+- **Ternary expression:** `nek kondisi { nilai } nekora { nilai }` works in
+  every expression position. The WGSL backend lowers numeric branches to
+  `select`.
+- **Comprehensions:** `[expr coli x ing xs nek guard]` builds arrays and
+  `{k: v coli k, v ing o}` builds objects, following the existing `coli`
+  iteration rules.
+- **`nganggo` (with):** `nganggo x = expr { ... }` calls `x.mlebu()` and
+  guarantees `x.metu()` through `coba`/`akhir`, including when the body throws.
+- Lambda/closure syntax is not part of this release; see **Limitations**.
+
 ### Standard library and tooling
 
 - The standard library grew from 61 to **83 modules**, including `utf8`, `xml`,
@@ -134,7 +146,7 @@ the same language surface while making the implementation much more mature.
 
 ### Verification performed for this release
 
-- `cargo test --release`: **91 tests pass**, zero compiler warnings.
+- `cargo test --release`: **98 tests pass**, zero compiler warnings.
 - AddressSanitizer + UndefinedBehaviorSanitizer: **0 findings** across all
   examples and an async/allocation stress program.
 - ThreadSanitizer: **0 data races** on the async stress program.
@@ -391,7 +403,7 @@ Only words required by the grammar are reserved.
 | --- | --- |
 | Declarations/modules | `muwani` `saklek` `gawe` `golongan` `tipe` `pilihan` `impor` `rodok` `ekspor` `paket` `minangka` `as` `barengan` |
 | Classes | `warisan` `umum` `pribadi` `terlindungi` `anyar` `iki` `turunan` |
-| Control flow | `nek` `lekora` `nekora` `muter` `coli` `ing` `nganti` `mandek` `skip` `balek` `cocok` `nalika` `gas` `wis` |
+| Control flow | `nek` `lekora` `nekora` `muter` `coli` `ing` `nganti` `mandek` `skip` `balek` `cocok` `nalika` `nganggo` `gas` `wis` |
 | Errors | `coba` `tangkep` `akhir` `ambyar` `mumet` |
 | Expressions/memory | `iyo` `ora` `kosong` `opo` `enteni` `janji` `alamat` `referensi` `pinjam` `baku` |
 
@@ -1166,7 +1178,74 @@ parent constructor or method.
 | `as` | value, type | explicit cast |
 | `=` `+=` `-=` `*=` `/=` `%=` | assignable target | assignment |
 
-### 63. Complete example
+### 63. Ternary expression
+
+```amb
+nek kondisi { nilai_yen_bener } nekora { nilai_yen_salah }
+```
+
+```amb
+muwani umur = 20
+omong(nek umur >= 18 { "diwasa" } nekora { "bocah" })
+omong(nek ora { 1 } nekora { 2 })
+```
+
+- Kondisi kudu `logika` (utawa `Unknown`).
+- Cabang loro digabung: tipe padha, numerik digabung, utawa `Unknown`.
+- Bisa disarang: `nek a { 1 } nekora { nek b { 2 } nekora { 3 } }`.
+- Ing WGSL, cabang numerik dadi `select(nilai_salah, nilai_bener, kondisi)`.
+
+### 64. Comprehensions
+
+```amb
+[elemen coli x ing iterable]
+[elemen coli i, x ing iterable nek guard]
+{kunci: nilai coli k, v ing iterable}
+{kunci: nilai coli k, v ing iterable nek guard}
+```
+
+```amb
+muwani xs = [1, 2, 3, 4]
+omong([x * 2 coli x ing xs])            // [2, 4, 6, 8]
+omong([x coli x ing xs nek x % 2 == 0])  // [2, 4]
+omong([i + ":" + x coli i, x ing xs])    // ["0:1", "1:2", ...]
+
+muwani o = {a: 1, b: 2}
+omong({k: v * v coli k, v ing o})       // {a: 1, b: 4}
+```
+
+- `iterable` ngetutake aturan `coli`: larik, teks, objek, utawa range.
+- Siji utawa loro jeneng binding (loro menehi indeks/kunci lan nilai).
+- `guard` kudu `logika`.
+- Ing komprehensi objek, ekspresi kunci sing ditulis sadurunge `:` dianggep jeneng variabel (utawa literal teks).
+- Asil minangka larik/objek anyar; komprehensi dievaluasi sepisan.
+
+### 65. With statement: `nganggo`
+
+```amb
+nganggo jeneng = ekspresi {
+    blok
+}
+```
+
+```amb
+golongan Sumber {
+    umum muwani jeneng: teks = ""
+    umum gawe anyar(j: teks) { iki.jeneng = j }
+    umum gawe mlebu() { omong("buka " + iki.jeneng) }
+    umum gawe metu() { omong("tutup " + iki.jeneng) }
+}
+nganggo s = anyar Sumber("db") {
+    omong("nganggo " + s.jeneng)
+}
+```
+
+`nganggo` didesugar dadi binding immutable, `jeneng.mlebu()`, banjur
+`coba { blok } akhir { jeneng.metu() }`. Kelas kasebut kudu duwe metode
+`mlebu` lan `metu`. `metu` tetep mlaku nalika blok `balek`, `mandek`, utawa
+`ambyar`.
+
+### 66. Complete example
 
 ```amb
 paket conto
@@ -1535,7 +1614,7 @@ index for lookup. The standard-library registry uses binary search.
 ## Quality and Testing
 
 ```sh
-cargo test --release          # 91 tests
+cargo test --release          # 98 tests
 tools/stdlib-check.sh        # every embedded std module
 bench/run.sh                 # runtime benchmarks
 packaging/build-all.sh       # all installers
@@ -1634,6 +1713,7 @@ ambalang/
 | `examples/16_gaya.amb` | `:=`, interpolation, Python-style iteration, tables. |
 | `examples/17_python.amb` | The optional Python bridge. |
 | `examples/18_pustaka_luwih.amb` | Geometry, statistics, heap, LRU, hex, URL, validation, template. |
+| `examples/19_fitur_anyar.amb` | Ternary, list comprehensions, and `nganggo` (with). |
 | `conto/05_scraping.amb` | HTML scraping from a URL or local file, JSON output, `std/net/html.amb`. |
 
 Run all examples:
@@ -1672,7 +1752,8 @@ accepts it.
 
 - Unannotated function parameters are gradual, not fully inferred across all
   call sites.
-- No generics, traits, interfaces, or operator overloading.
+- No generics, traits, interfaces, operator overloading, or lambda/closure
+  syntax.
 - Enum variants are integers at runtime; use `cocok` to render a readable name.
 - No move semantics; heap values live for the process.
 - No GPU runtime, pipeline builder, or shader validator.
@@ -1692,6 +1773,7 @@ accepts it.
 | Next | Grow the standard library toward a broad, documented catalog. |
 | Next | Expand WGSL to arrays, structs, workgroup memory, and validation. |
 | Next | Add an intermediate representation, verifier, and optimization passes. |
+| Next | First-class functions, lambdas, and closures. |
 | Later | Package management, formatting, LSP, and debugging. |
 | Later | Deeper ownership analysis and additional native backends. |
 

@@ -593,6 +593,61 @@ impl<'a> BorrowChecker<'a> {
                 }
                 Ok(())
             }
+            ExprKind::ListComp {
+                element,
+                key,
+                value,
+                iterable,
+                guard,
+            } => {
+                self.check_expr(iterable)?;
+                self.push_scope();
+                let mut result = Ok(());
+                if let Some(k) = key {
+                    result = self.declare(k, false, expr.span);
+                }
+                if result.is_ok() {
+                    result = self.declare(value, false, expr.span);
+                }
+                if result.is_ok() {
+                    if let Some(g) = guard {
+                        result = self.check_expr(g);
+                    }
+                }
+                if result.is_ok() {
+                    result = self.check_expr(element);
+                }
+                self.pop_scope();
+                result
+            }
+            ExprKind::ObjectComp {
+                key,
+                value,
+                key_var,
+                value_var,
+                iterable,
+                guard,
+            } => {
+                self.check_expr(iterable)?;
+                self.push_scope();
+                let mut result = self.declare(key_var, false, expr.span);
+                if result.is_ok() {
+                    result = self.declare(value_var, false, expr.span);
+                }
+                if result.is_ok() {
+                    if let Some(g) = guard {
+                        result = self.check_expr(g);
+                    }
+                }
+                if result.is_ok() {
+                    result = self.check_expr(key);
+                }
+                if result.is_ok() {
+                    result = self.check_expr(value);
+                }
+                self.pop_scope();
+                result
+            }
             ExprKind::Unary { expr, .. } => self.check_expr(expr),
             ExprKind::Binary { left, right, .. } => {
                 self.check_expr(left)?;

@@ -227,6 +227,23 @@ pub enum ExprKind {
     Ident(String),
     Array(Vec<Expr>),
     Object(Vec<(String, Expr)>),
+    /// `[elemen coli x ing iterable nek guard]`
+    ListComp {
+        element: Box<Expr>,
+        key: Option<String>,
+        value: String,
+        iterable: Box<Expr>,
+        guard: Option<Box<Expr>>,
+    },
+    /// `{kunci: nilai coli k, v ing iterable nek guard}`
+    ObjectComp {
+        key: Box<Expr>,
+        value: Box<Expr>,
+        key_var: String,
+        value_var: String,
+        iterable: Box<Expr>,
+        guard: Option<Box<Expr>>,
+    },
     Unary {
         op: UnOp,
         expr: Box<Expr>,

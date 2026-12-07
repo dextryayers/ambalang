@@ -45,6 +45,7 @@ pub fn is_keyword(word: &str) -> bool {
             | "balek"
             | "cocok"
             | "nalika"
+            | "nganggo"
             | "gas"
             | "wis"
             // kesalahan
@@ -190,6 +191,7 @@ pub fn starts_statement(word: &str) -> bool {
             | "ambyar"
             | "mumet"
             | "cocok"
+            | "nganggo"
             | "gas"
             | "wis"
             | "baku"

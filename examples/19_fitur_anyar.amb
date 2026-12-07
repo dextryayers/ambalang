@@ -1,0 +1,15 @@
+// Ternary, comprehension, lan nganggo (with).
+golongan Sumber {
+    umum muwani jeneng: teks = "";
+    umum gawe anyar(j: teks) { iki.jeneng = j }
+    umum gawe mlebu() { omong("buka " + iki.jeneng) }
+    umum gawe metu() { omong("tutup " + iki.jeneng) }
+}
+
+muwani xs = [1, 2, 3, 4, 5];
+omong(gabung([x * x coli x ing xs nek x % 2 == 1], ","));
+omong(nek dawa(xs) > 3 { "akeh" } nekora { "sithik" });
+
+nganggo s = anyar Sumber("conto") {
+    omong("nganggo " + s.jeneng);
+}
