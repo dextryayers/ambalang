@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Ambalang">
+  <rect width="64" height="64" rx="14" fill="#E8F4F7"/>
+  <path d="M24 13c-5 0-7 3-7 8v5c0 3-2 5-5 6 3 1 5 3 5 6v5c0 5 2 8 7 8" fill="none" stroke="#0B6E8A" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40 13c5 0 7 3 7 8v5c0 3 2 5 5 6-3 1-5 3-5 6v5c0 5-2 8-7 8" fill="none" stroke="#0B6E8A" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="32" cy="32" r="4.5" fill="#FF8A3D"/>
+</svg>
