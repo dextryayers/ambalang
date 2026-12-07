@@ -280,3 +280,23 @@ omong("yaml=" + data["jeneng"] + ":" + gabung(data["kutha"], ",") + ":" + data["
         assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
     }
 }
+
+#[test]
+fn sha256_and_hmac_match_known_vectors() {
+    let out = assert_run(
+        r#"gawe "std/crypto/sha256.amb" minangka sha;
+omong("kosong=" + sha.sha256(""));
+omong("abc=" + sha.sha256("abc"));
+omong("rubah=" + sha.sha256("The quick brown fox jumps over the lazy dog"));
+omong("hmac=" + sha.hmac("key", "The quick brown fox jumps over the lazy dog"));
+"#,
+    );
+    for want in [
+        "kosong=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "abc=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "rubah=d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+        "hmac=f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8",
+    ] {
+        assert!(out.contains(want), "ora ketemu '{want}' ing:\n{out}");
+    }
+}
