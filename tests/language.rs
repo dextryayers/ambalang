@@ -63,6 +63,24 @@ fn fail(source: &str) -> String {
 }
 
 #[test]
+fn ternary_expression_chooses_a_branch() {
+    let out = ok(
+        r#"muwani x = 5;
+omong(nek x > 3 { "gedhe" } nekora { "cilik" });
+omong(nek ora { 1 } nekora { 2 });
+omong(1 + nek iyo { 1 } nekora { 0 });
+"#,
+    );
+    assert_eq!(out, "gedhe\n2\n2\n");
+}
+
+#[test]
+fn ternary_condition_must_be_boolean() {
+    let err = fail("omong(nek 1 { 2 } nekora { 3 });");
+    assert!(err.contains("syarat ternary kudu logika"), "{err}");
+}
+
+#[test]
 fn inference_locks_variable_type() {
     let err = fail("muwani umur = 20;\numur = \"a\";\n");
     assert!(err.contains("kudu angka"), "{err}");
@@ -179,6 +197,25 @@ fn wgsl_golden_example_is_current() {
         actual, expected,
         "keluaran WGSL berubah; perbarui examples/12_wgsl.wgsl"
     );
+}
+
+#[test]
+fn wgsl_backend_supports_numeric_ternary() {
+    let path = source_file(
+        "gawe pilih(a: angka, b: angka): angka {\n    balek nek a > b { a } nekora { b };\n}\n",
+    );
+    let out = Command::new(bin())
+        .arg("emit-wgsl")
+        .arg(&path)
+        .output()
+        .expect("emit-wgsl");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let wgsl = String::from_utf8_lossy(&out.stdout);
+    assert!(wgsl.contains("select("), "{wgsl}");
 }
 
 #[test]

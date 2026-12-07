@@ -598,6 +598,15 @@ impl<'a> BorrowChecker<'a> {
                 self.check_expr(left)?;
                 self.check_expr(right)
             }
+            ExprKind::Ternary {
+                cond,
+                then_expr,
+                else_expr,
+            } => {
+                self.check_expr(cond)?;
+                self.check_expr(then_expr)?;
+                self.check_expr(else_expr)
+            }
             ExprKind::Logical { left, right, .. } => {
                 self.check_expr(left)?;
                 self.check_expr(right)

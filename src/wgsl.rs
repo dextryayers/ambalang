@@ -632,6 +632,22 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 }
             }
             ExprKind::Binary { op, left, right } => self.binary(*op, left, right, expr.span),
+            ExprKind::Ternary {
+                cond,
+                then_expr,
+                else_expr,
+            } => {
+                let (c, ct) = self.expr(cond)?;
+                if ct != WT::Bool {
+                    return Err(self.err(cond.span, "syarat ternary WGSL kudu logika"));
+                }
+                let (t, tt) = self.expr(then_expr)?;
+                let (e, et) = self.expr(else_expr)?;
+                if tt != et {
+                    return Err(self.err(expr.span, "cabang ternary WGSL kudu tipe padha"));
+                }
+                Ok((format!("select({}, {}, {})", e, t, c), tt))
+            }
             ExprKind::Logical { op, left, right } => {
                 let (l, lt) = self.expr(left)?;
                 let (r, rt) = self.expr(right)?;
@@ -961,6 +977,15 @@ fn collect_expr(expr: &Expr, out: &mut Vec<String>) {
         ExprKind::Binary { left, right, .. } | ExprKind::Logical { left, right, .. } => {
             collect_expr(left, out);
             collect_expr(right, out);
+        }
+        ExprKind::Ternary {
+            cond,
+            then_expr,
+            else_expr,
+        } => {
+            collect_expr(cond, out);
+            collect_expr(then_expr, out);
+            collect_expr(else_expr, out);
         }
         ExprKind::Assign { target, value, .. } => {
             collect_expr(target, out);

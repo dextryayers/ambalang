@@ -1752,6 +1752,16 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 };
                 Ok(self.temp_value(&call))
             }
+            ExprKind::Ternary {
+                cond,
+                then_expr,
+                else_expr,
+            } => {
+                let c = self.expr(cond)?;
+                let t = self.expr(then_expr)?;
+                let e = self.expr(else_expr)?;
+                Ok(format!("(amba_truthy({}) ? {} : {})", c, t, e))
+            }
             ExprKind::Binary { op, left, right } => {
                 let l = self.expr(left)?;
                 let r = self.expr(right)?;

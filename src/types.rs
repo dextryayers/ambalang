@@ -1524,6 +1524,22 @@ impl<'a> Checker<'a> {
                 let r = self.check_expr(right)?;
                 self.binary_ty(*op, &l, &r, expr.span)
             }
+            ExprKind::Ternary {
+                cond,
+                then_expr,
+                else_expr,
+            } => {
+                let ct = self.check_expr(cond)?;
+                if !matches!(ct, Ty::Logika | Ty::Unknown) {
+                    return Err(self.err(
+                        cond.span,
+                        format!("syarat ternary kudu logika, dudu {}", ct.name(self.program)),
+                    ));
+                }
+                let a = self.check_expr(then_expr)?;
+                let b = self.check_expr(else_expr)?;
+                Ok(join(&a, &b))
+            }
             ExprKind::Logical { op, left, right } => {
                 let l = self.check_expr(left)?;
                 let r = self.check_expr(right)?;

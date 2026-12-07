@@ -8,7 +8,10 @@ ekspor gawe kutip_shell(s: teks): teks {
 }
 
 ekspor gawe jupuk(url: teks): teks {
-    muwani isi = jalankan_output("curl -fsSL --max-time 20 " + kutip_shell(url));
+    muwani isi = jalankan_output(
+        "curl -fsSL --retry 2 --retry-delay 1 --retry-connrefused --max-time 20 "
+        + kutip_shell(url)
+    );
     nek trim(isi) == "" {
         ambyar("HTTP: ora entuk isi saka " + url);
     }

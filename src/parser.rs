@@ -1671,6 +1671,27 @@ impl Parser {
                             })
                         }
                     }
+                    "nek" => {
+                        self.advance();
+                        let cond = self.parse_expr()?;
+                        self.expect(&TokKind::LBrace, "'{'")?;
+                        let then_expr = self.parse_expr()?;
+                        self.expect(&TokKind::RBrace, "'}'")?;
+                        if !self.eat_word("nekora") {
+                            return Err(self.err_here("ekspresi nek butuh 'nekora'"));
+                        }
+                        self.expect(&TokKind::LBrace, "'{'")?;
+                        let else_expr = self.parse_expr()?;
+                        self.expect(&TokKind::RBrace, "'}'")?;
+                        Ok(Expr {
+                            kind: ExprKind::Ternary {
+                                cond: Box::new(cond),
+                                then_expr: Box::new(then_expr),
+                                else_expr: Box::new(else_expr),
+                            },
+                            span,
+                        })
+                    }
                     _ if lang::is_keyword(&word) => Err(Diag::at(
                         span,
                         format!("'{}' ora kena dadi ekspresi ing kene", word),

@@ -236,6 +236,12 @@ pub enum ExprKind {
         left: Box<Expr>,
         right: Box<Expr>,
     },
+    /// `a nek kondisi nekora b`
+    Ternary {
+        cond: Box<Expr>,
+        then_expr: Box<Expr>,
+        else_expr: Box<Expr>,
+    },
     Logical {
         op: LogicalOp,
         left: Box<Expr>,
