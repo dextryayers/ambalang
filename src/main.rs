@@ -11,8 +11,10 @@ mod pustaka;
 mod types;
 mod wgsl;
 
+use std::collections::hash_map::DefaultHasher;
 use std::env;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
@@ -336,8 +338,97 @@ fn compile_with_ui(
     }
 }
 
+/// Direktori cache kompilasi: AMBALANG_CACHE, utawa cache standar OS.
+/// AMBALANG_NO_CACHE mateni cache.
+fn cache_root() -> Option<PathBuf> {
+    if env::var_os("AMBALANG_NO_CACHE").is_some() {
+        return None;
+    }
+    if let Some(dir) = env::var_os("AMBALANG_CACHE") {
+        if !dir.is_empty() {
+            return Some(PathBuf::from(dir));
+        }
+    }
+    if cfg!(windows) {
+        return env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .map(|p| p.join("ambalang").join("cache"));
+    }
+    if cfg!(target_os = "macos") {
+        return env::var_os("HOME")
+            .map(PathBuf::from)
+            .map(|p| p.join("Library").join("Caches").join("ambalang"));
+    }
+    env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
+        .map(|p| p.join("ambalang"))
+}
+
+fn cache_extension() -> &'static str {
+    if cfg!(windows) {
+        "exe"
+    } else {
+        "bin"
+    }
+}
+
+fn cache_key(source: &str, debug: bool) -> u64 {
+    let mut h = DefaultHasher::new();
+    cli::VERSION.hash(&mut h);
+    env::consts::OS.hash(&mut h);
+    env::consts::ARCH.hash(&mut h);
+    c_compiler().hash(&mut h);
+    debug.hash(&mut h);
+    source.hash(&mut h);
+    h.finish()
+}
+
+fn copy_executable(from: &Path, to: &Path) -> std::result::Result<(), String> {
+    fs::copy(from, to).map_err(|e| {
+        format!(
+            "ora bisa nyalin '{}' menyang '{}': {e}",
+            from.display(),
+            to.display()
+        )
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(to, fs::Permissions::from_mode(0o755));
+    }
+    Ok(())
+}
+
+fn simpen_cache(cache: &Path, cached: &Path, output: &Path) {
+    if fs::create_dir_all(cache).is_err() {
+        return;
+    }
+    let mut tmp = cached.to_path_buf();
+    tmp.set_extension(format!("tmp{}", process::id()));
+    if fs::copy(output, &tmp).is_ok() && fs::rename(&tmp, cached).is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+}
+
 fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
+
+    if let Some(cache) = cache_root() {
+        let key = cache_key(&source, debug);
+        let cached = cache.join(format!("{key:016x}.{}", cache_extension()));
+        if cached.is_file() {
+            return copy_executable(&cached, output);
+        }
+        compile_c(&source, output, debug).map_err(|e| format!("{e}\n  sumber  : {}", input.display()))?;
+        simpen_cache(&cache, &cached, output);
+        return Ok(());
+    }
+
+    compile_c(&source, output, debug).map_err(|e| format!("{e}\n  sumber  : {}", input.display()))
+}
+
+fn compile_c(source: &str, output: &Path, debug: bool) -> std::result::Result<(), String> {
     let mut child = cc_command(&[], debug)
         .args(["-x", "c", "-", "-o"])
         .arg(output)
@@ -365,8 +456,7 @@ fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), 
         Ok(())
     } else {
         Err(format!(
-            "kompilasi C gagal kanggo '{}'\n  compiler: {}\n  output  : {}",
-            input.display(),
+            "kompilasi C gagal\n  compiler: {}\n  output  : {}",
             c_compiler(),
             output.display()
         ))
