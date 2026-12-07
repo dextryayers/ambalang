@@ -2426,7 +2426,7 @@ impl<'a> Checker<'a> {
     ) -> Result<Ty> {
         match &callee.kind {
             ExprKind::Ident(name) => {
-                if let Some(info) = self.lookup_local(name) {
+                if let Some(info) = self.var_info_for_name(name) {
                     if let Ty::Fungsi { params, ret } = info.ty {
                         return self.check_fn_call(&params, *ret, args, span);
                     }

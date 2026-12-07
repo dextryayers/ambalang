@@ -88,6 +88,15 @@ struct EnumInfo {
     variants: Vec<(String, i64)>,
 }
 
+struct LambdaInfo {
+    c_name: String,
+    module: usize,
+    params: Vec<Param>,
+    ret_type: Option<String>,
+    body: Vec<Stmt>,
+    span: Span,
+}
+
 struct FuncInfo {
     c_name: String,
     body_name: Option<String>,
@@ -107,6 +116,7 @@ struct Gen<'a> {
     classes: Vec<ClassInfo>,
     enums: Vec<EnumInfo>,
     functions: Vec<FuncInfo>,
+    lambdas: Vec<LambdaInfo>,
     globals: Vec<GlobalInfo>,
     class_by_key: HashMap<ClassKey, usize>,
     enum_by_key: HashMap<EnumKey, usize>,
@@ -132,6 +142,7 @@ impl<'a> Gen<'a> {
             classes: Vec::new(),
             enums: Vec::new(),
             functions: Vec::new(),
+            lambdas: Vec::new(),
             globals: Vec::new(),
             class_by_key: HashMap::new(),
             enum_by_key: HashMap::new(),
@@ -396,6 +407,15 @@ impl<'a> Gen<'a> {
             module_inits.push(self.gen_module_init(mid)?);
         }
 
+        // Lambda bisa nemokake lambda liyane nalika digawe, mula gunakake
+        // indeks sing mriksa dawa saben iterasi.
+        let mut lambda_defs = Vec::new();
+        let mut li = 0;
+        while li < self.lambdas.len() {
+            lambda_defs.push(self.gen_lambda(li)?);
+            li += 1;
+        }
+
         let mut out = String::new();
         out.push_str(RUNTIME);
         out.push_str("\n\n/* ===== prototipe program ===== */\n");
@@ -424,6 +444,12 @@ impl<'a> Gen<'a> {
                     ));
                 }
             }
+        }
+        for lam in &self.lambdas {
+            out.push_str(&format!(
+                "static AmbaValue {}(int argc, AmbaValue *argv);\n",
+                lam.c_name
+            ));
         }
         for global in &self.globals {
             out.push_str(&format!("static AmbaValue {};\n", global.c_name));
@@ -463,6 +489,10 @@ impl<'a> Gen<'a> {
 
         out.push_str("\n/* ===== fungsi ===== */\n");
         for code in func_defs {
+            out.push_str(&code);
+        }
+        out.push_str("\n/* ===== fungsi anonim (lambda) ===== */\n");
+        for code in lambda_defs {
             out.push_str(&code);
         }
 
@@ -780,6 +810,58 @@ impl<'a> Gen<'a> {
             out.push_str("}\n");
         }
         Ok(out)
+    }
+
+    fn gen_lambda(&mut self, id: usize) -> Result<String> {
+        let info = &self.lambdas[id];
+        let module = info.module;
+        let params = info.params.clone();
+        let ret_type = info.ret_type.clone();
+        let body = info.body.clone();
+        let c_name = info.c_name.clone();
+        let span = info.span;
+
+        let has_try = body.iter().any(stmt_has_try);
+        let mut f = FnGen::new(self, module, None, true, has_try);
+        f.indent = 1;
+        if let Some(rt) = &ret_type {
+            f.ret_type = Some(f.type_ref(rt, span)?);
+            f.ret_span = span;
+        }
+        f.line(format!(
+            "amba_check_arity({}, argc, {});",
+            c_string("lambda"),
+            params.len()
+        ));
+        f.scopes.push(HashMap::new());
+        for (i, param) in params.iter().enumerate() {
+            let ty = match &param.type_ann {
+                Some(ann) => Some(f.type_ref(ann, param.span)?),
+                None => None,
+            };
+            let cname = f.g.next_temp();
+            f.line(format!("AmbaValue {} = argv[{}];", cname, i));
+            if let Some(ty) = &ty {
+                f.emit_type_check(
+                    &cname,
+                    ty,
+                    &format!("parameter '{}'", param.name),
+                )?;
+            }
+            f.declare_existing(&param.name, cname, false, ty, param.span)?;
+        }
+        f.stmts(&body)?;
+        if let Some(rt) = f.ret_type.clone() {
+            f.emit_type_check("amba_null()", &rt, "nilai bali lambda")?;
+        }
+        f.line("return amba_null();");
+        f.scopes.pop();
+        let body_code = f.finish();
+
+        Ok(format!(
+            "static AmbaValue {}(int argc, AmbaValue *argv) {{\n{}}}\n",
+            c_name, body_code
+        ))
     }
 }
 
@@ -1991,6 +2073,31 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     }
                 }
             }
+            ExprKind::Lambda {
+                params,
+                ret_type,
+                body,
+            } => {
+                for p in params {
+                    if p.default.is_some() || p.variadic {
+                        return Err(self.err(
+                            p.span,
+                            "lambda durung ndhukung param gawan utawa variadic",
+                        ));
+                    }
+                }
+                let id = self.g.lambdas.len();
+                let c_name = format!("amba_lam{}", id);
+                self.g.lambdas.push(LambdaInfo {
+                    c_name: c_name.clone(),
+                    module: self.module,
+                    params: params.clone(),
+                    ret_type: ret_type.clone(),
+                    body: body.clone(),
+                    span,
+                });
+                Ok(format!("amba_fungsi({}, NULL, 0)", c_name))
+            }
             ExprKind::TypeOf(inner) => {
                 let v = self.expr(inner)?;
                 Ok(self.temp_value(&format!("amba_type_of({})", v)))
@@ -2268,8 +2375,21 @@ impl<'g, 'p> FnGen<'g, 'p> {
     fn call(&mut self, callee: &Expr, args: &[Expr], span: Span) -> Result<String> {
         match &callee.kind {
             ExprKind::Ident(name) => {
-                if self.lookup_local(name).is_some() {
-                    return Err(self.err(span, format!("'{}' dudu fungsi", name)));
+                if let Some(value) = self.lookup_value(name, span)? {
+                    let c_name = match value {
+                        ValueRef::Local(v) => v.c_name,
+                        ValueRef::Global(g) => g.c_name,
+                    };
+                    let mut argv = Vec::new();
+                    for arg in args {
+                        argv.push(self.expr(arg)?);
+                    }
+                    let argc = argv.len();
+                    let arr = self.args_array(&argv);
+                    return Ok(self.temp_value(&format!(
+                        "amba_panggil_fungsi({}, {}, {})",
+                        c_name, argc, arr
+                    )));
                 }
                 let sym = self
                     .g
@@ -2325,7 +2445,19 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     self.caller_expr()
                 )))
             }
-            _ => Err(self.err(span, "ekspresi iki ora bisa dipanggil")),
+            _ => {
+                let f = self.expr(callee)?;
+                let mut argv = Vec::new();
+                for arg in args {
+                    argv.push(self.expr(arg)?);
+                }
+                let argc = argv.len();
+                let arr = self.args_array(&argv);
+                Ok(self.temp_value(&format!(
+                    "amba_panggil_fungsi({}, {}, {})",
+                    f, argc, arr
+                )))
+            }
         }
     }
 
