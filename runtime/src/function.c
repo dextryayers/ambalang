@@ -54,7 +54,7 @@ static AmbaValue amba_panggil_fungsi(AmbaValue fn, int argc, AmbaValue *argv) {
     return hasil;
 }
 
-static AmbaValue amba_env_jupuk(int index) {
+static AmbaValue amba_capture_jupuk(int index) {
     if (index < 0 || index >= amba_env_len) {
         amba_throw_text("indeks env fungsi ora valid: %d", index);
     }
