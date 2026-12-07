@@ -3,7 +3,7 @@
   "displayName": "Ambalang",
   "description": "Syntax highlighting and editor configuration for the Ambalang programming language",
   "version": "0.1.0",
-  "publisher": "ambalang",
+  "publisher": "HanifAbdur",
   "license": "MIT",
   "keywords": [
     "ambalang",
@@ -45,5 +45,13 @@
       }
     ]
   },
-  "icon": "./icons/icon.png"
+  "icon": "./icons/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dextryayers/ambalang.git"
+  },
+  "homepage": "https://github.com/dextryayers/ambalang",
+  "bugs": {
+    "url": "https://github.com/dextryayers/ambalang/issues"
+  }
 }
