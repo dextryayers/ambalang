@@ -119,6 +119,24 @@ dmg2img dist/ambalang-0.1.27-macos-arm64.dmg /tmp/ambalang.img
 sudo mount -o loop /tmp/ambalang.img /mnt
 ```
 
+## Windows: lokasi instalasi lan temp
+
+- Installer NSIS lan Inno Setup duwe kaca direktori: pilih drive liyane saka
+  `C:` yen perlu. MSI nampa lokasi liwat properti umum:
+
+  ```bat
+  msiexec /i ambalang-0.1.27-windows-x86_64.msi INSTALLFOLDER="D:\Ambalang"
+  ```
+
+- Kabeh installer nyimpen entri `PATH` kanggo kabeh pangguna (HKLM / system),
+  dudu mung pangguna sing lagi mlebu.
+- Compiler nggunakake direktori temp sistem, sing ing Windows asring `C:`.
+  Setel `AMBALANG_TMPDIR=D:\tmp\ambalang` yen `C:` kebak utawa ora bisa
+  ditulisi. `ambalang doctor` nuduhake lokasi temp lan status bisa ditulisi.
+- `ambalang run`/`build` butuh compiler C ing Windows: MinGW-w64 (`gcc`) utawa
+  `clang`. Yen gagal, `ambalang doctor` nuduhake compiler sing digoleki; pasang
+  MinGW-w64 utawa setel `CC`.
+
 ## Catatan
 
 - Installer ora ditandatangani. Distribusi umum ing Windows/macOS butuh code

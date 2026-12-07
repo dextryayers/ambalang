@@ -21,6 +21,9 @@
              Description="Compiler basa Jawa kanthi backend C lan WGSL"/>
     <MajorUpgrade DowngradeErrorMessage="Versi Ambalang sing luwih anyar wis kapasang."/>
     <MediaTemplate EmbedCab="yes"/>
+    <!-- Kanggo kabeh pangguna. Lokasi bisa diganti nalika instalasi:
+         msiexec /i ambalang.msi INSTALLFOLDER="D:\Ambalang" -->
+    <Property Id="ALLUSERS" Value="1"/>
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="$(var.ProgramFilesFolder)">

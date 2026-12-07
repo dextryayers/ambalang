@@ -22,6 +22,10 @@ AppVersion={#AppVersion}
 AppPublisher=Ambalang Developers
 DefaultDirName={autopf}\Ambalang
 DefaultGroupName=Ambalang
+; Kabeh pangguna, lan direktori bisa diganti (uga menyang drive liyane).
+PrivilegesRequired=admin
+DisableDirPage=no
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=ambalang-{#AppVersion}-windows-{#ArchSuffix}-setup

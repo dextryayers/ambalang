@@ -32,6 +32,7 @@ Unicode true
 SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Choose the Ambalang install location. You can select a drive other than C:."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES

@@ -73,7 +73,7 @@ rules, module loader, type checker, and borrow checker.
 | Error handling | `coba` / `tangkep` / `akhir`, `ambyar`, `mumet`, `gas`, `wis` |
 | Concurrency | Promise values backed by pthreads |
 | Platforms | Linux (x86_64, i686, aarch64, armv7), Windows (x86_64, i686, aarch64), macOS (arm64, x86_64) |
-| Tests | 98 automated tests plus cross-compilation and sanitizer audits |
+| Tests | 99 automated tests plus cross-compilation and sanitizer audits |
 | License | MIT |
 
 ## What Changed in 0.1.27
@@ -146,7 +146,7 @@ the same language surface while making the implementation much more mature.
 
 ### Verification performed for this release
 
-- `cargo test --release`: **98 tests pass**, zero compiler warnings.
+- `cargo test --release`: **99 tests pass**, zero compiler warnings.
 - AddressSanitizer + UndefinedBehaviorSanitizer: **0 findings** across all
   examples and an async/allocation stress program.
 - ThreadSanitizer: **0 data races** on the async stress program.
@@ -1614,7 +1614,7 @@ index for lookup. The standard-library registry uses binary search.
 ## Quality and Testing
 
 ```sh
-cargo test --release          # 98 tests
+cargo test --release          # 99 tests
 tools/stdlib-check.sh        # every embedded std module
 bench/run.sh                 # runtime benchmarks
 packaging/build-all.sh       # all installers

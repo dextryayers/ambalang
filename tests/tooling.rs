@@ -328,6 +328,31 @@ fn scraping_example_extracts_title_links_and_text() {
 }
 
 #[test]
+fn temp_directory_can_be_overridden() {
+    let dir = temp_dir("tmpdir");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let out = cli()
+        .env("AMBALANG_TMPDIR", &dir)
+        .arg("run")
+        .arg(root().join("examples/01_halo.amb"))
+        .output()
+        .expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "Halo, ambalang!\n");
+    let sisa: Vec<String> = std::fs::read_dir(&dir)
+        .expect("baca temp")
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    assert!(sisa.is_empty(), "sisa berkas: {sisa:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn test_runner_reports_pass_and_fail() {
     let dir = temp_dir("runner");
     std::fs::create_dir_all(&dir).expect("mkdir");

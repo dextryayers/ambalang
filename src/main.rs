@@ -177,10 +177,21 @@ fn cmd_run(
 ) -> std::result::Result<(), String> {
     let output = temp_path("exe");
     compile_with_ui(ui, input, &output, debug)?;
+    if !output.exists() {
+        return Err(format!(
+            "binary asil ora ditemokake sawise kompilasi: {}",
+            output.display()
+        ));
+    }
     let status = Command::new(&output)
         .args(program_args)
         .status()
-        .map_err(|e| format!("ora bisa nglakokake '{}': {e}", output.display()))?;
+        .map_err(|e| {
+            format!(
+                "ora bisa nglakokake '{}': {e}\n  tip: priksa DLL runtime, antivirus, lan izin berkas",
+                output.display()
+            )
+        })?;
     let _ = fs::remove_file(&output);
     if status.success() {
         Ok(())
@@ -235,7 +246,12 @@ fn check(input: &Path) -> std::result::Result<(), String> {
                 .write_all(source.as_bytes())?;
             child.wait()
         })
-        .map_err(|e| format!("ora bisa nglakokake compiler C: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "ora bisa nglakokake compiler C '{}': {e}\n  tip: pasang MinGW-w64 (gcc) utawa setel CC",
+                c_compiler()
+            )
+        })?;
     if status.success() {
         Ok(())
     } else {
@@ -330,7 +346,12 @@ fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), 
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()
-        .map_err(|e| format!("ora bisa nglakokake compiler C: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "ora bisa nglakokake compiler C '{}': {e}\n  tip: pasang MinGW-w64 (gcc) utawa setel CC",
+                c_compiler()
+            )
+        })?;
     child
         .stdin
         .take()
@@ -343,7 +364,12 @@ fn compile(input: &Path, output: &Path, debug: bool) -> std::result::Result<(), 
     if status.success() {
         Ok(())
     } else {
-        Err(format!("kompilasi C gagal kanggo '{}'", input.display()))
+        Err(format!(
+            "kompilasi C gagal kanggo '{}'\n  compiler: {}\n  output  : {}",
+            input.display(),
+            c_compiler(),
+            output.display()
+        ))
     }
 }
 
@@ -696,9 +722,28 @@ fn cmd_doctor() -> std::result::Result<(), String> {
         }
     };
     println!("  python     : {}", python_status());
+    let tmp = temp_root();
+    let _ = fs::create_dir_all(&tmp);
+    let probe = tmp.join(format!("ambalang-doctor-{}", process::id()));
+    let tmp_ok = fs::write(&probe, b"x").is_ok();
+    let _ = fs::remove_file(&probe);
+    if tmp_ok {
+        println!("  temp       : {} (bisa ditulisi)", tmp.display());
+    } else {
+        println!(
+            "  temp       : {} (ORA bisa ditulisi; setel AMBALANG_TMPDIR)",
+            tmp.display()
+        );
+    }
     println!("  std        : {} modul ditanam", pustaka::MODULES.len());
     if let Ok(path) = env::current_exe() {
         println!("  executable : {}", path.display());
+    }
+    if !tmp_ok {
+        return Err(format!(
+            "direktori sauntara '{}' ora bisa ditulisi; setel AMBALANG_TMPDIR",
+            tmp.display()
+        ));
     }
     if cc_ok {
         Ok(())
@@ -803,10 +848,22 @@ fn cmd_emit_ast(input: &Path) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// Direktori sauntara: AMBALANG_TMPDIR yen disetel, utawa temp sistem.
+/// Windows asring ngenggonake temp ing drive C:, mula variabel iki migunani
+/// nalika drive kasebut kebak utawa ora bisa ditulisi.
+fn temp_root() -> PathBuf {
+    env::var_os("AMBALANG_TMPDIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir)
+}
+
 fn temp_path(extension: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    env::temp_dir().join(format!("ambalang-{}-{}.{}", process::id(), nanos, extension))
+    let dir = temp_root();
+    let _ = fs::create_dir_all(&dir);
+    dir.join(format!("ambalang-{}-{}.{}", process::id(), nanos, extension))
 }
