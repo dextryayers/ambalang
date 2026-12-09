@@ -51,18 +51,119 @@ Name: "{group}\Uninstall Ambalang"; Filename: "{uninstallexe}"
 [Run]
 Filename: "{app}\ambalang.exe"; Parameters: "help"; Description: "Tampilake pandhuan ambalang"; Flags: nowait postinstall skipifsilent
 
-[Registry]
-Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NeedsAddPath('{app}'); Flags: preservestringtype
-
 [Code]
-function NeedsAddPath(Param: string): boolean;
+const
+  SystemEnvironmentKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+  PathValueName = 'Path';
+
+function NormalizePathEntry(Entry: string): string;
 var
-  OrigPath: string;
+  EntryLength: Integer;
 begin
-  if not RegQueryStringValue(HKA, 'Environment', 'Path', OrigPath) then
+  Result := Entry;
+  EntryLength := Length(Result);
+  if EntryLength > 3 then
   begin
-    Result := True;
+    if (Result[EntryLength] = '\') or (Result[EntryLength] = '/') then
+    begin
+      Delete(Result, EntryLength, 1);
+    end;
+  end;
+end;
+
+function RemovePathEntry(PathList, EntryToRemove: string): string;
+var
+  Rest, Token, NormalizedEntry: string;
+  SemicolonPos: Integer;
+  OutputHasEntries, Done: Boolean;
+begin
+  Result := '';
+  Rest := PathList;
+  OutputHasEntries := False;
+  Done := False;
+  NormalizedEntry := NormalizePathEntry(EntryToRemove);
+
+  while not Done do
+  begin
+    SemicolonPos := Pos(';', Rest);
+    if SemicolonPos = 0 then
+    begin
+      Token := Rest;
+      Rest := '';
+      Done := True;
+    end
+    else
+    begin
+      Token := Copy(Rest, 1, SemicolonPos - 1);
+      Rest := Copy(Rest, SemicolonPos + 1, MaxInt);
+    end;
+
+    if CompareText(NormalizePathEntry(Token), NormalizedEntry) <> 0 then
+    begin
+      if OutputHasEntries then
+      begin
+        Result := Result + ';';
+      end;
+      Result := Result + Token;
+      OutputHasEntries := True;
+    end;
+  end;
+end;
+
+procedure UpdateSystemPath;
+var
+  EntryToAdd, PathList, FilteredList, NewPath: string;
+begin
+  EntryToAdd := ExpandConstant('{app}');
+  if not RegQueryStringValue(HKLM, SystemEnvironmentKey, PathValueName, PathList) then
+  begin
+    PathList := '';
+  end;
+
+  FilteredList := RemovePathEntry(PathList, EntryToAdd);
+  if FilteredList = PathList then
+  begin
+    if PathList = '' then
+    begin
+      NewPath := EntryToAdd;
+    end
+    else
+    begin
+      NewPath := PathList + ';' + EntryToAdd;
+    end;
+    RegWriteExpandStringValue(HKLM, SystemEnvironmentKey, PathValueName, NewPath);
+  end;
+end;
+
+procedure RemoveSystemPath;
+var
+  EntryToRemove, PathList, FilteredList: string;
+begin
+  EntryToRemove := ExpandConstant('{app}');
+  if not RegQueryStringValue(HKLM, SystemEnvironmentKey, PathValueName, PathList) then
+  begin
     exit;
   end;
-  Result := Pos(';' + Param + ';', ';' + OrigPath + ';') = 0;
+
+  FilteredList := RemovePathEntry(PathList, EntryToRemove);
+  if FilteredList <> PathList then
+  begin
+    RegWriteExpandStringValue(HKLM, SystemEnvironmentKey, PathValueName, FilteredList);
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then
+  begin
+    UpdateSystemPath;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    RemoveSystemPath;
+  end;
 end;

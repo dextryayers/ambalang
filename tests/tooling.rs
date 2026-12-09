@@ -660,6 +660,12 @@ fn windows_installer_path_is_appended_without_clobbering_or_data_loss() {
     let inno = read("packaging/windows/ambalang.iss");
     assert!(!inno.contains("Type: filesandordirs; Name: \"{app}\""));
     assert!(!inno.contains("Type: filesandordirs; Name: \"{app}\";"));
+    assert!(inno.contains("SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment"));
+    assert!(inno.contains("RegWriteExpandStringValue(HKLM, SystemEnvironmentKey, PathValueName"));
+    assert!(inno.contains("RemovePathEntry(PathList, EntryToAdd)"));
+    assert!(inno.contains("RemovePathEntry(PathList, EntryToRemove)"));
+    assert!(!inno.contains("{olddata};{app}"));
+    assert!(!inno.contains("Pos(';' + Param + ';'"));
 }
 
 #[test]
