@@ -118,9 +118,9 @@ the same language surface while making the implementation much more mature.
   iteration rules.
 - **`nganggo` (with):** `nganggo x = expr { ... }` calls `x.mlebu()` and
   guarantees `x.metu()` through `coba`/`akhir`, including when the body throws.
-- **Lambdas:** `gawe (x: angka): angka { ... }` is an expression with a
-  function type. Values can be stored, passed, returned, and called. Capture of
-  outer locals is not supported yet; see **Limitations**.
+- **Lambdas and closures:** `gawe (x: angka): angka { ... }` is an expression
+  with a function type. Values can be stored, passed, returned, and called.
+  Outer locals are captured **by value** at creation time.
 
 ### Standard library and tooling
 
@@ -1461,8 +1461,13 @@ omong(gabung(a.peta([1, 2, 3], gawe (x: angka): angka { balek x * x }), ","))
 - Parameter and return annotations are optional; unannotated ones are
   `Unknown`.
 - Default and variadic parameters are not supported in lambdas yet.
-- A lambda currently **does not capture outer local variables** (no closure
-  capture). Global variables and functions remain accessible.
+- Outer local variables are captured **by value** when the lambda is created.
+  Reassigning the outer variable later does not change the captured copy, and
+  assignments inside the lambda only change that copy.
+- Arrays and objects are reference values: mutating a captured array/object
+  is visible outside, because the captured value is the same heap pointer.
+- A lambda cannot refer to itself through a captured binding (the binding does
+  not exist yet at creation time).
 - `iki` from an enclosing method is not available inside a lambda.
 
 Lambda types print as `fungsi(param...) -> hasil`, and calling a non-function
@@ -1988,7 +1993,8 @@ accepts it.
 - Unannotated function parameters are gradual, not fully inferred across all
   call sites.
 - No generics, traits, interfaces, or operator overloading.
-- Lambdas exist but do not capture outer locals yet; there are no closures.
+- Closure capture is by value only; there are no shared mutable capture cells,
+  and a lambda cannot capture `iki` or recurse through its own binding.
 - Enum variants are integers at runtime; use `cocok` to render a readable name.
 - No move semantics; heap values live for the process.
 - No GPU runtime, pipeline builder, or shader validator.
@@ -2008,7 +2014,7 @@ accepts it.
 | Next | Grow the standard library toward a broad, documented catalog. |
 | Next | Expand WGSL to arrays, structs, workgroup memory, and validation. |
 | Next | Add an intermediate representation, verifier, and optimization passes. |
-| Next | Closure capture and environment analysis for lambdas. |
+| Next | Shared mutable capture cells and lambda self-reference. |
 | Later | Package management, formatting, LSP, and debugging. |
 | Later | Deeper ownership analysis and additional native backends. |
 

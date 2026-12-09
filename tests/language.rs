@@ -930,9 +930,28 @@ omong((gawe (a: angka, b: angka): angka { balek a + b; })(2, 3));
 }
 
 #[test]
-fn lambda_capture_of_outer_local_is_rejected() {
-    let err = fail(
-        "gawe uji() {\n    muwani x = 1;\n    muwani f = gawe () { balek x; };\n    balek f();\n}\nomong(uji());\n",
+fn lambda_captures_outer_locals_by_value() {
+    let out = ok(
+        r#"gawe uji() {
+    muwani x = 10;
+    muwani f = gawe (y: angka): angka { balek x + y; };
+    x = 20;
+    balek f(5);
+}
+omong(uji());
+
+gawe nested() {
+    muwani a = 1;
+    muwani f = gawe () {
+        muwani b = 2;
+        balek gawe () { balek a + b; };
+    };
+    balek f()();
+}
+omong(nested());
+"#,
     );
-    assert!(err.contains("variabel 'x' ora ditemokake"), "{err}");
+    assert_eq!(out, "15
+3
+");
 }

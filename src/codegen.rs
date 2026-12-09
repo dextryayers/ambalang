@@ -94,6 +94,7 @@ struct LambdaInfo {
     params: Vec<Param>,
     ret_type: Option<String>,
     body: Vec<Stmt>,
+    captures: Vec<(String, bool)>,
     span: Span,
 }
 
@@ -818,6 +819,7 @@ impl<'a> Gen<'a> {
         let params = info.params.clone();
         let ret_type = info.ret_type.clone();
         let body = info.body.clone();
+        let captures = info.captures.clone();
         let c_name = info.c_name.clone();
         let span = info.span;
 
@@ -833,6 +835,12 @@ impl<'a> Gen<'a> {
             c_string("lambda"),
             params.len()
         ));
+        f.scopes.push(HashMap::new());
+        for (i, (name, mutable)) in captures.iter().enumerate() {
+            let cname = f.g.next_temp();
+            f.line(format!("AmbaValue {} = amba_capture_jupuk({});", cname, i));
+            f.declare_existing(name, cname, *mutable, None, span)?;
+        }
         f.scopes.push(HashMap::new());
         for (i, param) in params.iter().enumerate() {
             let ty = match &param.type_ann {
@@ -2086,6 +2094,32 @@ impl<'g, 'p> FnGen<'g, 'p> {
                         ));
                     }
                 }
+                // Kabeh variabel lokal sing katon dijupuk kanthi nilai.
+                // HashMap ora urut, mula urutake jeneng supaya output stabil.
+                let mut captures: Vec<(String, String, bool)> = Vec::new();
+                for scope in &self.scopes {
+                    for (name, var) in scope {
+                        if let Some(slot) =
+                            captures.iter_mut().find(|(n, _, _)| n == name)
+                        {
+                            *slot = (name.clone(), var.c_name.clone(), var.mutable);
+                        } else {
+                            captures.push((name.clone(), var.c_name.clone(), var.mutable));
+                        }
+                    }
+                }
+                captures.sort_by(|a, b| a.0.cmp(&b.0));
+                let nilai_env: Vec<String> =
+                    captures.iter().map(|(_, c, _)| c.clone()).collect();
+                let env = if nilai_env.is_empty() {
+                    "NULL".to_string()
+                } else {
+                    format!("(AmbaValue[]){{{}}}", nilai_env.join(", "))
+                };
+                let capture_info: Vec<(String, bool)> =
+                    captures.iter().map(|(n, _, m)| (n.clone(), *m)).collect();
+                let jumlah = capture_info.len();
+
                 let id = self.g.lambdas.len();
                 let c_name = format!("amba_lam{}", id);
                 self.g.lambdas.push(LambdaInfo {
@@ -2094,9 +2128,10 @@ impl<'g, 'p> FnGen<'g, 'p> {
                     params: params.clone(),
                     ret_type: ret_type.clone(),
                     body: body.clone(),
+                    captures: capture_info,
                     span,
                 });
-                Ok(format!("amba_fungsi({}, NULL, 0)", c_name))
+                Ok(format!("amba_fungsi({}, {}, {})", c_name, env, jumlah))
             }
             ExprKind::TypeOf(inner) => {
                 let v = self.expr(inner)?;

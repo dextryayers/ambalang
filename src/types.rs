@@ -1826,7 +1826,7 @@ impl<'a> Checker<'a> {
                     None => Ty::Unknown,
                 };
                 let annotated = ret_type.is_some();
-                let old_scopes = std::mem::replace(&mut self.scopes, vec![Scope::new()]);
+                self.push_scope();
                 let old_self = self.self_class.take();
                 let old_in_fn = self.in_function;
                 let old_ret = std::mem::replace(&mut self.ret_ty, ret_ann.clone());
@@ -1882,7 +1882,7 @@ impl<'a> Checker<'a> {
                         .fold(Ty::Unknown, |acc, t| join(&acc, &t))
                 };
 
-                self.scopes = old_scopes;
+                self.pop_scope();
                 self.self_class = old_self;
                 self.in_function = old_in_fn;
                 self.ret_ty = old_ret;

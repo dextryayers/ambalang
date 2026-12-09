@@ -649,21 +649,37 @@ impl<'a> BorrowChecker<'a> {
                 result
             }
             ExprKind::Lambda { params, body, .. } => {
-                // Lambda tanpa capture: scope njaba didhelikake sajrone awak.
-                let saved = std::mem::take(&mut self.scopes);
+                // Capture by value: saben variabel sing katon disalin menyang
+                // scope anyar, mula tulisan ing lambda ora nyentuh asline.
+                let mut katon: Vec<(String, bool)> = Vec::new();
+                for scope in &self.scopes {
+                    for (name, state) in &scope.vars {
+                        if let Some(slot) = katon.iter_mut().find(|(n, _)| n == name) {
+                            *slot = (name.clone(), state.mutable);
+                        } else {
+                            katon.push((name.clone(), state.mutable));
+                        }
+                    }
+                }
+                katon.sort_by(|a, b| a.0.cmp(&b.0));
                 self.push_scope();
                 let mut result = Ok(());
-                for p in params {
-                    result = self.declare(&p.name, false, p.span);
+                for (name, mutable) in katon {
+                    result = self.declare(&name, mutable, expr.span);
                     if result.is_err() {
                         break;
                     }
+                }
+                for p in params {
+                    if result.is_err() {
+                        break;
+                    }
+                    result = self.declare(&p.name, false, p.span);
                 }
                 if result.is_ok() {
                     result = self.block(body);
                 }
                 self.pop_scope();
-                self.scopes = saved;
                 result
             }
             ExprKind::Unary { expr, .. } => self.check_expr(expr),
