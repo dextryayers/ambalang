@@ -2,7 +2,6 @@
 nama = "mleyot"
 kategori = "usulan"
 jenis = "builtin"
-status = "duplikat"
+status = "proposed"
 fungsi = "nullify nilai"
 conto = "mleyot(x)"
-kanonik = "x = kosong"

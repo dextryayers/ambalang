@@ -46,6 +46,10 @@ struct Meta {
     root_scope: usize,
 }
 
+/// Pilihan badan sing dhuwur-siji: fungsi utawa metode, kanthi referensi
+/// (ora cloning). `usize` pisanan minangka ID modul.
+type BodySel<'a> = (usize, Vec<(String, Span)>, &'a [Stmt]);
+
 pub fn check_program(program: &Program) -> Result<()> {
     let mut checker = BorrowChecker::new(program);
     checker.check_all()
@@ -127,7 +131,7 @@ impl<'a> BorrowChecker<'a> {
         }
 
         // Isi fungsi dan metode (referensi, ora cloning badan).
-        let mut bodies: Vec<(usize, Vec<(String, Span)>, &'a [Stmt])> = Vec::new();
+        let mut bodies: Vec<BodySel<'a>> = Vec::new();
         for mid in 0..program.modules.len() {
             for item in &program.modules[mid].ast.items {
                 match &item.kind {

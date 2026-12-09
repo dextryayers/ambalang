@@ -106,7 +106,15 @@ the same language surface while making the implementation much more mature.
   for iteration. A 200k-lookup benchmark dropped from **1214 ms to 47 ms**
   (about 26x).
 - The recursive-descent parser has a nesting limit of 512, producing a clean
-  diagnostic instead of a stack overflow.
+  diagnostic instead of a stack overflow. The limit covers nested blocks,
+  expressions, patterns, interpolation, postfix chains (`a.b.c`, calls,
+  indexing), prefix chains, and left-deep operator/assignment chains, not just
+  delimiters. The compiler engine runs on a dedicated thread with an explicit
+  stack budget, so malformed input fails with a diagnostic instead of aborting
+  the process on any platform.
+- The lexical borrow checker shares per-module global tables instead of
+  rescanning every module item for each function, keeping checking linear in
+  module size; function and method bodies are checked by reference, not cloned.
 
 ### Language surface
 
@@ -1893,7 +1901,10 @@ Robustness audits in 0.1.27:
 
 - random malformed sources never panic the compiler;
 - invalid UTF-8 is rejected cleanly;
-- deeply nested expressions and blocks hit a clean 512-level limit;
+- deeply nested expressions and blocks hit a clean 512-level limit; expression
+  chains, assignments, patterns, unary operators, interpolation, arrays,
+  objects, and calls are bounded the same way; malformed random inputs never
+  panic or overflow the stack;
 - ASan + UBSan report no memory errors or undefined behavior on every example;
 - TSan reports no data races on concurrent async allocation and RNG stress.
 
