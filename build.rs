@@ -59,6 +59,28 @@ fn main() {
     fs::write(&dest, out).expect("gagal menulis amalgamasi runtime");
 
     generate_std_registry(&manifest);
+    generate_sintaks_registry(&manifest);
+}
+
+/// Sematkan kabeh cabang sintaks TOML supaya CLI bisa nampilake katalog tanpa
+/// gumantung ing direktori kerja utawa instalasi.
+fn generate_sintaks_registry(manifest: &Path) {
+    println!("cargo:rerun-if-changed=sintaks");
+    let root = manifest.join("sintaks");
+    let mut paths = Vec::new();
+    collect_files(&root, &root, "toml", &mut paths);
+    paths.sort();
+
+    let mut out = String::from("pub const SINTAKS_DATA: &[(&str, &str)] = &[\n");
+    for path in &paths {
+        out.push_str(&format!(
+            "    (\"{path}\", include_str!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/sintaks/{path}\"))),\n"
+        ));
+    }
+    out.push_str("];\n");
+
+    let dest = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("sintaks_data.rs");
+    fs::write(&dest, out).expect("gagal menulis registri sintaks");
 }
 
 /// Memindai `std/**/*.amb` dan menghasilkan daftar modul yang ditanam.
@@ -82,6 +104,24 @@ fn generate_std_registry(manifest: &Path) {
 
     let dest = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR")).join("std_modules.rs");
     fs::write(&dest, out).expect("gagal menulis registri std");
+}
+
+fn collect_files(root: &Path, dir: &Path, ext: &str, out: &mut Vec<String>) {
+    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("gagal membaca {}: {e}", dir.display()));
+    for entry in entries {
+        let entry = entry.expect("entry");
+        let path = entry.path();
+        if path.is_dir() {
+            collect_files(root, &path, ext, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some(ext) {
+            let rel = path
+                .strip_prefix(root)
+                .expect("path relatif")
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push(rel);
+        }
+    }
 }
 
 fn collect_std_modules(root: &Path, dir: &Path, out: &mut Vec<String>) {

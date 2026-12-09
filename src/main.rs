@@ -7,6 +7,7 @@ mod lang;
 mod lexer;
 mod parser;
 mod program;
+mod sintaks;
 mod pustaka;
 mod types;
 mod wgsl;
@@ -104,6 +105,13 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
                 return Err("argumen liyane ora dingerteni kanggo 'new'".to_string());
             }
             cmd_new(Path::new(&name))
+        }
+        "sintaks" | "kamus" => {
+            let target = args.next();
+            if args.next().is_some() {
+                return Err("argumen liyane ora dingerteni kanggo 'sintaks'".to_string());
+            }
+            cmd_sintaks(target.as_deref())
         }
         "doctor" => cmd_doctor(),
         "test" => {
@@ -806,6 +814,38 @@ print('')
         };
     }
     "ora ditemokake (jembatan py_* mati)".to_string()
+}
+
+fn cmd_sintaks(target: Option<&str>) -> std::result::Result<(), String> {
+    if let Some(name) = target {
+        let entri = sintaks::golek(name)
+            .ok_or_else(|| format!("sintaks '{name}' ora ana ing katalog"))?;
+        println!("{}  ({})", entri.nama, entri.kategori);
+        println!("  berkas : sintaks/{}", entri.path);
+        println!("  status : {}", entri.status);
+        println!("  jenis  : {}", entri.jenis);
+        println!("  fungsi : {}", entri.fungsi);
+        println!("  conto  : {}", entri.conto);
+        if let Some(kanonik) = entri.kanonik {
+            println!("  kanonik: {kanonik}");
+        }
+        return Ok(());
+    }
+
+    let kabeh = sintaks::kabeh();
+    println!("SINTAKS AMBALANG ({} cabang)", kabeh.len());
+    let mut last = String::new();
+    for entri in kabeh {
+        if entri.kategori != last {
+            println!("\n{}/", entri.kategori);
+            last = entri.kategori;
+        }
+        println!(
+            "  {:<24} [{}] {}",
+            entri.nama, entri.status, entri.fungsi
+        );
+    }
+    Ok(())
 }
 
 fn cmd_doctor() -> std::result::Result<(), String> {

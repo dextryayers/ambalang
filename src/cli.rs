@@ -128,6 +128,7 @@ impl Ui {
             ("repl", "Mlebu ing sesi interaktif"),
             ("new", "Gawe proyek anyar"),
             ("test", "Lakokake berkas *_test.amb"),
+            ("sintaks", "Tampilake katalog sintaks"),
             ("doctor", "Priksa lingkungan lan toolchain"),
             ("version", "Tampilake versi compiler"),
             ("help", "Tampilake pandhuan iki"),
@@ -147,6 +148,7 @@ impl Ui {
             "ambalang repl",
             "ambalang new <direktori>",
             "ambalang test [berkas-utawa-direktori...]",
+            "ambalang sintaks [jeneng]",
         ] {
             println!("  {line}");
         }

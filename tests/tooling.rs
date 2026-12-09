@@ -571,3 +571,19 @@ fn sintaks_branches_are_unique_and_valid() {
         assert!(statuses.contains(status), "status '{status}' ora dipakai");
     }
 }
+
+#[test]
+fn sintaks_command_lists_and_finds_entries() {
+    let out = cli().arg("sintaks").output().expect("sintaks");
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("SINTAKS AMBALANG"), "{text}");
+    assert!(text.contains("muwani"), "{text}");
+
+    let out = cli().args(["sintaks", "coli"]).output().expect("sintaks coli");
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("coli"), "{text}");
+    assert!(text.contains("for-each"), "{text}");
+    assert!(text.contains("sintaks/kontrol/coli.toml"), "{text}");
+}
