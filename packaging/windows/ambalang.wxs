@@ -40,7 +40,8 @@
                      Value="[INSTALLFOLDER]"
                      Permanent="no"
                      Part="last"
-                     Action="set"
+                     Action="create"
+                     Separator=";"
                      System="yes"/>
       </Component>
     </DirectoryRef>

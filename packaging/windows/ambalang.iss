@@ -54,9 +54,6 @@ Filename: "{app}\ambalang.exe"; Parameters: "help"; Description: "Tampilake pand
 [Registry]
 Root: HKA; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Tasks: addtopath; Check: NeedsAddPath('{app}'); Flags: preservestringtype
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}"
-
 [Code]
 function NeedsAddPath(Param: string): boolean;
 var

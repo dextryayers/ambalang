@@ -47,36 +47,39 @@ try {
         $Candidate = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
         if (Test-Path $Candidate) { $IsccPath = $Candidate }
     }
-    if ($IsccPath) {
-        & $IsccPath `
-            "/DAppVersion=$Version" `
-            "/DBinaryPath=$Binary" `
-            "/DOutputDir=$Dist" `
-            "/DArchSuffix=$Arch" `
-            (Join-Path $PSScriptRoot "ambalang.iss")
-    } else {
-        Write-Warning "Inno Setup (iscc.exe) ora ditemokake; .exe dilewati"
+    if (-not $IsccPath) {
+        throw "Inno Setup (ISCC.exe) dibutuhake kanggo nggawe installer .exe; pasang kanthi 'choco install innosetup' utawa setel PATH"
     }
+    $ExeName = "ambalang-$Version-windows-$Arch-setup.exe"
+    & $IsccPath `
+        "/DAppVersion=$Version" `
+        "/DBinaryPath=$Binary" `
+        "/DOutputDir=$Dist" `
+        "/DArchSuffix=$Arch" `
+        (Join-Path $PSScriptRoot "ambalang.iss")
+    $ExePath = Join-Path $Dist $ExeName
+    if (-not (Test-Path $ExePath)) { throw "Installer .exe ora dihasilake: $ExePath" }
 
     $Candle = Get-Command candle.exe -ErrorAction SilentlyContinue
     $Light = Get-Command light.exe -ErrorAction SilentlyContinue
-    if ($Candle -and $Light) {
-        $Platform = switch ($Arch) {
-            "i686" { "x86" }
-            "aarch64" { "arm64" }
-            default { "x64" }
-        }
-        $Win64 = if ($Platform -eq "x86") { "no" } else { "yes" }
-        $ProgramFilesFolder = if ($Platform -eq "x86") { "ProgramFilesFolder" } else { "ProgramFiles64Folder" }
-        $Obj = Join-Path $Dist "ambalang.wixobj"
-        & $Candle.Source -nologo -arch $Platform "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" "-dProgramFilesFolder=$ProgramFilesFolder" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
-        & $Light.Source -nologo -o (Join-Path $Dist "ambalang-$Version-windows-$Arch.msi") $Obj
-    } else {
-        Write-Warning "WiX Toolset (candle/light) ora ditemokake; .msi dilewati"
+    if (-not ($Candle -and $Light)) {
+        throw "WiX Toolset v3 (candle.exe/light.exe) dibutuhake kanggo nggawe installer .msi; pasang kanthi 'choco install wixtoolset' utawa setel PATH"
     }
+    $Platform = switch ($Arch) {
+        "i686" { "x86" }
+        "aarch64" { "arm64" }
+        default { "x64" }
+    }
+    $Win64 = if ($Platform -eq "x86") { "no" } else { "yes" }
+    $ProgramFilesFolder = if ($Platform -eq "x86") { "ProgramFilesFolder" } else { "ProgramFiles64Folder" }
+    $Obj = Join-Path $Dist "ambalang.wixobj"
+    $MsiPath = Join-Path $Dist "ambalang-$Version-windows-$Arch.msi"
+    & $Candle.Source -nologo -arch $Platform "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" "-dProgramFilesFolder=$ProgramFilesFolder" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+    & $Light.Source -nologo -o $MsiPath $Obj
+    if (-not (Test-Path $MsiPath)) { throw "Installer .msi ora dihasilake: $MsiPath" }
 
     Copy-Item $Binary (Join-Path $Dist "ambalang-$Version-windows-$Arch.exe") -Force
-    Write-Host "Rampung: installer ana ing $Dist"
+    Write-Host "Rampung: installer .exe lan .msi ana ing $Dist"
 } finally {
     Pop-Location
 }

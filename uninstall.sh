@@ -114,7 +114,9 @@ if [ -z "$BIN_DIR" ]; then
 fi
 
 TARGET=$BIN_DIR/$PROGRAM
-if [ ! -e "$TARGET" ]; then
+# `-e` ora kenal symlink rusak; `-L` kudu dicek kapisah supaya ora ana
+# entri PATH sing nyangkut.
+if [ ! -e "$TARGET" ] && [ ! -L "$TARGET" ]; then
     info "ora ana $TARGET; ora ana sing dibusak"
     exit 0
 fi
@@ -129,7 +131,7 @@ if [ ! -w "$BIN_DIR" ]; then
 fi
 
 $SUDO rm -f "$TARGET"
-if [ -e "$TARGET" ]; then
+if [ -e "$TARGET" ] || [ -L "$TARGET" ]; then
     die "gagal mbusak $TARGET"
 fi
 ok "✓ $PROGRAM dibusak saka $TARGET"

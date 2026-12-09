@@ -587,3 +587,118 @@ fn sintaks_command_lists_and_finds_entries() {
     assert!(text.contains("for-each"), "{text}");
     assert!(text.contains("sintaks/kontrol/coli.toml"), "{text}");
 }
+
+#[test]
+fn macos_udif_mish_checksum_header_is_populated() {
+    let udif = std::fs::read_to_string(root().join("packaging/macos/udif.py")).expect("udif");
+    assert!(udif.contains("mish += struct.pack(\">II\", CHECKSUM_CRC32, CHECKSUM_BITS)"));
+}
+
+#[test]
+fn linux_deb_directory_permissions() {
+    let build =
+        std::fs::read_to_string(root().join("packaging/linux/build-deb.sh")).expect("build-deb");
+    assert!(build.contains("find \"$STAGE\" -type d -exec chmod 755 {} +"));
+}
+
+#[test]
+fn packaging_version_alignment() {
+    let root = root();
+    let version = env!("CARGO_PKG_VERSION");
+
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).expect("baca packaging");
+
+    let pkgbuild = read("packaging/linux/PKGBUILD");
+    assert!(pkgbuild.contains(&format!("pkgver={version}")));
+    let apkbuild = read("packaging/linux/APKBUILD");
+    assert!(apkbuild.contains(&format!("pkgver={version}")));
+    let spec = read("packaging/linux/ambalang.spec");
+    assert!(spec.contains(&format!("Version:        {version}")));
+
+    let homebrew = read("packaging/macos/ambalang.rb");
+    assert!(homebrew.contains(&format!("tags/v{version}.tar.gz")));
+    assert!(homebrew.contains(&format!("ambalang {version}")));
+
+    let grammar = read("grammars/ambalang/package.json");
+    assert!(grammar.contains(&format!("\"version\": \"{version}\"")));
+
+    let packaging_version = Command::new(root.join("packaging/version.sh"))
+        .output()
+        .expect("version packaging");
+    assert!(packaging_version.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&packaging_version.stdout).trim(),
+        version
+    );
+}
+
+#[test]
+fn windows_installer_path_is_appended_without_clobbering_or_data_loss() {
+    let root = root();
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).expect("baca installer");
+
+    let wix = read("packaging/windows/ambalang.wxs");
+    let path_entry = wix
+        .split("<Environment")
+        .nth(1)
+        .and_then(|s| s.split("/>").next())
+        .expect("WiX PATH entry");
+    assert!(path_entry.contains("Name=\"PATH\""));
+    assert!(path_entry.contains("Action=\"create\""));
+    assert!(path_entry.contains("Part=\"last\""));
+    assert!(path_entry.contains("Separator=\";\""));
+    assert!(path_entry.contains("System=\"yes\""));
+    assert!(!path_entry.contains("Action=\"set\""));
+
+    let nsis = read("packaging/windows/ambalang.nsi");
+    assert!(nsis.contains("Call RemovePathEntry"));
+    assert!(nsis.contains("Call Un.RemovePathEntry"));
+    assert!(!nsis.contains("${UnStrRep}"));
+    assert!(!nsis.contains("${StrStr}"));
+    assert!(!nsis.contains("PATH\" \"$0;$INSTDIR\""));
+
+    let inno = read("packaging/windows/ambalang.iss");
+    assert!(!inno.contains("Type: filesandordirs; Name: \"{app}\""));
+    assert!(!inno.contains("Type: filesandordirs; Name: \"{app}\";"));
+}
+
+#[test]
+fn windows_build_requires_and_verifies_exe_and_msi() {
+    let build =
+        std::fs::read_to_string(root().join("packaging/windows/build.ps1")).expect("build.ps1");
+    for required in [
+        "Inno Setup (ISCC.exe) dibutuhake",
+        "WiX Toolset v3 (candle.exe/light.exe) dibutuhake",
+        "Installer .exe ora dihasilake",
+        "Installer .msi ora dihasilake",
+    ] {
+        assert!(build.contains(required), "kurang: {required}");
+    }
+    assert!(!build.contains("Write-Warning \"Inno Setup"));
+    assert!(!build.contains("Write-Warning \"WiX Toolset"));
+}
+
+#[cfg(unix)]
+#[test]
+fn uninstall_removes_broken_symlinks() {
+    let target = temp_dir("uninstall-symlink");
+    std::fs::create_dir_all(&target).expect("mkdir");
+    let path = target.join("ambalang");
+    let missing = target.join("missing-target");
+    std::os::unix::fs::symlink(&missing, &path).expect("symlink");
+
+    let script = root().join("uninstall.sh");
+    let out = Command::new("sh")
+        .arg(script)
+        .arg("--bin-dir")
+        .arg(&target)
+        .output()
+        .expect("uninstall");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!path.is_symlink(), "broken symlink tetep ana");
+    let _ = std::fs::remove_dir_all(target);
+}

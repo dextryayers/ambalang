@@ -80,8 +80,6 @@ jobs:
   windows:
     name: Windows (${{ matrix.arch }})
     runs-on: windows-latest
-    # Build ARM64 butuh komponen MSVC ARM64; aja ngalangi rilis yen ora ana.
-    continue-on-error: ${{ matrix.arch == 'aarch64' }}
     strategy:
       fail-fast: false
       matrix:

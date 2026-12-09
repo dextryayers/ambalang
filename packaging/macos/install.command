@@ -19,7 +19,22 @@ esac
 BIN_DIR=$PREFIX/bin
 MAN_DIR=$PREFIX/share/man/man1
 SUDO=
-if [ ! -d "$BIN_DIR" ] || [ ! -w "$BIN_DIR" ]; then
+
+# Cek BIN_DIR lan MAN_DIR, bukan mung BIN_DIR. Kanggo direktori sing durung
+# ana, tengok parent sing paling cedo ana.
+path_writable_or_creatable() {
+    check=$1
+    while [ ! -e "$check" ] && [ ! -L "$check" ]; do
+        parent=$(dirname "$check")
+        if [ "$parent" = "$check" ]; then
+            break
+        fi
+        check=$parent
+    done
+    [ -w "$check" ]
+}
+
+if ! path_writable_or_creatable "$BIN_DIR" || ! path_writable_or_creatable "$MAN_DIR"; then
     SUDO=sudo
 fi
 

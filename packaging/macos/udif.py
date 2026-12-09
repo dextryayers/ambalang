@@ -52,7 +52,7 @@ def _blkx(sector_count, data_length, crc):
         2,  # blocks descriptor
     )
     mish += b"\0" * 24  # reserved1
-    mish += struct.pack(">II", CHECKSUM_CRC32, 0)
+    mish += struct.pack(">II", CHECKSUM_CRC32, CHECKSUM_BITS)
     mish += struct.pack(">I", crc)
     mish += struct.pack(">I", 0)
     mish += b"\0" * 120  # reserved4

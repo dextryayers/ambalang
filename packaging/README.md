@@ -149,4 +149,8 @@ sudo mount -o loop /tmp/ambalang.img /mnt
   utawa `AMBALANG_PYTHON_LIB` sing disetel eksplisit.
 - `build-appimage.sh` mbutuhake `appimagetool` ing `PATH`.
 - `PKGBUILD` lan `APKBUILD` isih nganggo `SKIP` checksum; ganti kanthi asil
-  `updpkgsums`/`abuild checksum` nalika tarball sumber dirilis.
+  `updpkgsums`/`abuild checksum` nalika tarball sumber dirilis. Formula
+  Homebrew isih `sha256 :no_check` kanggo sumber pra-rilis; isi checksum
+  sumber `v0.1.27.tar.gz` sing bener sadurunge distribusi resmi. Installer
+  Windows lan macOS **ora** ditandatangani/notarized kanthi sertifikat pribadi;
+  validasi checksum installer ditambahake dening penerbit sing nduweni sertifikat.

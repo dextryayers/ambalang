@@ -38,6 +38,10 @@ install -m 644 "$ROOT/README.md" "$STAGE/usr/share/doc/ambalang/README.md"
 
 SIZE=$(du -sk "$STAGE" | cut -f1)
 
+# `mktemp` mode 0700 ora kudu diturunake menyang direktori paket. File
+# nyebelas lan izin eksekusi binary sing wis dipasang `install` ora diowahi.
+find "$STAGE" -type d -exec chmod 755 {} +
+
 cat > "$STAGE/DEBIAN/control" <<EOF
 Package: ambalang
 Version: $VERSION-1
