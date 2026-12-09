@@ -2611,6 +2611,9 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "py_teks" => Some("amba_py_teks"),
             "py_jenis" => Some("amba_py_jenis"),
             "py_lepas" => Some("amba_py_lepas"),
+            "py_ukur" => Some("amba_py_ukur"),
+            "py_repr" => Some("amba_py_repr"),
+            "py_dir" => Some("amba_py_dir"),
             _ => None,
         };
         if let Some(f) = call1 {

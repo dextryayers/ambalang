@@ -54,6 +54,8 @@ static PyObject *(*amba_py_bool_from)(long);
 static PyObject *(*amba_py_list_new)(Py_ssize_t);
 static int (*amba_py_list_set)(PyObject *, Py_ssize_t, PyObject *);
 static Py_ssize_t (*amba_py_list_size)(PyObject *);
+static Py_ssize_t (*amba_py_tuple_size)(PyObject *);
+static PyObject *(*amba_py_tuple_get)(PyObject *, Py_ssize_t);
 static PyObject *(*amba_py_list_get)(PyObject *, Py_ssize_t);
 static PyObject *(*amba_py_dict_new)(void);
 static int (*amba_py_dict_set)(PyObject *, const char *, PyObject *);
@@ -61,6 +63,7 @@ static PyObject *(*amba_py_dict_get)(PyObject *, const char *);
 static Py_ssize_t (*amba_py_dict_size)(PyObject *);
 static int (*amba_py_dict_next)(PyObject *, Py_ssize_t *, PyObject **, PyObject **);
 static PyObject *(*amba_py_object_str)(PyObject *);
+static PyObject *(*amba_py_object_repr)(PyObject *);
 static int (*amba_py_has_attr)(PyObject *, const char *);
 static PyObject *(*amba_py_type_of)(PyObject *);
 static PyObject *(*amba_py_getitem)(PyObject *, PyObject *);
@@ -152,6 +155,8 @@ static void amba_py_load(void) {
     amba_py_list_new = (PyObject * (*)(Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyList_New");
     amba_py_list_set = (int (*)(PyObject *, Py_ssize_t, PyObject *))amba_dl_sym(amba_py_lib, "PyList_SetItem");
     amba_py_list_size = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyList_Size");
+    amba_py_tuple_size = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyTuple_Size");
+    amba_py_tuple_get = (PyObject * (*)(PyObject *, Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyTuple_GetItem");
     amba_py_list_get = (PyObject * (*)(PyObject *, Py_ssize_t)) amba_dl_sym(amba_py_lib, "PyList_GetItem");
     amba_py_dict_new = (PyObject * (*)(void))amba_dl_sym(amba_py_lib, "PyDict_New");
     amba_py_dict_set = (int (*)(PyObject *, const char *, PyObject *))amba_dl_sym(amba_py_lib, "PyDict_SetItemString");
@@ -159,6 +164,7 @@ static void amba_py_load(void) {
     amba_py_dict_size = (Py_ssize_t(*)(PyObject *))amba_dl_sym(amba_py_lib, "PyDict_Size");
     amba_py_dict_next = (int (*)(PyObject *, Py_ssize_t *, PyObject **, PyObject **))amba_dl_sym(amba_py_lib, "PyDict_Next");
     amba_py_object_str = (PyObject * (*)(PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Str");
+    amba_py_object_repr = (PyObject * (*)(PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Repr");
     amba_py_has_attr = (int (*)(PyObject *, const char *))amba_dl_sym(amba_py_lib, "PyObject_HasAttrString");
     amba_py_type_of = (PyObject * (*)(PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_Type");
     amba_py_getitem = (PyObject * (*)(PyObject *, PyObject *)) amba_dl_sym(amba_py_lib, "PyObject_GetItem");
@@ -374,6 +380,17 @@ static AmbaValue amba_py_to_value(PyObject *o) {
         AmbaArray *arr = amba_arr_new();
         for (Py_ssize_t i = 0; i < len; i++) {
             PyObject *item = amba_py_list_get(o, i);
+            amba_arr_push_raw(arr, amba_py_to_value(item));
+        }
+        return amba_larik(arr);
+    }
+    amba_py_err_clear();
+
+    len = amba_py_tuple_size != NULL ? amba_py_tuple_size(o) : -1;
+    if (amba_py_err_occurred() == NULL && len >= 0) {
+        AmbaArray *arr = amba_arr_new();
+        for (Py_ssize_t i = 0; i < len; i++) {
+            PyObject *item = amba_py_tuple_get(o, i);
             amba_arr_push_raw(arr, amba_py_to_value(item));
         }
         return amba_larik(arr);
@@ -773,6 +790,31 @@ static AmbaValue amba_py_method_call(AmbaValue obj, const char *name, int argc,
     return amba_py_handle_new(res);
 }
 
+static AmbaValue amba_py_call_value(AmbaValue fn, int argc, AmbaValue *argv) {
+    amba_py_require();
+    PyObject *callable = amba_py_handle_get(fn);
+    PyObject *tuple = amba_py_tuple_new((Py_ssize_t)argc);
+    if (tuple == NULL) {
+        amba_py_raise();
+    }
+    for (int i = 0; i < argc; i++) {
+        PyObject *item = amba_py_from_value(argv[i]);
+        if (amba_py_tuple_set(tuple, (Py_ssize_t)i, item) != 0) {
+            amba_py_raise();
+        }
+    }
+    PyObject *res = amba_py_call(callable, tuple, NULL);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    fflush(stdout);
+    fflush(stderr);
+    return amba_py_handle_new(res);
+}
+
 static long long amba_py_len(AmbaValue v) {
     amba_py_require();
     Py_ssize_t len = amba_py_length(amba_py_handle_get(v));
@@ -800,6 +842,50 @@ static AmbaValue amba_py_iter_value(AmbaValue v, long long i) {
         amba_py_raise();
     }
     return amba_py_handle_new(res);
+}
+
+static AmbaValue amba_py_ukur(AmbaValue v) {
+    return amba_int(amba_py_len(v));
+}
+
+static AmbaValue amba_py_repr(AmbaValue v) {
+    amba_py_require();
+    PyObject *text = amba_py_object_repr(amba_py_handle_get(v));
+    if (text == NULL) {
+        amba_py_raise();
+    }
+    const char *utf = amba_py_unicode_utf8(text);
+    AmbaValue out = amba_text(utf != NULL ? utf : "");
+    if (amba_py_decref != NULL) {
+        amba_py_decref(text);
+    }
+    return out;
+}
+
+static AmbaValue amba_py_dir(AmbaValue v) {
+    amba_py_require();
+    PyObject *fn = amba_py_builtin("dir");
+    PyObject *tuple = amba_py_tuple_new(1);
+    if (tuple == NULL) {
+        amba_py_raise();
+    }
+    PyObject *arg = amba_py_owned(amba_py_handle_get(v));
+    if (amba_py_tuple_set(tuple, 0, arg) != 0) {
+        amba_py_raise();
+    }
+    PyObject *res = amba_py_call(fn, tuple, NULL);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(fn);
+        amba_py_decref(tuple);
+    }
+    if (res == NULL) {
+        amba_py_raise();
+    }
+    AmbaValue out = amba_py_to_value(res);
+    if (amba_py_decref != NULL) {
+        amba_py_decref(res);
+    }
+    return out;
 }
 
 static int amba_py_equal(AmbaValue a, AmbaValue b, int *handled) {

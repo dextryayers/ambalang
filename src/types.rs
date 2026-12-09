@@ -2604,6 +2604,18 @@ impl<'a> Checker<'a> {
                 arity(1, self)?;
                 Ty::Teks
             }
+            "py_ukur" => {
+                arity(1, self)?;
+                Ty::Angka
+            }
+            "py_repr" => {
+                arity(1, self)?;
+                Ty::Teks
+            }
+            "py_dir" => {
+                arity(1, self)?;
+                Ty::Larik(Box::new(Ty::Teks))
+            }
             "py_panggil_kw" => {
                 arity(4, self)?;
                 if !matches!(tys[2], Ty::Larik(_) | Ty::Unknown) {

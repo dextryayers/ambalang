@@ -955,3 +955,23 @@ omong(nested());
 3
 ");
 }
+
+#[test]
+fn python_callables_tuples_and_helpers_work() {
+    let out = ok(
+        r#"rodok math minangka m;
+muwani akar = m.sqrt;
+omong("akar=" + akar(81));
+muwani asil = m.frexp(8.0);
+omong("tuple=" + asil[0] + ":" + asil[1]);
+
+rodok json minangka j;
+muwani xs = j.loads("[1, 2, 3]");
+omong("ukur=" + py_ukur(xs));
+omong("repr=" + py_repr(xs));
+muwani dhaptar = py_dir(j);
+omong("dir=" + ((indeks(dhaptar, "loads") >= 0) as teks));
+"#,
+    );
+    assert_eq!(out, "akar=9.0\ntuple=0.5:4\nukur=3\nrepr=[1, 2, 3]\ndir=iyo\n");
+}

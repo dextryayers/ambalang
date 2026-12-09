@@ -151,6 +151,9 @@ pub fn is_builtin_function(word: &str) -> bool {
             | "py_eval"
             | "py_eksekusi"
             | "py_lepas"
+            | "py_ukur"
+            | "py_repr"
+            | "py_dir"
     )
 }
 

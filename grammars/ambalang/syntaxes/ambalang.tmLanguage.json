@@ -345,7 +345,7 @@
           "name": "support.function.builtin.system.ambalang"
         },
         {
-          "match": "\\b(py_impor|py_panggil|py_ambil|py_ana|py_jenis|py_panggil_kw|py_set|py_nilai|py_teks|py_eval|py_eksekusi|py_lepas)\\b",
+          "match": "\\b(py_impor|py_ukur|py_repr|py_dir|py_panggil|py_ambil|py_ana|py_jenis|py_panggil_kw|py_set|py_nilai|py_teks|py_eval|py_eksekusi|py_lepas)\\b",
           "name": "support.function.builtin.python.ambalang"
         }
       ]

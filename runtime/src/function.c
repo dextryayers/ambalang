@@ -40,6 +40,9 @@ static AmbaValue amba_fungsi(AmbaFnCode code, AmbaValue *env, int env_len) {
 }
 
 static AmbaValue amba_panggil_fungsi(AmbaValue fn, int argc, AmbaValue *argv) {
+    if (fn.kind == AMBA_PY) {
+        return amba_py_call_value(fn, argc, argv);
+    }
     if (fn.kind != AMBA_FUNGSI || fn.as.ptr == NULL) {
         amba_throw_text("nilai iki dudu fungsi");
     }

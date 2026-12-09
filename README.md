@@ -1647,7 +1647,11 @@ them.
 ### Python bridge
 
 `py_impor`, `py_panggil`, `py_ambil`, `py_ana`, `py_jenis`, `py_panggil_kw`,
-`py_set`, `py_nilai`, `py_teks`, `py_eval`, `py_eksekusi`, `py_lepas`.
+`py_set`, `py_nilai`, `py_teks`, `py_eval`, `py_eksekusi`, `py_lepas`,
+`py_ukur`, `py_repr`, `py_dir`.
+
+Python callables are first-class: `muwani akar = m.sqrt` then `akar(81)` works.
+Python tuples returned to Ambalang are converted to arrays.
 
 If `libpython` is not present, calling a `py_*` built-in raises a normal
 Ambalang error that `coba`/`tangkep` can catch. Set `AMBALANG_PYTHON_LIB` to an
