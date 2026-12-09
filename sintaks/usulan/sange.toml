@@ -1,0 +1,8 @@
+[fitur]
+nama = "sange"
+kategori = "usulan"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "evaluasi langsung"
+conto = "sange(100 * 200)"
+kanonik = "evaluasi bawaan"

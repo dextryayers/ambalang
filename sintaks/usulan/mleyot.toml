@@ -1,0 +1,8 @@
+[fitur]
+nama = "mleyot"
+kategori = "usulan"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "nullify nilai"
+conto = "mleyot(x)"
+kanonik = "x = kosong"

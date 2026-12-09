@@ -1,0 +1,8 @@
+[fitur]
+nama = "ndasmu"
+kategori = "usulan"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "introspeksi runtime"
+conto = "ndasmu(x)"
+kanonik = "jinis()"

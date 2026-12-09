@@ -1,0 +1,8 @@
+[fitur]
+nama = "colmek"
+kategori = "usulan"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "foreach"
+conto = "colmek (item in bahasa) { omong(item) }"
+kanonik = "coli x ing xs { }"

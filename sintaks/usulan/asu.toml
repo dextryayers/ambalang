@@ -1,0 +1,8 @@
+[fitur]
+nama = "asu"
+kategori = "usulan"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "penanganan error"
+conto = "asu { } tangkep (e) { omong(e) }"
+kanonik = "coba/tangkep"
