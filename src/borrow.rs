@@ -17,6 +17,7 @@ use crate::ast::*;
 use crate::error::{Diag, Result};
 use crate::program::Program;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Clone)]
 struct VarState {
@@ -25,7 +26,9 @@ struct VarState {
 
 struct Scope {
     id: usize,
-    vars: HashMap<String, VarState>,
+    /// Variabel scope; scope global nganggo `Arc` sing dibagi, dudu disalin
+    /// kanggo saben fungsi.
+    vars: Arc<HashMap<String, VarState>>,
 }
 
 #[derive(Clone)]
@@ -57,6 +60,8 @@ struct BorrowChecker<'a> {
     next_rec: usize,
     stamp: usize,
     module: usize,
+    /// Variabel global saben modul, dibangun pisan; dibagi kanthi `Arc`.
+    module_globals: Vec<Arc<HashMap<String, VarState>>>,
 }
 
 impl<'a> BorrowChecker<'a> {
@@ -70,6 +75,7 @@ impl<'a> BorrowChecker<'a> {
             next_rec: 1,
             stamp: 0,
             module: 0,
+            module_globals: Vec::new(),
         }
     }
 
@@ -78,11 +84,31 @@ impl<'a> BorrowChecker<'a> {
     }
 
     fn check_all(&mut self) -> Result<()> {
-        for mid in 0..self.program.modules.len() {
+        let program: &'a Program = self.program;
+        // Variabel global saben modul dibangun pisan (dudu disalin kanggo
+        // saben fungsi); scope global fungsi-fungsi nganggo `Arc` sing padha.
+        self.module_globals = program
+            .modules
+            .iter()
+            .map(|m| {
+                let mut vars = HashMap::new();
+                for item in &m.ast.items {
+                    if let ItemKind::Stmt(Stmt {
+                        kind: StmtKind::VarDecl { name, mutable, .. },
+                        ..
+                    }) = &item.kind
+                    {
+                        vars.insert(name.clone(), VarState { mutable: *mutable });
+                    }
+                }
+                Arc::new(vars)
+            })
+            .collect();
+
+        for mid in 0..program.modules.len() {
             self.module = mid;
             self.reset_with_globals(mid);
-            let items = self.program.modules[mid].ast.items.clone();
-            for item in &items {
+            for item in &program.modules[mid].ast.items {
                 if let ItemKind::Stmt(stmt) = &item.kind {
                     if let StmtKind::VarDecl { name, init, .. } = &stmt.kind {
                         if let Some(init) = init {
@@ -100,10 +126,10 @@ impl<'a> BorrowChecker<'a> {
             }
         }
 
-        // Isi fungsi dan metode.
-        let mut bodies: Vec<(usize, Vec<(String, Span)>, Vec<Stmt>)> = Vec::new();
-        for mid in 0..self.program.modules.len() {
-            for item in &self.program.modules[mid].ast.items {
+        // Isi fungsi dan metode (referensi, ora cloning badan).
+        let mut bodies: Vec<(usize, Vec<(String, Span)>, &'a [Stmt])> = Vec::new();
+        for mid in 0..program.modules.len() {
+            for item in &program.modules[mid].ast.items {
                 match &item.kind {
                     ItemKind::Function(f) => {
                         bodies.push((
@@ -112,7 +138,7 @@ impl<'a> BorrowChecker<'a> {
                                 .iter()
                                 .map(|p| (p.name.clone(), p.span))
                                 .collect(),
-                            f.body.clone(),
+                            f.body.as_slice(),
                         ));
                     }
                     ItemKind::Class(c) => {
@@ -123,7 +149,7 @@ impl<'a> BorrowChecker<'a> {
                                     .iter()
                                     .map(|p| (p.name.clone(), p.span))
                                     .collect(),
-                                m.body.clone(),
+                                m.body.as_slice(),
                             ));
                         }
                     }
@@ -138,7 +164,7 @@ impl<'a> BorrowChecker<'a> {
             for (name, span) in &params {
                 self.declare(name, false, *span)?;
             }
-            for stmt in &body {
+            for stmt in body {
                 self.stmt(stmt)?;
             }
             self.pop_scope();
@@ -151,20 +177,11 @@ impl<'a> BorrowChecker<'a> {
         self.borrows.clear();
         self.parents.clear();
         self.parents.insert(0, None);
-        let mut vars = HashMap::new();
-        for item in &self.program.modules[mid].ast.items {
-            if let ItemKind::Stmt(Stmt {
-                kind: StmtKind::VarDecl { name, mutable, .. },
-                ..
-            }) = &item.kind
-            {
-                vars.insert(name.clone(), VarState { mutable: *mutable });
-            }
-        }
-        self.scopes.push(Scope {
-            id: 0,
-            vars,
-        });
+        let vars = match self.module_globals.get(mid) {
+            Some(v) => Arc::clone(v),
+            None => Arc::new(HashMap::new()),
+        };
+        self.scopes.push(Scope { id: 0, vars });
         self.next_scope = 1;
         self.next_rec = 1;
         self.stamp = 0;
@@ -177,7 +194,7 @@ impl<'a> BorrowChecker<'a> {
         self.parents.insert(id, parent);
         self.scopes.push(Scope {
             id,
-            vars: HashMap::new(),
+            vars: Arc::new(HashMap::new()),
         });
     }
 
@@ -196,10 +213,11 @@ impl<'a> BorrowChecker<'a> {
     fn declare(&mut self, name: &str, mutable: bool, span: Span) -> Result<()> {
         let no_scope = self.err(span, "scope ora ana");
         let scope = self.scopes.last_mut().ok_or(no_scope)?;
-        if scope.vars.contains_key(name) {
+        let vars = Arc::make_mut(&mut scope.vars);
+        if vars.contains_key(name) {
             return Err(self.err(span, format!("variabel '{}' dobel ing scope iki", name)));
         }
-        scope.vars.insert(name.to_string(), VarState { mutable });
+        vars.insert(name.to_string(), VarState { mutable });
         Ok(())
     }
 
@@ -664,7 +682,7 @@ impl<'a> BorrowChecker<'a> {
                 // scope anyar, mula tulisan ing lambda ora nyentuh asline.
                 let mut katon: Vec<(String, bool)> = Vec::new();
                 for scope in &self.scopes {
-                    for (name, state) in &scope.vars {
+                    for (name, state) in scope.vars.iter() {
                         if let Some(slot) = katon.iter_mut().find(|(n, _)| n == name) {
                             *slot = (name.clone(), state.mutable);
                         } else {

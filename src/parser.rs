@@ -40,6 +40,21 @@ impl Parser {
         self.depth = self.depth.saturating_sub(1);
     }
 
+    /// Watesan rantai kiwa-tengen kaya `a.b.c` utawa `1 + 1 + 1`.
+    ///
+    /// Rantai dibangun kanthi iteratif, nanging konsumen AST (pamriksa tipe,
+    /// codegen, `Drop`) rekursif liwat saben simpul. Mula rantai uga kudu
+    /// diwatesi kaya nesting liyane.
+    fn chain(&mut self, n: &mut usize) -> Result<()> {
+        *n += 1;
+        if *n > MAX_NEST {
+            return Err(self.err_here(format!(
+                "kedalaman sintaks ngluwihi wates ({MAX_NEST} tingkat)"
+            )));
+        }
+        Ok(())
+    }
+
     fn peek(&self) -> &Token {
         &self.toks[self.pos]
     }
@@ -1276,14 +1291,15 @@ impl Parser {
         self.parse_assign()
     }
 
-    fn parse_assign(&mut self) -> Result<Expr> {
+    /// Assignment rantai-tengen `a = b = c`; mung rekursi nyata sing diitung.
+    fn parse_assign_nested(&mut self) -> Result<Expr> {
         self.enter()?;
-        let result = self.parse_assign_inner();
+        let result = self.parse_assign();
         self.leave();
         result
     }
 
-    fn parse_assign_inner(&mut self) -> Result<Expr> {
+    fn parse_assign(&mut self) -> Result<Expr> {
         let left = self.parse_pipe()?;
         let op = match self.peek_kind() {
             TokKind::Assign => Some(AssignOp::Assign),
@@ -1302,7 +1318,7 @@ impl Parser {
             ) {
                 return Err(Diag::at(left.span, "target assignment ora valid"));
             }
-            let value = self.parse_assign()?;
+            let value = self.parse_assign_nested()?;
             let span = left.span;
             return Ok(Expr {
                 kind: ExprKind::Assign {
@@ -1318,7 +1334,9 @@ impl Parser {
 
     fn parse_pipe(&mut self) -> Result<Expr> {
         let mut value = self.parse_range()?;
+        let mut chain = 0;
         while self.eat(&TokKind::PipeGt) {
+            self.chain(&mut chain)?;
             let target = self.parse_range()?;
             let span = value.span;
             value = match target.kind {
@@ -1364,7 +1382,9 @@ impl Parser {
 
     fn parse_or(&mut self) -> Result<Expr> {
         let mut left = self.parse_and()?;
+        let mut chain = 0;
         while self.eat(&TokKind::OrOr) {
+            self.chain(&mut chain)?;
             let right = self.parse_and()?;
             let span = left.span;
             left = Expr {
@@ -1381,7 +1401,9 @@ impl Parser {
 
     fn parse_and(&mut self) -> Result<Expr> {
         let mut left = self.parse_bitor()?;
+        let mut chain = 0;
         while self.eat(&TokKind::AndAnd) {
+            self.chain(&mut chain)?;
             let right = self.parse_bitor()?;
             let span = left.span;
             left = Expr {
@@ -1398,7 +1420,9 @@ impl Parser {
 
     fn parse_bitor(&mut self) -> Result<Expr> {
         let mut left = self.parse_bitxor()?;
+        let mut chain = 0;
         while self.eat(&TokKind::Pipe) {
+            self.chain(&mut chain)?;
             let right = self.parse_bitxor()?;
             let span = left.span;
             left = Expr {
@@ -1415,7 +1439,9 @@ impl Parser {
 
     fn parse_bitxor(&mut self) -> Result<Expr> {
         let mut left = self.parse_bitand()?;
+        let mut chain = 0;
         while self.eat(&TokKind::Caret) {
+            self.chain(&mut chain)?;
             let right = self.parse_bitand()?;
             let span = left.span;
             left = Expr {
@@ -1432,7 +1458,9 @@ impl Parser {
 
     fn parse_bitand(&mut self) -> Result<Expr> {
         let mut left = self.parse_equality()?;
+        let mut chain = 0;
         while self.eat(&TokKind::Amp) {
+            self.chain(&mut chain)?;
             let right = self.parse_equality()?;
             let span = left.span;
             left = Expr {
@@ -1449,12 +1477,14 @@ impl Parser {
 
     fn parse_equality(&mut self) -> Result<Expr> {
         let mut left = self.parse_comparison()?;
+        let mut chain = 0;
         loop {
             let op = match self.peek_kind() {
                 TokKind::EqEq => BinOp::Eq,
                 TokKind::NotEq => BinOp::Ne,
                 _ => break,
             };
+            self.chain(&mut chain)?;
             self.advance();
             let right = self.parse_comparison()?;
             let span = left.span;
@@ -1472,6 +1502,7 @@ impl Parser {
 
     fn parse_comparison(&mut self) -> Result<Expr> {
         let mut left = self.parse_shift()?;
+        let mut chain = 0;
         loop {
             let op = if self.check_word("ing") {
                 self.advance();
@@ -1488,6 +1519,7 @@ impl Parser {
             if !matches!(op, BinOp::In) {
                 self.advance();
             }
+            self.chain(&mut chain)?;
             let right = self.parse_shift()?;
             let span = left.span;
             left = Expr {
@@ -1504,12 +1536,14 @@ impl Parser {
 
     fn parse_shift(&mut self) -> Result<Expr> {
         let mut left = self.parse_add()?;
+        let mut chain = 0;
         loop {
             let op = match self.peek_kind() {
                 TokKind::Shl => BinOp::Shl,
                 TokKind::Shr => BinOp::Shr,
                 _ => break,
             };
+            self.chain(&mut chain)?;
             self.advance();
             let right = self.parse_add()?;
             let span = left.span;
@@ -1527,12 +1561,14 @@ impl Parser {
 
     fn parse_add(&mut self) -> Result<Expr> {
         let mut left = self.parse_mul()?;
+        let mut chain = 0;
         loop {
             let op = match self.peek_kind() {
                 TokKind::Plus => BinOp::Add,
                 TokKind::Minus => BinOp::Sub,
                 _ => break,
             };
+            self.chain(&mut chain)?;
             self.advance();
             let right = self.parse_mul()?;
             let span = left.span;
@@ -1550,6 +1586,7 @@ impl Parser {
 
     fn parse_mul(&mut self) -> Result<Expr> {
         let mut left = self.parse_unary()?;
+        let mut chain = 0;
         loop {
             let op = match self.peek_kind() {
                 TokKind::Star => BinOp::Mul,
@@ -1557,6 +1594,7 @@ impl Parser {
                 TokKind::Percent => BinOp::Mod,
                 _ => break,
             };
+            self.chain(&mut chain)?;
             self.advance();
             let right = self.parse_unary()?;
             let span = left.span;
@@ -1572,20 +1610,22 @@ impl Parser {
         Ok(left)
     }
 
-    fn parse_unary(&mut self) -> Result<Expr> {
+    /// Rekursi prefix unary (`!!x`, `pinjam x`, `2 ** x`); mung rekursi nyata
+    /// sing ngonsumsi budget kedalaman.
+    fn parse_unary_nested(&mut self) -> Result<Expr> {
         self.enter()?;
-        let result = self.parse_unary_inner();
+        let result = self.parse_unary();
         self.leave();
         result
     }
 
-    fn parse_unary_inner(&mut self) -> Result<Expr> {
+    fn parse_unary(&mut self) -> Result<Expr> {
         let start = self.peek().span;
         if let Some(word) = self.peek().word().map(|s| s.to_string()) {
             if word == "pinjam" {
                 self.advance();
                 let mutable = self.eat_word("muwani");
-                let inner = self.parse_unary()?;
+                let inner = self.parse_unary_nested()?;
                 return Ok(Expr {
                     kind: ExprKind::Borrow {
                         mutable,
@@ -1600,7 +1640,7 @@ impl Parser {
             };
             if let Some(word) = prefix {
                 self.advance();
-                let inner = self.parse_unary()?;
+                let inner = self.parse_unary_nested()?;
                 let kind = match word.as_str() {
                     "alamat" => ExprKind::Address(Box::new(inner)),
                     "referensi" => ExprKind::Deref(Box::new(inner)),
@@ -1621,7 +1661,7 @@ impl Parser {
         };
         if let Some(op) = op {
             self.advance();
-            let inner = self.parse_unary()?;
+            let inner = self.parse_unary_nested()?;
             return Ok(Expr {
                 kind: ExprKind::Unary {
                     op,
@@ -1632,7 +1672,7 @@ impl Parser {
         }
         let mut expr = self.parse_postfix()?;
         if self.eat(&TokKind::StarStar) {
-            let right = self.parse_unary()?;
+            let right = self.parse_unary_nested()?;
             let span = expr.span;
             expr = Expr {
                 kind: ExprKind::Binary {
@@ -1648,8 +1688,10 @@ impl Parser {
 
     fn parse_postfix(&mut self) -> Result<Expr> {
         let mut expr = self.parse_primary()?;
+        let mut chain = 0;
         loop {
             if self.eat(&TokKind::LParen) {
+                self.chain(&mut chain)?;
                 let (args, named) = self.parse_call_args_after_lparen()?;
                 let span = expr.span;
                 expr = Expr {
@@ -1663,6 +1705,7 @@ impl Parser {
                 continue;
             }
             if self.eat(&TokKind::LBracket) {
+                self.chain(&mut chain)?;
                 let span = expr.span;
                 let start = if matches!(self.peek_kind(), TokKind::DotDot | TokKind::DotDotEq) {
                     None
@@ -1704,6 +1747,7 @@ impl Parser {
                 continue;
             }
             if self.eat(&TokKind::Dot) {
+                self.chain(&mut chain)?;
                 let (field, _) = self.raw_ident("jeneng field")?;
                 let span = expr.span;
                 expr = Expr {
@@ -1716,6 +1760,7 @@ impl Parser {
                 continue;
             }
             if self.check_word("as") || self.check_word("minangka") {
+                self.chain(&mut chain)?;
                 let checked = self.peek().is_word("minangka");
                 self.advance();
                 let target = self.parse_type_name()?;

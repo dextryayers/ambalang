@@ -58,26 +58,85 @@ fn invalid_utf8_is_rejected_without_panic() {
     assert!(!err.contains("panicked"), "{err}");
 }
 
-#[test]
-fn deep_expression_nesting_is_rejected_cleanly() {
-    let source = format!("muwani x = {}1{};\n", "(".repeat(2000), ")".repeat(2000));
+fn assert_rejected_cleanly(name: &str, source: &str) {
     let out = run_source(source.as_bytes());
-    assert_eq!(out.status.code(), Some(1), "{:?}", out.status);
+    assert_eq!(out.status.code(), Some(1), "{name}: {:?}", out.status);
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("kedalaman sintaks"), "{err}");
-    assert!(!err.contains("panicked"), "{err}");
+    assert!(err.contains("kedalaman sintaks"), "{name}: {err}");
+    assert!(!err.contains("panicked"), "{name}: {err}");
+}
+
+/// Interpolasi bersarang kudu gonta-ganti jinis kutip supaya lexer bisa
+/// mbedakake wates saben teks.
+fn nested_interpolation(n: usize) -> String {
+    let quote = |i: usize| if i % 2 == 0 { '"' } else { '\'' };
+    let mut out = String::new();
+    for i in 0..n {
+        out.push(quote(i));
+        out.push_str("${");
+    }
+    out.push('1');
+    for i in (0..n).rev() {
+        out.push('}');
+        out.push(quote(i));
+    }
+    out
 }
 
 #[test]
-fn deep_block_nesting_is_rejected_cleanly() {
+fn deep_nesting_is_rejected_cleanly() {
+    let n = 2000;
+    let cases = [
+        (
+            "kurung",
+            format!("muwani x = {}1{};\n", "(".repeat(n), ")".repeat(n)),
+        ),
+        (
+            "blok",
+            format!("{}omong(1);{}", "nek iyo {".repeat(n), "}".repeat(n)),
+        ),
+        (
+            "larik",
+            format!("muwani x = {}1{};\n", "[".repeat(n), "]".repeat(n)),
+        ),
+        (
+            "objek",
+            format!("muwani x = {}1{};\n", "{a: ".repeat(n), "}".repeat(n)),
+        ),
+        ("unary", format!("muwani x = {}1;\n", "!".repeat(n))),
+        (
+            "panggilan",
+            format!("muwani x = {}1{};\n", "f(".repeat(n), ")".repeat(n)),
+        ),
+        (
+            "rantai field",
+            format!("muwani a = 1;\nmuwani x = a{};\n", ".b".repeat(n)),
+        ),
+        (
+            "rantai operator",
+            format!("muwani x = {};\n", vec!["1"; n + 1].join("+")),
+        ),
+        (
+            "assignment",
+            format!("muwani a = 1;\n{};\n", vec!["a"; n + 1].join(" = ")),
+        ),
+        (
+            "interpolasi",
+            format!("muwani x = {};\n", nested_interpolation(n)),
+        ),
+    ];
+    for (name, source) in cases {
+        assert_rejected_cleanly(name, &source);
+    }
+}
+
+#[test]
+fn nesting_below_the_limit_still_compiles() {
     let source = format!(
-        "{}omong(1);{}",
-        "nek iyo {".repeat(2000),
-        "}".repeat(2000)
+        "muwani x = {}1{};\nomong(x);\n",
+        "(".repeat(400),
+        ")".repeat(400)
     );
     let out = run_source(source.as_bytes());
-    assert_eq!(out.status.code(), Some(1), "{:?}", out.status);
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("kedalaman sintaks"), "{err}");
-    assert!(!err.contains("panicked"), "{err}");
+    assert!(out.status.success(), "{:?}", out.status);
 }
