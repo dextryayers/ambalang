@@ -1,0 +1,7 @@
+[fitur]
+nama = "alokasi"
+kategori = "memori"
+jenis = "builtin"
+status = "implemented"
+fungsi = "alokasi mentah"
+conto = "alokasi(16)"

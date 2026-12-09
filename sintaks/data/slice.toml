@@ -1,0 +1,7 @@
+[fitur]
+nama = "xs[a..b]"
+kategori = "data"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "potongan larik/teks"
+conto = "xs[1..3]"

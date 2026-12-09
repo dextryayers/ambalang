@@ -1,0 +1,7 @@
+[fitur]
+nama = "nganti"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "loop do-until"
+conto = "nganti i >= 3 { i += 1 }"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "golongan"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "deklarasi kelas"
+conto = "golongan Kewan { }"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "mumet"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "implemented"
+fungsi = "error fatal"
+conto = "mumet(\"mandheg\")"

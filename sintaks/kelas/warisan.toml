@@ -1,0 +1,7 @@
+[fitur]
+nama = "warisan"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "inheritance"
+conto = "golongan Kucing warisan Kewan { }"

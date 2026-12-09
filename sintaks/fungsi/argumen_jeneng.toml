@@ -1,0 +1,7 @@
+[fitur]
+nama = "nama: nilai"
+kategori = "fungsi"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "argumen bernama"
+conto = "f(a: 1)"

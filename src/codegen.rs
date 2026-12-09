@@ -1194,6 +1194,29 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 type_ann,
                 init,
             } => self.var_decl(*mutable, name, type_ann.as_deref(), init.as_ref(), stmt.span),
+            StmtKind::Destructure {
+                mutable,
+                init,
+                targets,
+            } => {
+                let value = self.expr(init)?;
+                let tmp = self.temp_value(&value);
+                for (i, (key, name)) in targets.iter().enumerate() {
+                    let slot = match key {
+                        Some(key) => {
+                            let id = self.g.intern(key);
+                            let kv = self.temp_value(&format!("amba_teks_statis(&amba_s{})", id));
+                            self.temp_value(&format!("amba_index_get({}, {})", tmp, kv))
+                        }
+                        None => self.temp_value(&format!(
+                            "amba_index_get({}, amba_int({}))",
+                            tmp, i
+                        )),
+                    };
+                    self.declare_existing(name, slot, *mutable, None, stmt.span)?;
+                }
+                Ok(())
+            }
             StmtKind::Block(body) => self.block(body),
             StmtKind::If {
                 cond,

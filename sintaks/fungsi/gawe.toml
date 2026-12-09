@@ -1,0 +1,7 @@
+[fitur]
+nama = "gawe"
+kategori = "fungsi"
+jenis = "keyword"
+status = "implemented"
+fungsi = "deklarasi fungsi"
+conto = "gawe f(a: angka): angka { balek a }"

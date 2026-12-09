@@ -1,0 +1,7 @@
+[fitur]
+nama = "baku"
+kategori = "memori"
+jenis = "keyword"
+status = "implemented"
+fungsi = "blok pointer mentah"
+conto = "baku { }"

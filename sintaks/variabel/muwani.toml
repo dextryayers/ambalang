@@ -1,0 +1,7 @@
+[fitur]
+nama = "muwani"
+kategori = "variabel"
+jenis = "keyword"
+status = "implemented"
+fungsi = "variabel mutable"
+conto = "muwani x = 1"

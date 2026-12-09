@@ -1,0 +1,7 @@
+[fitur]
+nama = "%"
+kategori = "operator"
+jenis = "operator"
+status = "implemented"
+fungsi = "sisa bagi"
+conto = "7 % 2"

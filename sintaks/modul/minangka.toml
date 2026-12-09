@@ -1,0 +1,7 @@
+[fitur]
+nama = "minangka"
+kategori = "modul"
+jenis = "keyword"
+status = "implemented"
+fungsi = "alias impor"
+conto = "gawe \"x.amb\" minangka x"

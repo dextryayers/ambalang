@@ -1,0 +1,7 @@
+[fitur]
+nama = "muwani [a, b]"
+kategori = "variabel"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "destrukturisasi larik"
+conto = "muwani [a, b] = [1, 2]"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "label:"
+kategori = "kontrol"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "label loop"
+conto = "luar: coli i ing 0..3 { mandek ing luar }"

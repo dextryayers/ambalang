@@ -1,0 +1,7 @@
+[fitur]
+nama = "ambyar"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "implemented"
+fungsi = "lempar error"
+conto = "ambyar(\"rusak\")"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "pinjam muwani"
+kategori = "memori"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "pinjaman mutable"
+conto = "pinjam muwani x"

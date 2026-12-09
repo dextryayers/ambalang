@@ -1,0 +1,7 @@
+[fitur]
+nama = "impor"
+kategori = "modul"
+jenis = "keyword"
+status = "implemented"
+fungsi = "ejaan impor lama"
+conto = "impor \"std/json.amb\" minangka j"

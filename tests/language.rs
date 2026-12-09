@@ -975,3 +975,28 @@ omong("dir=" + ((indeks(dhaptar, "loads") >= 0) as teks));
     );
     assert_eq!(out, "akar=9.0\ntuple=0.5:4\nukur=3\nrepr=[1, 2, 3]\ndir=iyo\n");
 }
+
+#[test]
+fn destructuring_declaration_binds_parts() {
+    let out = ok(
+        r#"muwani [a, b] = [10, 20]
+omong(a + ":" + b)
+muwani {jeneng: j, umur: u} = {jeneng: "Amba", umur: 3}
+omong(j + ":" + u)
+muwani {x} = {x: 9}
+omong(x)
+gawe uji() {
+    muwani [p, q] = [1, 2]
+    balek p + q
+}
+omong(uji())
+"#,
+    );
+    assert_eq!(out, "10:20\nAmba:3\n9\n3\n");
+}
+
+#[test]
+fn destructuring_checks_the_source_type() {
+    let err = fail("muwani [a] = 5;\n");
+    assert!(err.contains("indeks butuh"), "{err}");
+}

@@ -1,0 +1,7 @@
+[fitur]
+nama = "as"
+kategori = "operator"
+jenis = "keyword"
+status = "implemented"
+fungsi = "cast eksplisit"
+conto = "\"42\" as angka"

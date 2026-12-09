@@ -1,0 +1,7 @@
+[fitur]
+nama = "gawe \"path\""
+kategori = "modul"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "impor modul"
+conto = "gawe \"std/json.amb\" minangka j"

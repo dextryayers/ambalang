@@ -943,6 +943,52 @@ impl<'a> Checker<'a> {
                 }
                 self.declare(name, declared, *mutable, stmt.span)
             }
+            StmtKind::Destructure {
+                mutable,
+                init,
+                targets,
+            } => {
+                let it = self.check_expr(init)?;
+                let is_obj = targets.iter().any(|(k, _)| k.is_some());
+                if is_obj {
+                    if !matches!(it, Ty::Objek | Ty::Instance(_) | Ty::Unknown) {
+                        return Err(self.err(
+                            init.span,
+                            format!(
+                                "destrukturisasi objek butuh objek, dudu {}",
+                                it.name(self.program)
+                            ),
+                        ));
+                    }
+                } else if !matches!(it, Ty::Larik(_) | Ty::Teks | Ty::Unknown) {
+                    return Err(self.err(
+                        init.span,
+                        format!(
+                            "destrukturisasi larik butuh larik utawa teks, dudu {}",
+                            it.name(self.program)
+                        ),
+                    ));
+                }
+                for (key, name) in targets {
+                    let ty = if is_obj {
+                        match (&it, key) {
+                            (Ty::Instance(k), Some(field)) => self
+                                .find_field(*k, field)
+                                .map(|(ty, _, _)| ty)
+                                .unwrap_or(Ty::Unknown),
+                            _ => Ty::Unknown,
+                        }
+                    } else {
+                        match &it {
+                            Ty::Larik(t) => (**t).clone(),
+                            Ty::Teks => Ty::Teks,
+                            _ => Ty::Unknown,
+                        }
+                    };
+                    self.declare(name, ty, *mutable, stmt.span)?;
+                }
+                Ok(())
+            }
             StmtKind::Block(body) => self.check_block(body),
             StmtKind::Baku(body) => {
                 self.unsafe_depth += 1;

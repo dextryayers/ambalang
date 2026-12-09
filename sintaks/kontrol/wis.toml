@@ -1,0 +1,7 @@
+[fitur]
+nama = "wis"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "exit program"
+conto = "wis 1"

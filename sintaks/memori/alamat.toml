@@ -1,0 +1,7 @@
+[fitur]
+nama = "alamat"
+kategori = "memori"
+jenis = "keyword"
+status = "implemented"
+fungsi = "alamat mentah"
+conto = "alamat x"

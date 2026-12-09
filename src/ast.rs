@@ -128,6 +128,13 @@ pub enum StmtKind {
         type_ann: Option<String>,
         init: Option<Expr>,
     },
+    /// `muwani [a, b] = xs` utawa `muwani {kunci: jeneng} = o`.
+    Destructure {
+        mutable: bool,
+        init: Expr,
+        /// (kunci objek, jeneng variabel); kunci `None` = indeks larik.
+        targets: Vec<(Option<String>, String)>,
+    },
     Block(Vec<Stmt>),
     If {
         cond: Expr,

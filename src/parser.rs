@@ -8,6 +8,7 @@ pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
         toks: tokens,
         pos: 0,
         depth: 0,
+        destr: 0,
     }
     .parse_module()
 }
@@ -20,6 +21,7 @@ struct Parser {
     toks: Vec<Token>,
     pos: usize,
     depth: usize,
+    destr: usize,
 }
 
 impl Parser {
@@ -244,10 +246,12 @@ impl Parser {
             }
 
             let stmt = self.parse_stmt()?;
-            items.push(Item {
-                exported: false,
-                kind: ItemKind::Stmt(stmt),
-            });
+            for expanded in self.expand_destructure(stmt) {
+                items.push(Item {
+                    exported: false,
+                    kind: ItemKind::Stmt(expanded),
+                });
+            }
         }
 
         Ok(ModuleAst {
@@ -552,7 +556,10 @@ impl Parser {
             if self.at_eof() {
                 return Err(self.err_here("blok ora ditutup"));
             }
-            stmts.push(self.parse_stmt()?);
+            let stmt = self.parse_stmt()?;
+            for expanded in self.expand_destructure(stmt) {
+                stmts.push(expanded);
+            }
         }
         Ok(stmts)
     }
@@ -856,6 +863,53 @@ impl Parser {
 
     fn parse_var_decl(&mut self, mutable: bool) -> Result<Stmt> {
         let start = self.advance().span;
+
+        if self.check(&TokKind::LBracket) || self.check(&TokKind::LBrace) {
+            let is_obj = self.check(&TokKind::LBrace);
+            let close = if is_obj {
+                TokKind::RBrace
+            } else {
+                TokKind::RBracket
+            };
+            self.advance();
+            let mut targets = Vec::new();
+            if !self.eat(&close) {
+                loop {
+                    if is_obj {
+                        let (key, _) = self.raw_ident("kunci pola")?;
+                        let name = if self.eat(&TokKind::Colon) {
+                            self.raw_ident("jeneng variabel")?.0
+                        } else {
+                            key.clone()
+                        };
+                        targets.push((Some(key), name));
+                    } else {
+                        let (name, _) = self.raw_ident("jeneng variabel")?;
+                        targets.push((None, name));
+                    }
+                    if self.eat(&TokKind::Comma) {
+                        if self.eat(&close) {
+                            break;
+                        }
+                        continue;
+                    }
+                    self.expect(&close, "panutup pola")?;
+                    break;
+                }
+            }
+            self.expect(&TokKind::Assign, "'='")?;
+            let init = self.parse_expr()?;
+            self.eat(&TokKind::Semicolon);
+            return Ok(Stmt {
+                kind: StmtKind::Destructure {
+                    mutable,
+                    init,
+                    targets,
+                },
+                span: start,
+            });
+        }
+
         let (name, nspan) = self.decl_name("jeneng variabel", false)?;
         let type_ann = if self.eat(&TokKind::Colon) {
             Some(self.parse_type_name()?)
@@ -880,6 +934,86 @@ impl Parser {
             },
             span: start,
         })
+    }
+
+    /// Pecah `muwani [a, b] = xs` dadi deklarasi biasa: siji variabel
+    /// sauntara kanggo nilai asal, banjur saben target njupuk bageane.
+    fn expand_destructure(&mut self, stmt: Stmt) -> Vec<Stmt> {
+        let StmtKind::Destructure {
+            mutable,
+            init,
+            targets,
+        } = stmt.kind
+        else {
+            return vec![stmt];
+        };
+        let span = stmt.span;
+        let hidden = format!("__destr_{}_{}_{}", span.line, span.col, self.destr);
+        self.destr += 1;
+
+        let mut out = vec![Stmt {
+            kind: StmtKind::VarDecl {
+                mutable: false,
+                name: hidden.clone(),
+                type_ann: None,
+                init: Some(init),
+            },
+            span,
+        }];
+
+        for (i, (key, name)) in targets.into_iter().enumerate() {
+            let value = match key {
+                Some(k) => {
+                    let callee = Expr {
+                        kind: ExprKind::Ident("jupuk".to_string()),
+                        span,
+                    };
+                    let obj = Expr {
+                        kind: ExprKind::Ident(hidden.clone()),
+                        span,
+                    };
+                    let key_expr = Expr {
+                        kind: ExprKind::Text(k),
+                        span,
+                    };
+                    Expr {
+                        kind: ExprKind::Call {
+                            callee: Box::new(callee),
+                            args: vec![obj, key_expr],
+                            named: Vec::new(),
+                        },
+                        span,
+                    }
+                }
+                None => {
+                    let obj = Expr {
+                        kind: ExprKind::Ident(hidden.clone()),
+                        span,
+                    };
+                    let idx = Expr {
+                        kind: ExprKind::Int(i as i64),
+                        span,
+                    };
+                    Expr {
+                        kind: ExprKind::Index {
+                            object: Box::new(obj),
+                            index: Box::new(idx),
+                        },
+                        span,
+                    }
+                }
+            };
+            out.push(Stmt {
+                kind: StmtKind::VarDecl {
+                    mutable,
+                    name,
+                    type_ann: None,
+                    init: Some(value),
+                },
+                span,
+            });
+        }
+        out
     }
 
     fn parse_if(&mut self) -> Result<Stmt> {

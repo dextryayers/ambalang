@@ -1,0 +1,7 @@
+[fitur]
+nama = "-"
+kategori = "operator"
+jenis = "operator"
+status = "implemented"
+fungsi = "kurang"
+conto = "5 - 2"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "ing"
+kategori = "operator"
+jenis = "keyword"
+status = "implemented"
+fungsi = "uji keanggotaan"
+conto = "2 ing xs"

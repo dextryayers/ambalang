@@ -1,0 +1,7 @@
+[fitur]
+nama = "paket"
+kategori = "modul"
+jenis = "keyword"
+status = "implemented"
+fungsi = "deklarasi paket"
+conto = "paket math"

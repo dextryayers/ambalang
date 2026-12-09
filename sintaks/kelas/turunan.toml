@@ -1,0 +1,7 @@
+[fitur]
+nama = "turunan"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "parent / super"
+conto = "turunan(jeneng)"

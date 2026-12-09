@@ -1,0 +1,7 @@
+[fitur]
+nama = "muter"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "loop while"
+conto = "muter i < 5 { i += 1 }"

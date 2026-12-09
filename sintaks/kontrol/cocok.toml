@@ -1,0 +1,7 @@
+[fitur]
+nama = "cocok"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "match"
+conto = "cocok x { nalika 1 { omong(1) } }"

@@ -1,0 +1,7 @@
+[fitur]
+nama = ":="
+kategori = "variabel"
+jenis = "operator"
+status = "implemented"
+fungsi = "deklarasi singkat"
+conto = "y := 2"

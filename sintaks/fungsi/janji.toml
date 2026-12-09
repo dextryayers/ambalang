@@ -1,0 +1,7 @@
+[fitur]
+nama = "janji"
+kategori = "fungsi"
+jenis = "keyword"
+status = "implemented"
+fungsi = "bungkus promise"
+conto = "janji(5)"

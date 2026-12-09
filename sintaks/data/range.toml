@@ -1,0 +1,7 @@
+[fitur]
+nama = ".."
+kategori = "data"
+jenis = "operator"
+status = "implemented"
+fungsi = "range eksklusif lan inklusif (..=)"
+conto = "0..=5"

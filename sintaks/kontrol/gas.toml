@@ -1,0 +1,7 @@
+[fitur]
+nama = "gas"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "fire-and-forget"
+conto = "gas kerja(21)"

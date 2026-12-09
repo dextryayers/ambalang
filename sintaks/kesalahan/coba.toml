@@ -1,0 +1,7 @@
+[fitur]
+nama = "coba"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "implemented"
+fungsi = "blok try"
+conto = "coba { }"

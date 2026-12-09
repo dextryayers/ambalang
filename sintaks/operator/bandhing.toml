@@ -1,0 +1,7 @@
+[fitur]
+nama = "== != < <= > >="
+kategori = "operator"
+jenis = "operator"
+status = "implemented"
+fungsi = "perbandingan"
+conto = "x >= 10"

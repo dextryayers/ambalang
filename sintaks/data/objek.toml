@@ -1,0 +1,7 @@
+[fitur]
+nama = "{k: v}"
+kategori = "data"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "literal objek"
+conto = "muwani o = {a: 1}"

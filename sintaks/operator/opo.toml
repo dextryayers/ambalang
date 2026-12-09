@@ -1,0 +1,7 @@
+[fitur]
+nama = "opo"
+kategori = "operator"
+jenis = "keyword"
+status = "implemented"
+fungsi = "jenis nilai"
+conto = "opo 42"

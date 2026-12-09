@@ -1,0 +1,7 @@
+[fitur]
+nama = "nalika"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "case match"
+conto = "nalika 1 { omong(1) }"

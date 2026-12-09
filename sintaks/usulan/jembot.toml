@@ -1,0 +1,7 @@
+[fitur]
+nama = "jembot"
+kategori = "usulan"
+jenis = "konstruk"
+status = "rejected"
+fungsi = "pemicu GC"
+conto = "jembot()"

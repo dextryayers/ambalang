@@ -1,0 +1,7 @@
+[fitur]
+nama = "nganggo"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "with / scope guard (mlebu-metu)"
+conto = "nganggo r = buka() { omong(r) }"

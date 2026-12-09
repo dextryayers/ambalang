@@ -1,0 +1,7 @@
+[fitur]
+nama = "...xs"
+kategori = "fungsi"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "parameter variadic"
+conto = "gawe f(...xs: angka)"

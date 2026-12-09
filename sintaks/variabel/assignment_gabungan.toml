@@ -1,0 +1,7 @@
+[fitur]
+nama = "+="
+kategori = "variabel"
+jenis = "operator"
+status = "implemented"
+fungsi = "assignment gabungan (+= -= *= /= %=)"
+conto = "x += 1"

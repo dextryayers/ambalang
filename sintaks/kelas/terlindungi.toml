@@ -1,0 +1,7 @@
+[fitur]
+nama = "terlindungi"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "akses terlindungi"
+conto = "terlindungi gawe bantu() { }"

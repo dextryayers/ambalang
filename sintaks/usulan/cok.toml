@@ -1,0 +1,8 @@
+[fitur]
+nama = "cok"
+kategori = "usulan"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "assertion"
+conto = "cok(x > 0)"
+kanonik = "std/test"

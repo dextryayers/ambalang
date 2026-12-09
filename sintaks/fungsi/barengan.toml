@@ -1,0 +1,7 @@
+[fitur]
+nama = "barengan gawe"
+kategori = "fungsi"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "fungsi async"
+conto = "barengan gawe kerja() { balek 1 }"

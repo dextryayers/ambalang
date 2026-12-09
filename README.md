@@ -365,6 +365,8 @@ Ringkasan saben unsur sintaks. Referensi rinci ana ing
 | Anotasi tipe | `:` | `muwani n: angka = 1` |
 | Assignment | `=` | `x = 3` |
 | Assignment gabungan | `+=` `-=` `*=` `/=` `%=` | `x += 1` |
+| Destrukturisasi larik | `muwani [a, b] = xs` | `muwani [a, b] = [1, 2]` |
+| Destrukturisasi objek | `muwani {k: x} = o` | `muwani {jeneng: j} = user` |
 | Bener / salah | `iyo` / `ora` | `muwani aktif = iyo` |
 | Nilai kosong | `kosong` | `muwani data = kosong` |
 
@@ -518,6 +520,7 @@ Ringkasan saben unsur sintaks. Referensi rinci ana ing
 | Basa Inggris / Indonesia | Ambalang |
 | --- | --- |
 | variable | `muwani` |
+| destructuring | `muwani [a, b] = xs` |
 | constant | `saklek` |
 | function | `gawe` |
 | lambda | `gawe (...)` |
@@ -1473,7 +1476,20 @@ omong(gabung(a.peta([1, 2, 3], gawe (x: angka): angka { balek x * x }), ","))
 Lambda types print as `fungsi(param...) -> hasil`, and calling a non-function
 value is an error.
 
-### 67. Complete example
+### 67. Destructuring declaration
+
+```amb
+muwani [a, b] = [10, 20]
+muwani {jeneng: j, umur: u} = {jeneng: "Amba", umur: 3}
+muwani {x} = {x: 9}
+```
+
+- `[...]` njupuk elemen miturut indeks; sumber kudu larik utawa teks.
+- `{kunci: jeneng}` njupuk field/kunci; `{kunci}` minangka singkatan.
+- Sumber dievaluasi sepisan; saben target dadi variabel biasa.
+- Bisa nganggo `muwani` utawa `saklek`, ing tingkat modul utawa ing njero fungsi.
+
+### 68. Complete example
 
 ```amb
 paket conto
@@ -1711,6 +1727,20 @@ flowchart LR
     I --> L[".wgsl"]
 ```
 
+### Declarative syntax branches
+
+Vocabulary and feature metadata live outside the compiler core in
+`sintaks/<kategori>/<fitur>.toml` - one folder branch per construct. Each
+branch records the canonical name, category, kind, status (`implemented`,
+`proposed`, `duplikat`, or `rejected`), a short function, and an example.
+`tests/tooling.rs` enforces unique names, matching categories, valid statuses,
+and that implemented keywords/built-ins exist in `src/lang.rs`.
+
+The parser and code generator remain in Rust: the branches are an
+authoritative catalog and vocabulary source, not dynamically loaded parser
+plugins. A fully plugin-based grammar would require a stable syntax-plugin
+interface and is tracked as roadmap work.
+
 ### Front end
 
 - `src/lexer.rs` tokenizes identifiers, numbers, strings, comments, and
@@ -1895,6 +1925,7 @@ ambalang/
 ├── tools/
 │   ├── stdlib-index.sh      # regenerate std/KATALOG.md
 │   └── stdlib-check.sh      # import/check every std module
+├── sintaks/                 # cabang TOML: folder per kategori lan fitur
 ├── packaging/
 │   ├── version.sh           # version from Cargo.toml
 │   ├── build-all.sh         # every package the host can build

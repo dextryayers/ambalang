@@ -1,0 +1,7 @@
+[fitur]
+nama = "nekora"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "else / default match"
+conto = "nekora { omong(1) }"

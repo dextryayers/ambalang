@@ -1,0 +1,7 @@
+[fitur]
+nama = "akhir"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "implemented"
+fungsi = "finally"
+conto = "akhir { omong(1) }"

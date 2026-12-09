@@ -1,0 +1,7 @@
+[fitur]
+nama = "anyar"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "instansiasi"
+conto = "anyar Kucing(\"Tom\")"

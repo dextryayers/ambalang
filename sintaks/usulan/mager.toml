@@ -1,0 +1,7 @@
+[fitur]
+nama = "mager"
+kategori = "usulan"
+jenis = "konstruk"
+status = "proposed"
+fungsi = "evaluasi lazy"
+conto = "mager(100 * 200)"

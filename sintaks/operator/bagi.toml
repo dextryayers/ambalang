@@ -1,0 +1,7 @@
+[fitur]
+nama = "/"
+kategori = "operator"
+jenis = "operator"
+status = "implemented"
+fungsi = "bagi (integer memotong)"
+conto = "7 / 2"

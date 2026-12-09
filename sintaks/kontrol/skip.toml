@@ -1,0 +1,7 @@
+[fitur]
+nama = "skip"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "continue"
+conto = "skip"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "muwani {k: v}"
+kategori = "variabel"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "destrukturisasi objek"
+conto = "muwani {jeneng: j} = user"

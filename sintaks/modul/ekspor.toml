@@ -1,0 +1,7 @@
+[fitur]
+nama = "ekspor"
+kategori = "modul"
+jenis = "keyword"
+status = "implemented"
+fungsi = "ekspor simbol"
+conto = "ekspor gawe f() { }"

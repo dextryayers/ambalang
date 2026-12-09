@@ -319,6 +319,17 @@ impl<'a> BorrowChecker<'a> {
                 }
                 Ok(())
             }
+            StmtKind::Destructure {
+                mutable,
+                init,
+                targets,
+            } => {
+                self.check_expr(init)?;
+                for (_, name) in targets {
+                    self.declare(name, *mutable, stmt.span)?;
+                }
+                Ok(())
+            }
             StmtKind::Block(body) | StmtKind::Baku(body) => self.block(body),
             StmtKind::If {
                 cond,

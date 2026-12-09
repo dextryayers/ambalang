@@ -1,0 +1,7 @@
+[fitur]
+nama = "coli"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "for-each"
+conto = "coli x ing xs { omong(x) }"

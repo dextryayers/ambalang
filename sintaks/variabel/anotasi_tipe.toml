@@ -1,0 +1,7 @@
+[fitur]
+nama = ":"
+kategori = "variabel"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "anotasi tipe"
+conto = "muwani n: angka = 1"

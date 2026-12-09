@@ -1,0 +1,7 @@
+[fitur]
+nama = "lekora"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "else if"
+conto = "lekora x == 0 { omong(0) }"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "tulis"
+kategori = "memori"
+jenis = "builtin"
+status = "implemented"
+fungsi = "tulis liwat pointer"
+conto = "tulis(p, 20)"

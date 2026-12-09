@@ -1,0 +1,7 @@
+[fitur]
+nama = "tangkep"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "implemented"
+fungsi = "catch"
+conto = "tangkep e { omong(e) }"

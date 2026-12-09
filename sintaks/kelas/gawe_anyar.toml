@@ -1,0 +1,7 @@
+[fitur]
+nama = "gawe anyar"
+kategori = "kelas"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "konstruktor"
+conto = "umum gawe anyar(n: teks) { iki.jeneng = n }"

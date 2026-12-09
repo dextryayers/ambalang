@@ -1,0 +1,7 @@
+[fitur]
+nama = "= nilai"
+kategori = "fungsi"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "parameter default"
+conto = "gawe f(a: angka = 10)"

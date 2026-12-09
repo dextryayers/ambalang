@@ -1,0 +1,7 @@
+[fitur]
+nama = "xs[i]"
+kategori = "data"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "akses indeks"
+conto = "xs[0]"

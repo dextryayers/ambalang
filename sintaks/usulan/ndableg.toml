@@ -1,0 +1,7 @@
+[fitur]
+nama = "ndableg"
+kategori = "usulan"
+jenis = "konstruk"
+status = "rejected"
+fungsi = "suppress error"
+conto = "ndableg { }"

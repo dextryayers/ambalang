@@ -1,0 +1,7 @@
+[fitur]
+nama = "nek"
+kategori = "kontrol"
+jenis = "keyword"
+status = "implemented"
+fungsi = "percabangan if"
+conto = "nek x > 0 { omong(x) }"

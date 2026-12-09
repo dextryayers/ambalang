@@ -1,0 +1,7 @@
+[fitur]
+nama = "pinjam"
+kategori = "memori"
+jenis = "keyword"
+status = "implemented"
+fungsi = "pinjaman biasa"
+conto = "pinjam x"

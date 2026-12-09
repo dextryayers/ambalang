@@ -1,0 +1,7 @@
+[fitur]
+nama = "[...]"
+kategori = "data"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "literal larik"
+conto = "muwani xs = [1, 2, 3]"

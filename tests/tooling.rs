@@ -479,3 +479,95 @@ fn test_runner_reports_pass_and_fail() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn collect_toml(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("baca sintaks") {
+        let path = entry.expect("entry").path();
+        if path.is_dir() {
+            collect_toml(&path, out);
+        } else if path.extension().and_then(|e| e.to_str()) == Some("toml") {
+            out.push(path);
+        }
+    }
+}
+
+fn parse_toml_simple(text: &str) -> std::collections::HashMap<String, String> {
+    let mut out = std::collections::HashMap::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') || line.starts_with('[') {
+            continue;
+        }
+        if let Some((key, value)) = line.split_once('=') {
+            let value = value.trim().trim_matches('"').replace("\\\"", "\"");
+            out.insert(key.trim().to_string(), value);
+        }
+    }
+    out
+}
+
+#[test]
+fn sintaks_branches_are_unique_and_valid() {
+    let root = root();
+    let mut files = Vec::new();
+    collect_toml(&root.join("sintaks"), &mut files);
+    assert!(files.len() >= 100, "cabang sintaks kurang: {}", files.len());
+
+    let lang = std::fs::read_to_string(root.join("src/lang.rs")).expect("baca lang.rs");
+    let mut seen = HashSet::new();
+    let mut statuses = HashSet::new();
+    for file in &files {
+        let text = std::fs::read_to_string(file).expect("baca toml");
+        let map = parse_toml_simple(&text);
+        let nama = map
+            .get("nama")
+            .unwrap_or_else(|| panic!("nama ilang: {}", file.display()));
+        assert!(
+            seen.insert(nama.clone()),
+            "nama sintaks dobel: {nama} ({})",
+            file.display()
+        );
+        let kategori = map
+            .get("kategori")
+            .unwrap_or_else(|| panic!("kategori ilang: {}", file.display()));
+        let folder = file
+            .parent()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        assert_eq!(
+            kategori, &folder,
+            "kategori ora cocog karo folder: {}",
+            file.display()
+        );
+        let status = map
+            .get("status")
+            .unwrap_or_else(|| panic!("status ilang: {}", file.display()));
+        assert!(
+            ["implemented", "proposed", "duplikat", "rejected"].contains(&status.as_str()),
+            "status ora valid '{status}': {}",
+            file.display()
+        );
+        statuses.insert(status.clone());
+        assert!(map.contains_key("conto"), "conto ilang: {}", file.display());
+        if status == "duplikat" {
+            assert!(
+                map.contains_key("kanonik"),
+                "duplikat tanpa kanonik: {}",
+                file.display()
+            );
+        }
+        if status == "implemented"
+            && matches!(map.get("jenis").map(|s| s.as_str()), Some("keyword") | Some("builtin"))
+            && nama.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            assert!(
+                lang.contains(nama.as_str()),
+                "keyword/builtin '{nama}' ora ana ing lang.rs"
+            );
+        }
+    }
+    for status in ["implemented", "proposed", "duplikat", "rejected"] {
+        assert!(statuses.contains(status), "status '{status}' ora dipakai");
+    }
+}

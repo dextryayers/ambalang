@@ -1,0 +1,7 @@
+[fitur]
+nama = "${...}"
+kategori = "data"
+jenis = "konstruk"
+status = "implemented"
+fungsi = "interpolasi teks"
+conto = "\"Halo, ${jeneng}\""

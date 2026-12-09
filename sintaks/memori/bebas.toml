@@ -1,0 +1,7 @@
+[fitur]
+nama = "bebas"
+kategori = "memori"
+jenis = "builtin"
+status = "implemented"
+fungsi = "bebas memori"
+conto = "bebas(p)"
