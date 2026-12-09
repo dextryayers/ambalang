@@ -24,10 +24,31 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use cli::Ui;
 use program::load_program;
 
+/// Jembar tumpukan kanggo thread mesin.
+///
+/// Parser, pamriksa tipe, borrow checker, lan codegen kabeh rekursif liwat
+/// wit AST. Kanthi budget tumpukan sing ditemtokake, watesan kedalaman
+/// parser kesamber sadurunge tumpukan entek ing kabeh platform, tinimbang
+/// gumantung marang ukuran bawaan thread utama (Windows mung 1 MiB).
+const ENGINE_STACK: usize = 64 * 1024 * 1024;
+
 fn main() {
     restore_sigpipe();
     let ui = Ui::detect();
-    if let Err(err) = run(&ui) {
+    // Mesin dijalanke ing thread dhewe supaya ukuran tumpukan ora gumantung
+    // marang platform.
+    let engine = std::thread::Builder::new()
+        .name("ambalang-engine".to_string())
+        .stack_size(ENGINE_STACK)
+        .spawn(move || run(&ui));
+    let result = match engine {
+        Ok(handle) => match handle.join() {
+            Ok(result) => result,
+            Err(_) => Err("mesin ambalang gagal (panic internal)".to_string()),
+        },
+        Err(err) => Err(format!("ora bisa nggawe thread mesin: {err}")),
+    };
+    if let Err(err) = result {
         ui.error(&err);
         process::exit(1);
     }

@@ -79,6 +79,7 @@ impl Style {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Ui {
     out: Style,
     err: Style,

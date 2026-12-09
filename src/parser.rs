@@ -1148,6 +1148,13 @@ impl Parser {
     }
 
     fn parse_pattern(&mut self) -> Result<Pattern> {
+        self.enter()?;
+        let result = self.parse_pattern_inner();
+        self.leave();
+        result
+    }
+
+    fn parse_pattern_inner(&mut self) -> Result<Pattern> {
         let negative = self.eat(&TokKind::Minus);
         let t = self.peek().clone();
         let pat = match &t.kind {
@@ -1270,6 +1277,13 @@ impl Parser {
     }
 
     fn parse_assign(&mut self) -> Result<Expr> {
+        self.enter()?;
+        let result = self.parse_assign_inner();
+        self.leave();
+        result
+    }
+
+    fn parse_assign_inner(&mut self) -> Result<Expr> {
         let left = self.parse_pipe()?;
         let op = match self.peek_kind() {
             TokKind::Assign => Some(AssignOp::Assign),
@@ -1559,6 +1573,13 @@ impl Parser {
     }
 
     fn parse_unary(&mut self) -> Result<Expr> {
+        self.enter()?;
+        let result = self.parse_unary_inner();
+        self.leave();
+        result
+    }
+
+    fn parse_unary_inner(&mut self) -> Result<Expr> {
         let start = self.peek().span;
         if let Some(word) = self.peek().word().map(|s| s.to_string()) {
             if word == "pinjam" {
