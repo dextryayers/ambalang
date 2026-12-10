@@ -246,7 +246,16 @@
           "include": "#builtins"
         },
         {
+          "include": "#types"
+        },
+        {
+          "include": "#calls"
+        },
+        {
           "include": "#operators"
+        },
+        {
+          "include": "#punctuation"
         }
       ]
     },
@@ -373,7 +382,7 @@
     "operators": {
       "patterns": [
         {
-          "match": ":=|\\*\\*|==|!=|<=|>=|&&|\\|\\||\\+=|-=|\\*=|/=|%=|<<|>>|\\.\\.=|\\|>|\\.\\.",
+          "match": "\\.\\.\\.|:=|\\*\\*|==|!=|<=|>=|&&|\\|\\||\\+=|-=|\\*=|/=|%=|<<|>>|\\.\\.=|\\|>|\\.\\.",
           "name": "keyword.operator.ambalang"
         },
         {

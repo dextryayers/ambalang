@@ -120,19 +120,17 @@ begin
     PathList := '';
   end;
 
+  ; Normalisasi: busak kabeh salinan, banjur tambahake sepisan.
   FilteredList := RemovePathEntry(PathList, EntryToAdd);
-  if FilteredList = PathList then
+  if FilteredList = '' then
   begin
-    if PathList = '' then
-    begin
-      NewPath := EntryToAdd;
-    end
-    else
-    begin
-      NewPath := PathList + ';' + EntryToAdd;
-    end;
-    RegWriteExpandStringValue(HKLM, SystemEnvironmentKey, PathValueName, NewPath);
+    NewPath := EntryToAdd;
+  end
+  else
+  begin
+    NewPath := FilteredList + ';' + EntryToAdd;
   end;
+  RegWriteExpandStringValue(HKLM, SystemEnvironmentKey, PathValueName, NewPath);
 end;
 
 procedure RemoveSystemPath;

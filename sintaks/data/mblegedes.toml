@@ -1,0 +1,8 @@
+[fitur]
+nama = "mblegedes"
+kategori = "data"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "hapus elemen koleksi"
+conto = "mblegedes(data, 0)"
+kanonik = "xs[0..i] + xs[i+1..]"

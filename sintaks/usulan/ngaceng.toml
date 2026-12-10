@@ -1,8 +1,0 @@
-[fitur]
-nama = "ngaceng"
-kategori = "usulan"
-jenis = "builtin"
-status = "duplikat"
-fungsi = "perpangkatan"
-conto = "ngaceng(2, 3)"
-kanonik = "**"

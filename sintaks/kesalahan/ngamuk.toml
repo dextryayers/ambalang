@@ -1,0 +1,8 @@
+[fitur]
+nama = "ngamuk"
+kategori = "kesalahan"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "fatal panic"
+conto = "ngamuk(\"x\")"
+kanonik = "mumet(\"x\")"

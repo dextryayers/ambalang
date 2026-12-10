@@ -129,10 +129,12 @@ pub struct Program {
 }
 
 pub fn load_program(path: &Path) -> Result<Program> {
+    let package_roots = crate::paket::import_roots(path).map_err(Diag::new)?;
     let mut loader = Loader {
         modules: Vec::new(),
         by_path: HashMap::new(),
         stack: Vec::new(),
+        package_roots,
     };
     let main = loader.load_file(path)?;
     let mut program = Program {
@@ -150,9 +152,36 @@ struct Loader {
     modules: Vec<ModuleData>,
     by_path: HashMap<PathBuf, usize>,
     stack: Vec<usize>,
+    package_roots: Vec<(String, PathBuf)>,
+}
+
+fn source_with_extension(mut path: PathBuf) -> PathBuf {
+    if path.extension().is_none() {
+        // Yen loro-lorone ana, header `.sirah` minangka pasuryan umum.
+        if path.with_extension("sirah").exists() {
+            path.set_extension("sirah");
+        } else {
+            path.set_extension("amb");
+        }
+    }
+    path
 }
 
 impl Loader {
+    fn resolve_package_import(&self, raw_path: &str) -> Option<PathBuf> {
+        for (name, root) in &self.package_roots {
+            let prefix = format!("{name}/");
+            let relative = raw_path.strip_prefix(&prefix).unwrap_or(raw_path);
+            for base in [root.clone(), root.join("src")] {
+                let full = source_with_extension(base.join(relative));
+                if full.exists() {
+                    return Some(full);
+                }
+            }
+        }
+        None
+    }
+
     fn load_file(&mut self, path: &Path) -> Result<usize> {
         let virtual_key = crate::pustaka::normalize(path);
         let (key, source) = match crate::pustaka::source_for(&virtual_key) {
@@ -242,16 +271,13 @@ impl Loader {
                     .unwrap_or_else(|| Path::new("."))
                     .join(&raw_path)
             };
-            if full.extension().is_none() {
-                // Yen loro-lorone ana, header `.sirah` minangka pasuryan umum.
-                if full.with_extension("sirah").exists() {
-                    full.set_extension("sirah");
-                } else {
-                    full.set_extension("amb");
+            full = source_with_extension(full);
+            if !full.exists() {
+                if crate::pustaka::looks_like_std(&raw_path) {
+                    full = crate::pustaka::virtual_import_path(&raw_path);
+                } else if let Some(found) = self.resolve_package_import(&raw_path) {
+                    full = found;
                 }
-            }
-            if !full.exists() && crate::pustaka::looks_like_std(&raw_path) {
-                full = crate::pustaka::virtual_import_path(&raw_path);
             }
             let target = self
                 .load_file(&full)

@@ -1,0 +1,8 @@
+[fitur]
+nama = "gibah"
+kategori = "fungsi"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "activity log"
+conto = "gibah(\"x\")"
+kanonik = "std/log"

@@ -52,6 +52,8 @@ struct Gen<'a> {
     main: usize,
     funcs: HashMap<String, FuncDef>,
     source_order: Vec<String>,
+    globals: HashMap<String, WT>,
+    global_lines: Vec<String>,
 }
 
 impl<'a> Gen<'a> {
@@ -61,6 +63,8 @@ impl<'a> Gen<'a> {
             main: program.main,
             funcs: HashMap::new(),
             source_order: Vec::new(),
+            globals: HashMap::new(),
+            global_lines: Vec::new(),
         }
     }
 
@@ -140,6 +144,39 @@ impl<'a> Gen<'a> {
                         ret,
                     },
                 );
+            } else if let ItemKind::Stmt(stmt) = &item.kind {
+                let StmtKind::VarDecl {
+                    mutable: false,
+                    name,
+                    type_ann,
+                    init,
+                } = &stmt.kind
+                else {
+                    continue;
+                };
+                let Some(init) = init else {
+                    return Err(self.err(
+                        stmt.span,
+                        format!("global '{}' kanggo WGSL butuh nilai wiwitan", name),
+                    ));
+                };
+                let Some((code, inferred)) = const_expr(init, &self.globals) else {
+                    return Err(self.err(
+                        stmt.span,
+                        format!(
+                            "nilai wiwitan global '{}' kanggo WGSL kudu konstanta angka/desimal/logika",
+                            name
+                        ),
+                    ));
+                };
+                let ty = match type_ann {
+                    Some(annotation) => self.resolve_wt(annotation, stmt.span)?,
+                    None => inferred,
+                };
+                let code = convert(&code, inferred, ty);
+                self.globals.insert(name.clone(), ty);
+                self.global_lines
+                    .push(format!("const g_{}: {} = {};", name, ty.wgsl(), code));
             }
         }
         if self.funcs.is_empty() {
@@ -229,6 +266,13 @@ impl<'a> Gen<'a> {
             ));
         }
         out.push('\n');
+        for global in &self.global_lines {
+            out.push_str(global);
+            out.push('\n');
+        }
+        if !self.global_lines.is_empty() {
+            out.push('\n');
+        }
         for h in &helpers {
             out.push_str(h);
             out.push('\n');
@@ -312,6 +356,139 @@ impl<'a> Gen<'a> {
         }
         out.push_str("}\n");
         Ok(out)
+    }
+}
+
+fn const_expr(expr: &Expr, globals: &HashMap<String, WT>) -> Option<(String, WT)> {
+    match &expr.kind {
+        ExprKind::Int(n) => Some((format!("{}", n), WT::I32)),
+        ExprKind::Float(f) => Some((format!("{:?}", f), WT::F32)),
+        ExprKind::Bool(b) => Some((if *b { "true" } else { "false" }.to_string(), WT::Bool)),
+        ExprKind::Ident(name) => globals
+            .get(name)
+            .map(|ty| (format!("g_{}", name), *ty)),
+        ExprKind::Unary { op, expr } => {
+            let (code, ty) = const_expr(expr, globals)?;
+            match op {
+                UnOp::Neg if ty.is_numeric() => Some((format!("(-{})", code), ty)),
+                UnOp::Pos => Some((code, ty)),
+                UnOp::Not if ty == WT::Bool => Some((format!("(!{})", code), WT::Bool)),
+                UnOp::BitNot if ty == WT::I32 => Some((format!("(~{})", code), WT::I32)),
+                _ => None,
+            }
+        }
+        ExprKind::Binary { op, left, right } => {
+            let (l, lt) = const_expr(left, globals)?;
+            let (r, rt) = const_expr(right, globals)?;
+            match op {
+                BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod | BinOp::Pow => {
+                    if !lt.is_numeric() || !rt.is_numeric() {
+                        return None;
+                    }
+                    let ty = join_num(lt, rt);
+                    if *op == BinOp::Pow && ty == WT::I32 {
+                        return None;
+                    }
+                    let sym = match op {
+                        BinOp::Add => "+",
+                        BinOp::Sub => "-",
+                        BinOp::Mul => "*",
+                        BinOp::Div => "/",
+                        BinOp::Mod => "%",
+                        BinOp::Pow => return Some((format!("pow({}, {})", convert(&l, lt, WT::F32), convert(&r, rt, WT::F32)), WT::F32)),
+                        _ => unreachable!(),
+                    };
+                    Some((
+                        format!(
+                            "({} {} {})",
+                            convert(&l, lt, ty),
+                            sym,
+                            convert(&r, rt, ty)
+                        ),
+                        ty,
+                    ))
+                }
+                BinOp::Eq | BinOp::Ne => {
+                    let ty = numeric_join_opt(lt, rt)?;
+                    let sym = if *op == BinOp::Eq { "==" } else { "!=" };
+                    Some((
+                        format!(
+                            "({} {} {})",
+                            convert(&l, lt, ty),
+                            sym,
+                            convert(&r, rt, ty)
+                        ),
+                        WT::Bool,
+                    ))
+                }
+                BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
+                    if !lt.is_numeric() || !rt.is_numeric() {
+                        return None;
+                    }
+                    let ty = join_num(lt, rt);
+                    let sym = match op {
+                        BinOp::Lt => "<",
+                        BinOp::Le => "<=",
+                        BinOp::Gt => ">",
+                        BinOp::Ge => ">=",
+                        _ => unreachable!(),
+                    };
+                    Some((
+                        format!(
+                            "({} {} {})",
+                            convert(&l, lt, ty),
+                            sym,
+                            convert(&r, rt, ty)
+                        ),
+                        WT::Bool,
+                    ))
+                }
+                BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor | BinOp::Shl | BinOp::Shr => {
+                    if lt != WT::I32 || rt != WT::I32 {
+                        return None;
+                    }
+                    let sym = match op {
+                        BinOp::BitAnd => "&",
+                        BinOp::BitOr => "|",
+                        BinOp::BitXor => "^",
+                        BinOp::Shl => "<<",
+                        BinOp::Shr => ">>",
+                        _ => unreachable!(),
+                    };
+                    Some((format!("({} {} {})", l, sym, r), WT::I32))
+                }
+                BinOp::In => None,
+            }
+        }
+        ExprKind::Logical { op, left, right } => {
+            let (l, lt) = const_expr(left, globals)?;
+            let (r, rt) = const_expr(right, globals)?;
+            if lt != WT::Bool || rt != WT::Bool {
+                return None;
+            }
+            let sym = match op {
+                LogicalOp::And => "&&",
+                LogicalOp::Or => "||",
+            };
+            Some((format!("({} {} {})", l, sym, r), WT::Bool))
+        }
+        ExprKind::Ternary {
+            cond,
+            then_expr,
+            else_expr,
+        } => {
+            let (c, ct) = const_expr(cond, globals)?;
+            if ct != WT::Bool {
+                return None;
+            }
+            let (t, tt) = const_expr(then_expr, globals)?;
+            let (e, et) = const_expr(else_expr, globals)?;
+            if tt != et {
+                return None;
+            }
+            Some((format!("select({}, {}, {})", e, t, c), tt))
+        }
+        _ => None,
     }
 }
 
@@ -453,6 +630,32 @@ impl<'a, 'b> FnGen<'a, 'b> {
                     if result.is_err() {
                         break;
                     }
+                }
+                self.scopes.pop();
+                self.indent -= 1;
+                self.line("}".to_string());
+                result
+            }
+            StmtKind::DoUntil { cond, body } => {
+                self.line("loop {".to_string());
+                self.indent += 1;
+                self.scopes.push(HashMap::new());
+                let mut result = Ok(());
+                for s in body {
+                    result = self.stmt(s);
+                    if result.is_err() {
+                        break;
+                    }
+                }
+                if result.is_ok() {
+                    result = match self.expr(cond) {
+                        Ok((code, WT::Bool)) => {
+                            self.line(format!("if ({}) {{ break; }}", code));
+                            Ok(())
+                        }
+                        Ok(_) => Err(self.err(cond.span, "syarat nganti kanggo WGSL kudu logika")),
+                        Err(error) => Err(error),
+                    };
                 }
                 self.scopes.pop();
                 self.indent -= 1;
@@ -603,10 +806,15 @@ impl<'a, 'b> FnGen<'a, 'b> {
             }
             ExprKind::Float(f) => Ok((format!("{:?}", f), WT::F32)),
             ExprKind::Bool(b) => Ok((if *b { "true" } else { "false" }.to_string(), WT::Bool)),
-            ExprKind::Ident(name) => match self.lookup(name) {
-                Some(ty) => Ok((format!("v_{}", name), ty)),
-                None => Err(self.err(expr.span, format!("variabel '{}' ora ditemokake ing WGSL", name))),
-            },
+            ExprKind::Ident(name) => {
+                if let Some(ty) = self.lookup(name) {
+                    Ok((format!("v_{}", name), ty))
+                } else if let Some(ty) = self.gen.globals.get(name) {
+                    Ok((format!("g_{}", name), *ty))
+                } else {
+                    Err(self.err(expr.span, format!("variabel '{}' ora ditemokake ing WGSL", name)))
+                }
+            }
             ExprKind::Unary { op, expr } => {
                 let (code, ty) = self.expr(expr)?;
                 match op {
@@ -739,6 +947,24 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 "exp" => (format!("exp({})", convert(&code, ty, WT::F32)), WT::F32),
                 _ => unreachable!(),
             }));
+        }
+        if name == "atan2" {
+            if args.len() != 2 {
+                return Err(self.err(span, "atan2 butuh 2 argumen"));
+            }
+            let (y, yt) = self.expr(&args[0])?;
+            let (x, xt) = self.expr(&args[1])?;
+            if !yt.is_numeric() || !xt.is_numeric() {
+                return Err(self.err(span, "atan2 butuh angka"));
+            }
+            return Ok(Some((
+                format!(
+                    "atan2({}, {})",
+                    convert(&y, yt, WT::F32),
+                    convert(&x, xt, WT::F32)
+                ),
+                WT::F32,
+            )));
         }
         if name == "min" || name == "maks" {
             if args.len() != 2 {
@@ -1089,5 +1315,17 @@ mod tests {
     fn rejects_non_numeric_signature() {
         let err = gen("gawe salam(n: teks): teks {\n    balek n;\n}\n").expect_err("kudu gagal");
         assert!(err.to_string().contains("ora didhukung backend WGSL"));
+    }
+
+    #[test]
+    fn supports_numeric_globals_do_until_and_atan2() {
+        let out = gen(
+            "saklek PI: desimal = 3.14;\ngawe f(x: desimal): desimal {\n    muwani i = 0.0;\n    nganti i >= x {\n        i += 1.0;\n    }\n    balek atan2(i, PI);\n}\n",
+        )
+        .expect("wgsl globals lan do-until");
+        assert!(out.contains("const g_PI: f32 = 3.14;"), "{out}");
+        assert!(out.contains("loop {"), "{out}");
+        assert!(out.contains("break;"), "{out}");
+        assert!(out.contains("atan2(v_i, g_PI)"), "{out}");
     }
 }

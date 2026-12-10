@@ -1,0 +1,8 @@
+[fitur]
+nama = "kemproh"
+kategori = "fungsi"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "trim teks"
+conto = "kemproh(s)"
+kanonik = "trim(s)"

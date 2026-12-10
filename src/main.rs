@@ -3,8 +3,11 @@ mod borrow;
 mod cli;
 mod codegen;
 mod error;
+mod fmt;
 mod lang;
 mod lexer;
+mod optimize;
+mod paket;
 mod parser;
 mod program;
 mod sintaks;
@@ -16,7 +19,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::env;
 use std::fs;
 use std::hash::{Hash, Hasher};
-use std::io::{IsTerminal, Write};
+use std::io::{IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{self, Command, Stdio};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -97,6 +100,7 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
             }
             cmd_check(ui, Path::new(&input))
         }
+        "fmt" | "format" => cmd_fmt(args),
         "emit-c" => {
             let (input, output, debug) = parse_build_args(args)?;
             if debug {
@@ -127,6 +131,7 @@ fn run(ui: &Ui) -> std::result::Result<(), String> {
             }
             cmd_new(Path::new(&name))
         }
+        "paket" | "package" => paket::cli(args),
         "sintaks" | "kamus" => {
             let target = args.next();
             if args.next().is_some() {
@@ -290,6 +295,117 @@ fn check(input: &Path) -> std::result::Result<(), String> {
     }
 }
 
+fn collect_amb_paths(path: &Path, out: &mut Vec<PathBuf>) -> std::result::Result<(), String> {
+    let meta = fs::metadata(path).map_err(|e| format!("ora bisa mbukak '{}': {e}", path.display()))?;
+    if meta.is_file() {
+        out.push(path.to_path_buf());
+        return Ok(());
+    }
+    if !meta.is_dir() {
+        return Ok(());
+    }
+    let mut entries: Vec<PathBuf> = fs::read_dir(path)
+        .map_err(|e| format!("ora bisa maca '{}': {e}", path.display()))?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .collect();
+    entries.sort();
+    for entry in entries {
+        let entry_meta = match fs::metadata(&entry) {
+            Ok(meta) => meta,
+            Err(_) => continue,
+        };
+        if entry_meta.is_dir() {
+            collect_amb_paths(&entry, out)?;
+        } else if entry_meta.is_file()
+            && matches!(entry.extension().and_then(|e| e.to_str()), Some("amb" | "sirah"))
+        {
+            out.push(entry);
+        }
+    }
+    Ok(())
+}
+
+fn cmd_fmt(args: impl Iterator<Item = String>) -> std::result::Result<(), String> {
+    let mut check = false;
+    let mut to_stdout = false;
+    let mut inputs: Vec<String> = Vec::new();
+
+    for arg in args {
+        match arg.as_str() {
+            "--check" => check = true,
+            "--stdout" => to_stdout = true,
+            "-h" | "--help" => {
+                println!("PANGUUNAAN: ambalang fmt [--check] [--stdout] <berkas|direktori|->...");
+                return Ok(());
+            }
+            "-" => inputs.push(arg),
+            other if other.starts_with('-') => {
+                return Err(format!("opsi ora dingerteni kanggo 'fmt': {other}"))
+            }
+            _ => inputs.push(arg),
+        }
+    }
+
+    if inputs.is_empty() {
+        return Err("jalur berkas utawa direktori dibutuhake kanggo 'fmt'".to_string());
+    }
+    if check && to_stdout {
+        return Err("'--check' lan '--stdout' ora bisa bebarengan".to_string());
+    }
+
+    let mut files: Vec<String> = Vec::new();
+    for input in inputs {
+        if input == "-" {
+            files.push(input);
+        } else {
+            let mut found = Vec::new();
+            collect_amb_paths(Path::new(&input), &mut found)?;
+            files.extend(found.into_iter().map(|path| path.to_string_lossy().into_owned()));
+        }
+    }
+    if files.is_empty() {
+        return Err("ora ana berkas .amb utawa .sirah sing ditemokake".to_string());
+    }
+    if to_stdout && files.len() > 1 {
+        return Err("'--stdout' mung kanggo siji berkas".to_string());
+    }
+
+    let mut needs_format = false;
+    for file in files {
+        let (source, label) = if file == "-" {
+            let mut source = String::new();
+            std::io::stdin()
+                .read_to_string(&mut source)
+                .map_err(|e| format!("ora bisa maca stdin: {e}"))?;
+            (source, "<stdin>".to_string())
+        } else {
+            (
+                fs::read_to_string(&file).map_err(|e| format!("ora bisa maca '{file}': {e}"))?,
+                file.clone(),
+            )
+        };
+        let formatted = fmt::format_source(&source);
+
+        if check {
+            if formatted != source {
+                needs_format = true;
+                println!("{label}");
+            }
+            continue;
+        }
+        if to_stdout || file == "-" {
+            print!("{formatted}");
+        } else if formatted != source {
+            fs::write(&file, formatted).map_err(|e| format!("ora bisa nulis '{file}': {e}"))?;
+        }
+    }
+
+    if needs_format {
+        return Err("sawetara berkas durung diformat".to_string());
+    }
+    Ok(())
+}
+
 fn cmd_emit_c(input: &Path, output: Option<&Path>) -> std::result::Result<(), String> {
     let source = compile_source(input)?;
     if let Some(path) = output {
@@ -335,7 +451,8 @@ fn cmd_emit_wgsl(
     only: Option<&str>,
     output: Option<&Path>,
 ) -> std::result::Result<(), String> {
-    let program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    let mut program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    optimize::optimize_program(&mut program);
     let source = wgsl::generate(&program, only).map_err(|d: error::Diag| d.render())?;
     if let Some(path) = output {
         fs::write(path, source)
@@ -509,7 +626,8 @@ fn compile_c(source: &str, output: &Path, debug: bool) -> std::result::Result<()
 }
 
 fn compile_source(input: &Path) -> std::result::Result<String, String> {
-    let program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    let mut program = load_program(input).map_err(|d: error::Diag| d.render())?;
+    optimize::optimize_program(&mut program);
     codegen::generate(&program).map_err(|d: error::Diag| d.render())
 }
 

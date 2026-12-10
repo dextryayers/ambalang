@@ -1,8 +1,14 @@
 {
-  "name": "ambalang",
-  "displayName": "Ambalang",
-  "description": "Syntax highlighting and editor configuration for the Ambalang programming language",
+  "name": "ambalang-language",
+  "displayName": "Ambalang Javanese Language Support",
+  "description": "Smart Ambalang syntax, completion, diagnostics, and hover for VS Code",
   "version": "0.1.27",
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:ambalang",
+    "onCommand:ambalang.checkDocument",
+    "onCommand:ambalang.clearDiagnostics"
+  ],
   "publisher": "HanifAbdur",
   "license": "MIT",
   "keywords": [
@@ -10,6 +16,9 @@
     "textmate",
     "grammar",
     "syntax-highlighting",
+    "autocomplete",
+    "diagnostics",
+    "hover",
     "vscode"
   ],
   "engines": {
@@ -19,6 +28,36 @@
     "Programming Languages"
   ],
   "contributes": {
+    "commands": [
+      {
+        "command": "ambalang.checkDocument",
+        "title": "Ambalang: Check Document"
+      },
+      {
+        "command": "ambalang.clearDiagnostics",
+        "title": "Ambalang: Clear Diagnostics"
+      }
+    ],
+    "configuration": {
+      "title": "Ambalang",
+      "properties": {
+        "ambalang.compilerPath": {
+          "type": "string",
+          "default": "ambalang",
+          "description": "Path or command name for the Ambalang compiler."
+        },
+        "ambalang.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check Ambalang documents with the compiler."
+        },
+        "ambalang.diagnostics.onType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check documents while typing, not only on save."
+        }
+      }
+    },
     "languages": [
       {
         "id": "ambalang",

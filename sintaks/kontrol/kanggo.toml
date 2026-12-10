@@ -1,0 +1,8 @@
+[fitur]
+nama = "kanggo"
+kategori = "kontrol"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "iterator loop"
+conto = "kanggo x ing xs { }"
+kanonik = "coli x ing xs { }"

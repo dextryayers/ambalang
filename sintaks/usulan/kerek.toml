@@ -1,8 +1,0 @@
-[fitur]
-nama = "kerek"
-kategori = "usulan"
-jenis = "keyword"
-status = "duplikat"
-fungsi = "increment"
-conto = "kerek x"
-kanonik = "x += 1"

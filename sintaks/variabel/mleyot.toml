@@ -1,0 +1,7 @@
+[fitur]
+nama = "mleyot"
+kategori = "variabel"
+jenis = "builtin"
+status = "proposed"
+fungsi = "nullify nilai"
+conto = "mleyot(x)"

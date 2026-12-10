@@ -1,0 +1,8 @@
+[fitur]
+nama = "ndower"
+kategori = "data"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "gabung koleksi"
+conto = "ndower(data, [\"Ambalang\"])"
+kanonik = "+ (gabung larik)"

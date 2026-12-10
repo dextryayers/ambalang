@@ -1,0 +1,8 @@
+[fitur]
+nama = "jomok"
+kategori = "operator"
+jenis = "builtin"
+status = "duplikat"
+fungsi = "cek kesamaan"
+conto = "jomok(a, b)"
+kanonik = "=="

@@ -1,8 +1,0 @@
-[fitur]
-nama = "pecicilan"
-kategori = "usulan"
-jenis = "keyword"
-status = "duplikat"
-fungsi = "eksekusi paralel"
-conto = "pecicilan { }"
-kanonik = "barengan + enteni"

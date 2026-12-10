@@ -1,0 +1,7 @@
+[fitur]
+nama = "jembot"
+kategori = "memori"
+jenis = "konstruk"
+status = "rejected"
+fungsi = "pemicu GC"
+conto = "jembot()"

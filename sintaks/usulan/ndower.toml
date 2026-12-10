@@ -1,8 +1,0 @@
-[fitur]
-nama = "ndower"
-kategori = "usulan"
-jenis = "builtin"
-status = "duplikat"
-fungsi = "gabung koleksi"
-conto = "ndower(data, [\"Ambalang\"])"
-kanonik = "+ (gabung larik)"

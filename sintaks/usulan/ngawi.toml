@@ -1,8 +1,0 @@
-[fitur]
-nama = "ngawi"
-kategori = "usulan"
-jenis = "keyword"
-status = "duplikat"
-fungsi = "konversi teks"
-conto = "ngawi(angka)"
-kanonik = "\"\" + angka"

@@ -1,0 +1,8 @@
+[fitur]
+nama = "nguwawur"
+kategori = "fungsi"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "acak rentang"
+conto = "nguwawur(1, 100)"
+kanonik = "acak_rentang(1, 100)"

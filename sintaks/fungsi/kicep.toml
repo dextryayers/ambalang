@@ -1,0 +1,7 @@
+[fitur]
+nama = "kicep"
+kategori = "fungsi"
+jenis = "konstruk"
+status = "rejected"
+fungsi = "jeda output"
+conto = "kicep()"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "ngibul"
+kategori = "fungsi"
+jenis = "builtin"
+status = "proposed"
+fungsi = "mock data"
+conto = "ngibul(User)"

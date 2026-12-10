@@ -1,0 +1,8 @@
+[fitur]
+nama = "plonga-plongo"
+kategori = "data"
+jenis = "keyword"
+status = "duplikat"
+fungsi = "cek kosong"
+conto = "plonga-plongo(x)"
+kanonik = "dawa(x) == 0"

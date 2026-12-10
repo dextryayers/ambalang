@@ -320,6 +320,7 @@ ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
 ambalang run [--debug] <berkas.amb> [--] [argumen...]
 ambalang build [--debug] <berkas.amb> [-o <output>]
 ambalang check <berkas.amb>
+ambalang fmt [--check] [--stdout] <berkas|direktori|->...
 ambalang emit-c <berkas.amb> [-o <output>]
 ambalang emit-wgsl <berkas.amb> [--fungsi <nama>] [-o <output>]
 ambalang emit-ast <berkas.amb>
@@ -336,6 +337,7 @@ ambalang help
 | `run` | Compiles to a temporary executable and runs it. Arguments after `--` are forwarded to the program. |
 | `build` | Produces an executable next to the source, or at `-o`. |
 | `check` | Runs the front end, then checks the generated C with the C compiler. |
+| `fmt` | Formats `.amb`/`.sirah` files in place, or checks them with `--check`. |
 | `emit-c` | Writes the self-contained C program to stdout or a file. |
 | `emit-wgsl` | Emits WGSL for the supported numeric subset. `--fungsi` selects one entry point. |
 | `emit-ast` | Dumps the parsed AST of the main module. |

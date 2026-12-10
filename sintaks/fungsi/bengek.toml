@@ -1,0 +1,7 @@
+[fitur]
+nama = "bengek"
+kategori = "fungsi"
+jenis = "builtin"
+status = "proposed"
+fungsi = "warning/log"
+conto = "bengek(\"ati-ati\")"

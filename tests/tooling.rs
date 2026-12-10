@@ -708,3 +708,58 @@ fn uninstall_removes_broken_symlinks() {
     assert!(!path.is_symlink(), "broken symlink tetep ana");
     let _ = std::fs::remove_dir_all(target);
 }
+
+#[test]
+fn paket_path_dependency_resolves_and_is_usable_from_imports() {
+    let dir = temp_dir("paket");
+    let app = dir.join("app");
+    let lib = dir.join("lib");
+    std::fs::create_dir_all(&app).expect("mkdir app");
+    std::fs::create_dir_all(&lib).expect("mkdir lib");
+
+    std::fs::write(
+        lib.join("ambalang.toml"),
+        "[proyek]\njeneng = \"lib\"\nversi = \"0.1.0\"\n",
+    )
+    .expect("manifest lib");
+    std::fs::write(lib.join("kotak.amb"), "ekspor gawe ping(): angka { balek 42; }\n")
+        .expect("sumber lib");
+    std::fs::write(
+        app.join("ambalang.toml"),
+        "[proyek]\njeneng = \"app\"\nversi = \"0.1.0\"\n\n[dependensi.lib]\npath = \"../lib\"\nversi = \"^0.1.0\"\n",
+    )
+    .expect("manifest app");
+    std::fs::write(
+        app.join("main.amb"),
+        "impor \"lib/kotak.amb\" minangka kotak;\nomong(kotak.ping());\n",
+    )
+    .expect("sumber app");
+
+    let out = cli()
+        .current_dir(&app)
+        .args(["paket", "pasang"])
+        .output()
+        .expect("paket pasang");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lock = std::fs::read_to_string(app.join("ambalang.lock")).expect("lock");
+    assert!(lock.contains("[paket.lib]"), "{lock}");
+    assert!(lock.contains("path = \"../lib\""), "{lock}");
+
+    let out = cli()
+        .current_dir(&app)
+        .args(["run", "main.amb"])
+        .output()
+        .expect("run paket");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stdout).contains("42"));
+
+    let _ = std::fs::remove_dir_all(dir);
+}

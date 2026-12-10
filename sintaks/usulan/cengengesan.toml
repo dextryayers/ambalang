@@ -1,8 +1,0 @@
-[fitur]
-nama = "cengengesan"
-kategori = "usulan"
-jenis = "keyword"
-status = "duplikat"
-fungsi = "debug log"
-conto = "cengengesan(\"x\")"
-kanonik = "std/log"

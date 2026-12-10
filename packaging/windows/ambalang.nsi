@@ -25,7 +25,6 @@ ${UnStrLoc}
 Name "Ambalang"
 OutFile "${OUTFILE}"
 InstallDir "$PROGRAMFILES64\Ambalang"
-InstallDirRegKey HKLM "Software\Ambalang" "InstallDir"
 RequestExecutionLevel admin
 Unicode true
 SetCompressor /SOLID lzma
@@ -48,10 +47,19 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "MIT"
 
 Function .onInit
-    ; Windows 32-bit ora duwe $PROGRAMFILES64.
-    ${IfNot} ${RunningX64}
+    ; Windows 32-bit ora duwe $PROGRAMFILES64. Ing 64-bit, setel view
+    ; registry sadurunge maca lokasi instalasi supaya padha karo section
+    ; instalasi sing nulis ing view 64-bit.
+    ${If} ${RunningX64}
+        SetRegView 64
+        ReadRegStr $0 HKLM "Software\Ambalang" "InstallDir"
+        StrCmp $0 "" done_init
+        StrCpy $INSTDIR $0
+        Goto done_init
+    ${Else}
         StrCpy $INSTDIR "$PROGRAMFILES\Ambalang"
     ${EndIf}
+    done_init:
 FunctionEnd
 
 ; Hapus satu segmen PATH sing cocok, kanthi case-insensitive. Segmen liyane,
@@ -135,23 +143,19 @@ Section "Ambalang CLI" SecMain
     ; PATH kosong ora kena duwe `;` sing nambah direktori kosong ing awal.
     ReadRegStr $0 HKLM \
         "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path"
-    StrCpy $2 $0
     StrCpy $1 "$INSTDIR"
     Call RemovePathEntry
-    ; Takon: output padha karo input = $INSTDIR durung ana; output beda =
-    ; $INSTDIR wis ana (lan duplikat dibusak), supaya ora perlu nambah maneh.
-    StrCmp $0 $2 append_install_path already_in_path
-    append_install_path:
-        StrCmp $0 "" 0 append_install_path_with_semicolon
-        StrCpy $0 "$INSTDIR"
-        Goto write_install_path
-        append_install_path_with_semicolon:
-            StrCpy $0 "$0;$INSTDIR"
+    ; Normalisasi: $INSTDIR dibusak saka kabeh posisi, banjur ditambahake
+    ; sepisan ing pungkasan. PATH kosong ora entuk `;` ing wiwitan.
+    StrCmp $0 "" 0 append_install_path_with_semicolon
+    StrCpy $0 "$INSTDIR"
+    Goto write_install_path
+    append_install_path_with_semicolon:
+        StrCpy $0 "$0;$INSTDIR"
     write_install_path:
         WriteRegExpandStr HKLM \
             "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" \
             "Path" "$0"
-    already_in_path:
 SectionEnd
 
 ; Bentuk fungsi uninstaller sing padha kanggo PATH. Kedhaftar jeneng dhewe;

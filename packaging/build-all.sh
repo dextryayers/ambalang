@@ -93,11 +93,12 @@ linux_set "$ROOT/target/aarch64-unknown-linux-gnu/release/ambalang" aarch64 arm6
 
 windows_set x86_64 "$ROOT/target/x86_64-pc-windows-gnu/release/ambalang.exe"
 windows_set i686 "$ROOT/target/i686-pc-windows-gnu/release/ambalang.exe"
+windows_set aarch64 "$ROOT/target/aarch64-pc-windows-gnullvm/release/ambalang.exe"
 
 macos_set arm64 "$ROOT/target/aarch64-apple-darwin/release/ambalang"
 macos_set x86_64 "$ROOT/target/x86_64-apple-darwin/release/ambalang"
 
-if have appimagetool && [ -n "${APPIMAGE_RUNTIME:-}" ]; then
+if have appimagetool; then
     run "$ROOT/packaging/linux/build-appimage.sh" x86_64 "$ROOT/target/release/ambalang"
 else
     skip "AppImage (butuh appimagetool lan APPIMAGE_RUNTIME)"

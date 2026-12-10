@@ -41,6 +41,8 @@ fi
 $SUDO mkdir -p "$BIN_DIR" "$MAN_DIR"
 $SUDO install -m 755 "$HERE/ambalang" "$BIN_DIR/ambalang"
 $SUDO install -m 644 "$HERE/ambalang.1" "$MAN_DIR/ambalang.1"
+# Binary sing diundhuh lumantar DMG bisa nduweni atribut quarantine Gatekeeper.
+$SUDO xattr -d com.apple.quarantine "$BIN_DIR/ambalang" 2>/dev/null || true
 
 printf '\nAmbalang kapasang ing %s/ambalang\n' "$BIN_DIR"
 printf 'Yen %s durung ana ing PATH, tambahake dhisik.\n' "$BIN_DIR"
