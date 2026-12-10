@@ -72,9 +72,14 @@ try {
     }
     $Win64 = if ($Platform -eq "x86") { "no" } else { "yes" }
     $ProgramFilesFolder = if ($Platform -eq "x86") { "ProgramFilesFolder" } else { "ProgramFiles64Folder" }
+    $ComponentGuid = switch ($Arch) {
+        "i686" { "D5F0B3E4-67A9-4C2D-8E8F-3B4C5D6E7F82" }
+        "aarch64" { "E601C4F5-78BA-4D3E-9F90-4C5D6E7F8093" }
+        default { "C4E9A2D3-56F8-4B1C-9D7E-2A3B4C5D6E71" }
+    }
     $Obj = Join-Path $Dist "ambalang.wixobj"
     $MsiPath = Join-Path $Dist "ambalang-$Version-windows-$Arch.msi"
-    & $Candle.Source -nologo -arch $Platform "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" "-dProgramFilesFolder=$ProgramFilesFolder" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
+    & $Candle.Source -nologo -arch $Platform "-dAppVersion=$Version" "-dBinaryPath=$Binary" "-dPlatform=$Platform" "-dWin64=$Win64" "-dProgramFilesFolder=$ProgramFilesFolder" "-dComponentGuid=$ComponentGuid" -out $Obj (Join-Path $PSScriptRoot "ambalang.wxs")
     & $Light.Source -nologo -o $MsiPath $Obj
     if (-not (Test-Path $MsiPath)) { throw "Installer .msi ora dihasilake: $MsiPath" }
 

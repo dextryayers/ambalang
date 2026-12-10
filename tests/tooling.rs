@@ -682,6 +682,15 @@ fn windows_build_requires_and_verifies_exe_and_msi() {
     }
     assert!(!build.contains("Write-Warning \"Inno Setup"));
     assert!(!build.contains("Write-Warning \"WiX Toolset"));
+    assert!(build.contains("-dComponentGuid=$ComponentGuid"));
+
+    let wix = std::fs::read_to_string(root().join("packaging/windows/ambalang.wxs"))
+        .expect("baca ambalang.wxs");
+    assert!(wix.contains("Guid=\"$(var.ComponentGuid)\""));
+    let wixl = std::fs::read_to_string(root().join("packaging/windows/build-wixl.sh"))
+        .expect("baca build-wixl.sh");
+    assert!(wixl.contains("-D ComponentGuid=\"$COMPONENT_GUID\""));
+    assert!(wixl.contains("D5F0B3E4-67A9-4C2D-8E8F-3B4C5D6E7F82"));
 }
 
 #[cfg(unix)]
