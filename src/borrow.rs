@@ -353,6 +353,15 @@ impl<'a> BorrowChecker<'a> {
                 Ok(())
             }
             StmtKind::Block(body) | StmtKind::Baku(body) => self.block(body),
+            StmtKind::Cangkeman(body) => {
+                for branch in body {
+                    self.push_scope();
+                    let result = self.stmt(branch);
+                    self.pop_scope();
+                    result?;
+                }
+                Ok(())
+            }
             StmtKind::If {
                 cond,
                 then_branch,

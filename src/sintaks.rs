@@ -4,6 +4,7 @@
 //! grammar lan codegen tetep ana ing Rust.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 include!(concat!(env!("OUT_DIR"), "/sintaks_data.rs"));
 
@@ -34,7 +35,7 @@ fn parse(text: &str) -> HashMap<String, String> {
     out
 }
 
-pub fn kabeh() -> Vec<Entri> {
+fn bangun() -> Vec<Entri> {
     SINTAKS_DATA
         .iter()
         .map(|(path, text)| {
@@ -53,6 +54,30 @@ pub fn kabeh() -> Vec<Entri> {
         .collect()
 }
 
+static ENTRI: OnceLock<Vec<Entri>> = OnceLock::new();
+
+fn kabeh_ref() -> &'static [Entri] {
+    ENTRI.get_or_init(bangun)
+}
+
+pub fn kabeh() -> &'static [Entri] {
+    kabeh_ref()
+}
+
 pub fn golek(nama: &str) -> Option<Entri> {
-    kabeh().into_iter().find(|e| e.nama == nama)
+    kabeh_ref().iter().find(|e| e.nama == nama).cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_is_parsed_once() {
+        let first = kabeh().as_ptr();
+        let second = kabeh().as_ptr();
+        assert_eq!(first, second);
+        assert!(kabeh().len() >= 100);
+        assert!(golek("muwani").is_some());
+    }
 }

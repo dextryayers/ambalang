@@ -177,6 +177,7 @@ pub enum StmtKind {
         default: Option<Vec<Stmt>>,
     },
     Gas(Expr),
+    Cangkeman(Vec<Stmt>),
     Exit(Option<Expr>),
     Baku(Vec<Stmt>),
     Expr(Expr),

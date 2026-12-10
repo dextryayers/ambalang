@@ -306,7 +306,7 @@
           "name": "keyword.other.class.ambalang"
         },
         {
-          "match": "\\b(nek|lekora|nekora|muter|coli|ing|nganti|mandek|skip|balek|cocok|nalika|nganggo|gas|wis)\\b",
+          "match": "\\b(nek|lekora|nekora|muter|coli|ing|nganti|mandek|skip|balek|cocok|nalika|nganggo|gas|kecirit|cangkeman|wis)\\b",
           "name": "keyword.control.ambalang"
         },
         {
@@ -334,7 +334,7 @@
     "builtins": {
       "patterns": [
         {
-          "match": "\\b(omong|raimu|takon|dawa|dorong|buang|kunci|sabar|alokasi|bebas|tulis)\\b",
+          "match": "\\b(omong|raimu|takon|dawa|dorong|buang|kunci|sabar|alokasi|bebas|tulis|celeng)\\b",
           "name": "support.function.builtin.core.ambalang"
         },
         {

@@ -185,6 +185,9 @@ fn optimize_stmt(stmt: Stmt) -> Stmt {
             default: default.map(|stmts| stmts.into_iter().map(optimize_stmt).collect()),
         },
         StmtKind::Gas(value) => StmtKind::Gas(optimize_expr(value)),
+        StmtKind::Cangkeman(body) => {
+            StmtKind::Cangkeman(body.into_iter().map(optimize_stmt).collect())
+        }
         StmtKind::Exit(value) => StmtKind::Exit(value.map(optimize_expr)),
         StmtKind::Baku(body) => StmtKind::Baku(body.into_iter().map(optimize_stmt).collect()),
         StmtKind::Expr(expr) => StmtKind::Expr(optimize_expr(expr)),

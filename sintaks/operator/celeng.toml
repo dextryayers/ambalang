@@ -2,6 +2,6 @@
 nama = "celeng"
 kategori = "operator"
 jenis = "builtin"
-status = "proposed"
+status = "implemented"
 fungsi = "paksa nilai ora kosong"
 conto = "muwani jeneng = celeng(data.jeneng);"

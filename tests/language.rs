@@ -1000,3 +1000,52 @@ fn destructuring_checks_the_source_type() {
     let err = fail("muwani [a] = 5;\n");
     assert!(err.contains("indeks butuh"), "{err}");
 }
+
+#[test]
+fn celeng_unwraps_non_null_and_rejects_null() {
+    let out = ok("muwani x: teks = \"isi\";\nomong(celeng(x));\n");
+    assert_eq!(out, "isi\n");
+    let err = fail("celeng(kosong);");
+    assert!(err.contains("celeng"), "{err}");
+}
+
+#[test]
+fn kecirit_runs_deferred_statements_in_reverse_scope_order() {
+    let out = ok(
+        r#"gawe f(): angka {
+    kecirit omong("siji");
+    kecirit omong("loro");
+    omong("awake");
+    balek 7;
+}
+omong(f());
+"#,
+    );
+    assert_eq!(out, "awake\nloro\nsiji\n7\n");
+}
+
+#[test]
+fn cangkeman_runs_branches_and_propagates_errors() {
+    let out = ok(
+        r#"gawe uji() {
+    muwani x = 1;
+    cangkeman {
+        { x = 2; omong("jero ${x}"); }
+    }
+    omong("njaba ${x}");
+}
+uji();
+"#,
+    );
+    assert_eq!(out, "jero 2\nnjaba 1\n");
+
+    let out = ok(
+        r#"coba {
+    cangkeman { ambyar("gagal"); }
+} tangkep e {
+    omong("ketangkep ${e}");
+}
+"#,
+    );
+    assert_eq!(out, "ketangkep gagal\n");
+}

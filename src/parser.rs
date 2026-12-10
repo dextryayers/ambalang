@@ -9,6 +9,7 @@ pub fn parse_program(tokens: Vec<Token>) -> Result<ModuleAst> {
         pos: 0,
         depth: 0,
         destr: 0,
+        defer_counter: 0,
     }
     .parse_module()
 }
@@ -22,6 +23,7 @@ struct Parser {
     pos: usize,
     depth: usize,
     destr: usize,
+    defer_counter: usize,
 }
 
 impl Parser {
@@ -559,6 +561,12 @@ impl Parser {
 
     fn parse_block_inner(&mut self) -> Result<Vec<Stmt>> {
         self.expect(&TokKind::LBrace, "'{'")?;
+        self.parse_block_tail()
+    }
+
+    /// Nerusake isi blok nganti `}`. Dipisah supaya `kecirit` bisa ngemas
+    /// statement sakwise menyang `coba/akhir` tanpa mbaleni kurung buka.
+    fn parse_block_tail(&mut self) -> Result<Vec<Stmt>> {
         let mut stmts = Vec::new();
         loop {
             if self.eat(&TokKind::Semicolon) {
@@ -571,12 +579,73 @@ impl Parser {
             if self.at_eof() {
                 return Err(self.err_here("blok ora ditutup"));
             }
+            if self.check_word("kecirit") {
+                let span = self.advance().span;
+                let expr = self.parse_expr()?;
+                self.eat(&TokKind::Semicolon);
+                self.enter()?;
+                let rest = self.parse_block_tail();
+                self.leave();
+                let rest = rest?;
+                stmts.extend(self.defer_stmts(expr, span, rest));
+                return Ok(stmts);
+            }
             let stmt = self.parse_stmt()?;
             for expanded in self.expand_destructure(stmt) {
                 stmts.push(expanded);
             }
         }
         Ok(stmts)
+    }
+
+    fn defer_stmts(&mut self, expr: Expr, span: Span, rest: Vec<Stmt>) -> Vec<Stmt> {
+        let id = self.defer_counter;
+        self.defer_counter += 1;
+        let name = format!("__defer_{id}");
+        let lambda = Expr {
+            kind: ExprKind::Lambda {
+                params: Vec::new(),
+                ret_type: None,
+                body: vec![Stmt {
+                    kind: StmtKind::Expr(expr),
+                    span,
+                }],
+            },
+            span,
+        };
+        let declaration = Stmt {
+            kind: StmtKind::VarDecl {
+                mutable: false,
+                name: name.clone(),
+                type_ann: None,
+                init: Some(lambda),
+            },
+            span,
+        };
+        let callee = Expr {
+            kind: ExprKind::Ident(name),
+            span,
+        };
+        let call = Expr {
+            kind: ExprKind::Call {
+                callee: Box::new(callee),
+                args: Vec::new(),
+                named: Vec::new(),
+            },
+            span,
+        };
+        let guarded = Stmt {
+            kind: StmtKind::Try {
+                body: rest,
+                catch: None,
+                finally: Some(vec![Stmt {
+                    kind: StmtKind::Expr(call),
+                    span,
+                }]),
+            },
+            span,
+        };
+        vec![declaration, guarded]
     }
 
     fn parse_stmt(&mut self) -> Result<Stmt> {
@@ -752,6 +821,15 @@ impl Parser {
                     self.eat(&TokKind::Semicolon);
                     return Ok(Stmt {
                         kind: StmtKind::Gas(expr),
+                        span: start,
+                    });
+                }
+                "cangkeman" => {
+                    self.advance();
+                    let body = self.parse_block()?;
+                    self.eat(&TokKind::Semicolon);
+                    return Ok(Stmt {
+                        kind: StmtKind::Cangkeman(body),
                         span: start,
                     });
                 }

@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="SYNTAX.md">Full syntax guide</a> ·
+  <a href="docs/README.md">Technical docs</a> ·
   <a href="#syntax-reference">Syntax</a> ·
   <a href="#type-system">Types</a> ·
   <a href="#memory-and-borrowing">Memory</a> ·

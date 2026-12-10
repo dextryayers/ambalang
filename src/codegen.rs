@@ -1333,6 +1333,31 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 self.expr(expr)?;
                 Ok(())
             }
+            StmtKind::Cangkeman(body) => {
+                let mut branches = Vec::new();
+                for branch in body {
+                    let lambda = Expr {
+                        kind: ExprKind::Lambda {
+                            params: Vec::new(),
+                            ret_type: None,
+                            body: vec![branch.clone()],
+                        },
+                        span: branch.span,
+                    };
+                    let value = self.expr(&lambda)?;
+                    let slot = self.temp();
+                    self.line(format!("AmbaParallel {};", slot));
+                    self.line(format!("amba_parallel_start(&{}, {});", slot, value));
+                    branches.push(slot);
+                }
+                for slot in &branches {
+                    self.line(format!("amba_parallel_join(&{});", slot));
+                }
+                if !branches.is_empty() {
+                    self.line("amba_parallel_finish();".to_string());
+                }
+                Ok(())
+            }
             StmtKind::Exit(expr) => {
                 if let Some(expr) = expr {
                     let v = self.expr(expr)?;
@@ -2173,6 +2198,9 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 let mut captures: Vec<(String, String, bool)> = Vec::new();
                 for scope in &self.scopes {
                     for (name, var) in scope {
+                        if name.starts_with("__") {
+                            continue;
+                        }
                         if let Some(slot) =
                             captures.iter_mut().find(|(n, _, _)| n == name)
                         {
@@ -2659,6 +2687,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "kode_karakter" => Some("amba_text_kode_karakter"),
             "karakter_dari" => Some("amba_text_karakter_dari"),
             "byte_dari" => Some("amba_text_byte_dari"),
+            "celeng" => Some("amba_force_unwrap"),
             "akar" => Some("amba_num_akar"),
             "mutlak" => Some("amba_num_mutlak"),
             "lantai" => Some("amba_num_lantai"),

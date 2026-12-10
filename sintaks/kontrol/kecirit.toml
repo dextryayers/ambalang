@@ -2,6 +2,6 @@
 nama = "kecirit"
 kategori = "kontrol"
 jenis = "keyword"
-status = "proposed"
+status = "implemented"
 fungsi = "jadwalake statement ing pungkasan scope"
 conto = "kecirit tutup(berkas);"

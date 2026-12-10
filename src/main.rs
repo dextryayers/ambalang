@@ -977,7 +977,7 @@ fn cmd_sintaks(target: Option<&str>) -> std::result::Result<(), String> {
     for entri in kabeh {
         if entri.kategori != last {
             println!("\n{}/", entri.kategori);
-            last = entri.kategori;
+            last = entri.kategori.clone();
         }
         println!(
             "  {:<24} [{}] {}",

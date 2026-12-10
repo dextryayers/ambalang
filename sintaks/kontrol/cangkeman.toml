@@ -2,6 +2,6 @@
 nama = "cangkeman"
 kategori = "kontrol"
 jenis = "konstruk"
-status = "proposed"
+status = "implemented"
 fungsi = "cabang paralel banjur gabung"
 conto = "cangkeman { kerja(); }"

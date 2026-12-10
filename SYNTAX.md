@@ -62,6 +62,7 @@ Dokumen iki disusun saka sumber sing dipakai compiler. Katalog sintaks nduweni *
   - [11.10 Python bridge](#1110-python-bridge)
   - [11.11 WGSL](#1111-wgsl)
   - [11.12 Tooling](#1112-tooling)
+  - [11.13 `kecirit`, `cangkeman`, lan `celeng`](#1113-kecirit-cangkeman-lan-celeng)
 - [12. Built-in functions](#12-built-in-functions)
   - [Inti lan I/O](#inti-lan-io)
   - [Teks](#teks)
@@ -333,6 +334,7 @@ omong(label(7));
 | `nganti` | `kontrol` | keyword | implemented | loop do-until | `nganti i >= 3 { i += 1 }` |
 | `& \| ^ << >> ~` | `operator` | operator | implemented | operator bit | `n & 0xFF` |
 | `as` | `operator` | keyword | implemented | cast eksplisit | `"42" as angka` |
+| `celeng` | `operator` | builtin | implemented | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `ing` | `operator` | keyword | implemented | uji keanggotaan | `2 ing xs` |
 | `opo` | `operator` | keyword | implemented | jenis nilai | `opo 42` |
 | `\|>` | `operator` | operator | implemented | pipe menyang panggilan | `x \|> trim` |
@@ -383,6 +385,7 @@ luar: muter iyo {
 | `nama: nilai` | `fungsi` | konstruk | implemented | argumen bernama | `f(a: 1)` |
 | `cocok` | `kontrol` | keyword | implemented | match | `cocok x { nalika 1 { omong(1) } }` |
 | `gas` | `kontrol` | keyword | implemented | fire-and-forget | `gas kerja(21)` |
+| `kecirit` | `kontrol` | keyword | implemented | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `label:` | `kontrol` | konstruk | implemented | label loop | `luar: coli i ing 0..3 { mandek ing luar }` |
 | `nalika` | `kontrol` | keyword | implemented | case match | `nalika 1 { omong(1) }` |
 | `nek ... { } nekora { }` | `kontrol` | konstruk | implemented | ternary ekspresi | `nek x > 0 { 1 } nekora { 2 }` |
@@ -456,6 +459,7 @@ omong(aman(-1));
 | `coba` | `kesalahan` | keyword | implemented | blok try | `coba { }` |
 | `mumet` | `kesalahan` | keyword | implemented | error fatal | `mumet("mandheg")` |
 | `tangkep` | `kesalahan` | keyword | implemented | catch | `tangkep e { omong(e) }` |
+| `cangkeman` | `kontrol` | konstruk | implemented | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
 | `ekspor` | `modul` | keyword | implemented | ekspor simbol | `ekspor gawe f() { }` |
 | `gawe "path"` | `modul` | konstruk | implemented | impor modul | `gawe "std/json.amb" minangka j` |
 | `impor` | `modul` | keyword | implemented | ejaan impor lama | `impor "std/json.amb" minangka j` |
@@ -573,14 +577,11 @@ omong("asil: ${enteni p}");
 | `cok` | `kesalahan` | keyword | alias / duplikat | assertion | `cok(x > 0)` |
 | `ndableg` | `kesalahan` | konstruk | rejected | suppress error | `ndableg { }` |
 | `ngamuk` | `kesalahan` | keyword | alias / duplikat | fatal panic | `ngamuk("x")` |
-| `cangkeman` | `kontrol` | konstruk | proposed | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
 | `colmek` | `kontrol` | keyword | alias / duplikat | foreach | `colmek (item in bahasa) { omong(item) }` |
 | `kanggo` | `kontrol` | keyword | alias / duplikat | iterator loop | `kanggo x ing xs { }` |
-| `kecirit` | `kontrol` | keyword | proposed | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `pecicilan` | `kontrol` | keyword | alias / duplikat | eksekusi paralel | `pecicilan { }` |
 | `jembot` | `memori` | konstruk | rejected | pemicu GC | `jembot()` |
 | `ndasmu` | `memori` | builtin | alias / duplikat | introspeksi runtime | `ndasmu(x)` |
-| `celeng` | `operator` | builtin | proposed | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `jomok` | `operator` | builtin | alias / duplikat | cek kesamaan | `jomok(a, b)` |
 | `ndlosor` | `operator` | konstruk | proposed | default fallback | `x ndlosor y` |
 | `ngaceng` | `operator` | builtin | alias / duplikat | perpangkatan | `ngaceng(2, 3)` |
@@ -627,8 +628,8 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `bebas` | XHigh | `memori` | implemented | bebas memori |
 | `bedes` | Extreme | `variabel` | alias / duplikat | destrukturisasi |
 | `bengek` | Extreme | `fungsi` | proposed | warning/log |
-| `cangkeman` | Extreme | `kontrol` | proposed | cabang paralel banjur gabung |
-| `celeng` | Extreme | `operator` | proposed | paksa nilai ora kosong |
+| `cangkeman` | High | `kontrol` | implemented | cabang paralel banjur gabung |
+| `celeng` | Mid | `operator` | implemented | paksa nilai ora kosong |
 | `cengengesan` | Extreme | `fungsi` | alias / duplikat | debug log |
 | `coba` | High | `kesalahan` | implemented | blok try |
 | `cocok` | Mid High | `kontrol` | implemented | match |
@@ -652,7 +653,7 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `jembot` | Extreme | `memori` | rejected | pemicu GC |
 | `jomok` | Extreme | `operator` | alias / duplikat | cek kesamaan |
 | `kanggo` | Extreme | `kontrol` | alias / duplikat | iterator loop |
-| `kecirit` | Extreme | `kontrol` | proposed | jadwalake statement ing pungkasan scope |
+| `kecirit` | Mid High | `kontrol` | implemented | jadwalake statement ing pungkasan scope |
 | `kemproh` | Extreme | `fungsi` | alias / duplikat | trim teks |
 | `kerek` | Extreme | `variabel` | alias / duplikat | increment |
 | `kicep` | Extreme | `fungsi` | rejected | jeda output |
@@ -726,10 +727,10 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `fungsi` | 20 | 8 | 5 | 6 | 1 |
 | `kelas` | 11 | 11 | 0 | 0 | 0 |
 | `kesalahan` | 9 | 5 | 0 | 3 | 1 |
-| `kontrol` | 21 | 16 | 2 | 3 | 0 |
+| `kontrol` | 21 | 18 | 0 | 3 | 0 |
 | `memori` | 10 | 8 | 0 | 1 | 1 |
 | `modul` | 6 | 6 | 0 | 0 | 0 |
-| `operator` | 18 | 13 | 2 | 3 | 0 |
+| `operator` | 18 | 14 | 1 | 3 | 0 |
 | `variabel` | 15 | 11 | 1 | 3 | 0 |
 
 ### Katalog per cabang
@@ -822,15 +823,15 @@ Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Ik
 | `nganti` | Mid | implemented | loop do-until | `nganti i >= 3 { i += 1 }` |
 | `cocok` | Mid High | implemented | match | `cocok x { nalika 1 { omong(1) } }` |
 | `gas` | Mid High | implemented | fire-and-forget | `gas kerja(21)` |
+| `kecirit` | Mid High | implemented | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `label:` | Mid High | implemented | label loop | `luar: coli i ing 0..3 { mandek ing luar }` |
 | `nalika` | Mid High | implemented | case match | `nalika 1 { omong(1) }` |
 | `nek ... { } nekora { }` | Mid High | implemented | ternary ekspresi | `nek x > 0 { 1 } nekora { 2 }` |
 | `nganggo` | Mid High | implemented | with / scope guard (mlebu-metu) | `nganggo r = buka() { omong(r) }` |
 | `wis` | Mid High | implemented | exit program | `wis 1` |
-| `cangkeman` | Extreme | proposed | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
+| `cangkeman` | High | implemented | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
 | `colmek` | Extreme | alias / duplikat | foreach | `colmek (item in bahasa) { omong(item) }` |
 | `kanggo` | Extreme | alias / duplikat | iterator loop | `kanggo x ing xs { }` |
-| `kecirit` | Extreme | proposed | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `pecicilan` | Extreme | alias / duplikat | eksekusi paralel | `pecicilan { }` |
 
 ### 10.6 Cabang `memori`
@@ -873,10 +874,10 @@ Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Ik
 | `== != < <= > >=` | Awal | implemented | perbandingan | `x >= 10` |
 | `& \| ^ << >> ~` | Mid | implemented | operator bit | `n & 0xFF` |
 | `as` | Mid | implemented | cast eksplisit | `"42" as angka` |
+| `celeng` | Mid | implemented | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `ing` | Mid | implemented | uji keanggotaan | `2 ing xs` |
 | `opo` | Mid | implemented | jenis nilai | `opo 42` |
 | `\|>` | Mid | implemented | pipe menyang panggilan | `x \|> trim` |
-| `celeng` | Extreme | proposed | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `jomok` | Extreme | alias / duplikat | cek kesamaan | `jomok(a, b)` |
 | `ndlosor` | Extreme | proposed | default fallback | `x ndlosor y` |
 | `ngaceng` | Extreme | alias / duplikat | perpangkatan | `ngaceng(2, 3)` |
@@ -1119,6 +1120,30 @@ ambalang emit-wgsl examples/12_wgsl.amb --fungsi tambah
 | `ambalang doctor` | Priksa toolchain, compiler C, Python, cache, lan executable. |
 | `code --install-extension ...` | Pasang ekstensi VSIX. |
 | Debugger DAP | Breakpoint, step, continue, variables, evaluate saka VS Code. |
+
+### 11.13 `kecirit`, `cangkeman`, lan `celeng`
+
+```amb
+gawe conto(berkas: teks) {
+    kecirit omong("rampung ${berkas}");
+    muwani data: teks = "isi";
+    omong(celeng(data));
+    coba {
+        celeng(kosong);
+    } tangkep e {
+        omong("kosong: ${e}");
+    }
+    cangkeman {
+        { omong("cabang siji"); }
+        { omong("cabang loro"); }
+    }
+}
+conto("x");
+```
+
+- `kecirit expr;` ndaftarake ekspresi supaya dieksekusi nalika scope metu. Urutane LIFO (pungkasan didaftar, pisanan mlaku). Mlaku ing dalan normal, `balek`, `mandek`, `skip`, lan error sing di-unwind. Variabel dijupuk kanthi nilai nalika `kecirit` didaftarake, dudu nalika eksekusi pungkasan.
+- `cangkeman { ... }` ngeksekusi saben statement tingkat ndhuwur ing thread kapisah, banjur nunggu kabeh rampung. Kesalahan pisanan dibalekake sawise kabeh thread digabung. Variabel lokal njaba dijupuk kanthi nilai; variabel global modul tetep bareng, mula aja ngowahi data bareng saka cabang tanpa sinkronisasi.
+- `celeng(x)` mbalekake `x` yen dudu `kosong`; yen `kosong`, ngasilake error sing bisa ditangkep. `0`, `""`, `ora`, lan nilai liyane ora dianggep kosong.
 
 ## 12. Built-in functions
 

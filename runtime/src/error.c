@@ -61,6 +61,13 @@ static _Noreturn void amba_throw_text(const char *fmt, ...) {
     amba_throw(amba_buf_to_text(buf, strlen(buf)));
 }
 
+static AmbaValue amba_force_unwrap(AmbaValue v) {
+    if (v.kind == AMBA_KOSONG) {
+        amba_throw_text("celeng() nemokake nilai kosong");
+    }
+    return v;
+}
+
 static _Noreturn void amba_fatal(AmbaValue v) {
     fputs("Kesalahan fatal: ", stderr);
     amba_print_value(stderr, v);

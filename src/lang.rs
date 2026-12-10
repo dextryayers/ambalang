@@ -47,6 +47,8 @@ pub fn is_keyword(word: &str) -> bool {
             | "nalika"
             | "nganggo"
             | "gas"
+            | "kecirit"
+            | "cangkeman"
             | "wis"
             // kesalahan
             | "coba"
@@ -84,6 +86,7 @@ pub fn is_builtin_function(word: &str) -> bool {
             | "alokasi"
             | "bebas"
             | "tulis"
+            | "celeng"
             // teks
             | "gedhe"
             | "cilik"
@@ -196,6 +199,8 @@ pub fn starts_statement(word: &str) -> bool {
             | "cocok"
             | "nganggo"
             | "gas"
+            | "kecirit"
+            | "cangkeman"
             | "wis"
             | "baku"
             | "gawe"
