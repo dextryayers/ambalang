@@ -647,7 +647,7 @@ fn cc_command(extra: &[&str], debug: bool) -> Command {
         cmd.arg("-ldl");
     }
     if debug {
-        cmd.args(["-O0", "-g", "-fno-omit-frame-pointer"]);
+        cmd.args(["-O0", "-g", "-fno-omit-frame-pointer", "-DAMBALANG_DEBUG"]);
     } else {
         cmd.arg("-O2");
     }

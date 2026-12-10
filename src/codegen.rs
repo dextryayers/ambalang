@@ -702,6 +702,7 @@ impl<'a> Gen<'a> {
         );
         f.is_constructor = is_method && func.name == "anyar";
         f.indent = 1;
+        f.debug_function = label.clone();
         if let Some(rt) = &func.ret_type {
             f.ret_type = Some(f.type_ref(rt, span)?);
             f.ret_span = span;
@@ -826,6 +827,7 @@ impl<'a> Gen<'a> {
         let has_try = body.iter().any(stmt_has_try);
         let mut f = FnGen::new(self, module, None, true, has_try);
         f.indent = 1;
+        f.debug_function = "lambda".to_string();
         if let Some(rt) = &ret_type {
             f.ret_type = Some(f.type_ref(rt, span)?);
             f.ret_span = span;
@@ -902,6 +904,7 @@ struct FnGen<'g, 'p> {
     try_stack: Vec<TryCtx>,
     in_finally: bool,
     finally_loop_base: usize,
+    debug_function: String,
 }
 
 impl<'g, 'p> FnGen<'g, 'p> {
@@ -929,6 +932,7 @@ impl<'g, 'p> FnGen<'g, 'p> {
             try_stack: Vec::new(),
             in_finally: false,
             finally_loop_base: 0,
+            debug_function: String::new(),
         }
     }
 
@@ -1186,7 +1190,54 @@ impl<'g, 'p> FnGen<'g, 'p> {
         r
     }
 
+    fn debug_hook(&mut self, span: Span) {
+        let file = self.g.program.modules[self.module]
+            .path
+            .to_string_lossy()
+            .to_string();
+        let function = self.debug_function.clone();
+        let mut seen: Vec<String> = Vec::new();
+        let mut entries: Vec<String> = Vec::new();
+        for scope in self.scopes.iter().rev() {
+            let mut locals: Vec<_> = scope.iter().collect();
+            locals.sort_by(|a, b| a.0.cmp(b.0));
+            for (name, var) in locals {
+                if name.starts_with("__") || seen.iter().any(|item| item == name) {
+                    continue;
+                }
+                seen.push(name.clone());
+                let ty = var
+                    .type_ref
+                    .as_ref()
+                    .map(|item| item.display.clone())
+                    .unwrap_or_else(|| "?".to_string());
+                entries.push(format!(
+                    "{{ {}, {}, &{} }}",
+                    c_string(name),
+                    c_string(&ty),
+                    var.c_name
+                ));
+            }
+        }
+        let vars = if entries.is_empty() {
+            "NULL".to_string()
+        } else {
+            format!("(AmbaDebugVar[]){{ {} }}", entries.join(", "))
+        };
+        self.line("#ifdef AMBALANG_DEBUG".to_string());
+        self.line(format!(
+            "amba_debug_stmt({}, {}, {}, {}, {});",
+            c_string(&file),
+            span.line,
+            c_string(&function),
+            vars,
+            seen.len()
+        ));
+        self.line("#endif".to_string());
+    }
+
     fn stmt(&mut self, stmt: &Stmt) -> Result<()> {
+        self.debug_hook(stmt.span);
         match &stmt.kind {
             StmtKind::VarDecl {
                 mutable,

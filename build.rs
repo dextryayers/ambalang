@@ -31,6 +31,7 @@ fn main() {
         "error.c",
         "function.c",
         "string.c",
+        "debug.c",
         "array.c",
         "convert.c",
         "operator.c",
