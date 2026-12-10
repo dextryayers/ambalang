@@ -6,17 +6,53 @@ static _Thread_local AmbaTryState *amba_try_top = NULL;
 static _Thread_local AmbaValue amba_pending_error;
 static _Thread_local int amba_pending_set = 0;
 
+struct AmbaFrame {
+    const char *function;
+    const char *file;
+    int line;
+    AmbaFrame *prev;
+};
+
+static _Thread_local AmbaFrame *amba_frame_top = NULL;
+
+static void amba_frame_enter(AmbaFrame *frame, const char *function, const char *file, int line) {
+    frame->function = function;
+    frame->file = file;
+    frame->line = line;
+    frame->prev = amba_frame_top;
+    amba_frame_top = frame;
+}
+
+static void amba_frame_leave(AmbaFrame *frame) {
+    if (frame == NULL) {
+        return;
+    }
+    if (amba_frame_top == frame) {
+        amba_frame_top = frame->prev;
+        return;
+    }
+    AmbaFrame *cursor = amba_frame_top;
+    while (cursor != NULL && cursor->prev != frame) {
+        cursor = cursor->prev;
+    }
+    if (cursor != NULL) {
+        cursor->prev = frame->prev;
+    }
+}
+
 static AmbaValue amba_buf_to_text(const char *data, size_t len);
 static void amba_fmt_value(char **out, size_t *out_len, AmbaValue v, int depth);
 static void amba_print_value(FILE *f, AmbaValue v);
 
 static void amba_try_push(AmbaTryState *st) {
     st->prev = amba_try_top;
+    st->frame_top = amba_frame_top;
     amba_try_top = st;
 }
 
 static void amba_try_pop(void) {
     if (amba_try_top != NULL) {
+        amba_frame_top = amba_try_top->frame_top;
         amba_try_top = amba_try_top->prev;
     }
 }
@@ -27,6 +63,13 @@ static AmbaValue amba_take_error(void) {
 }
 
 static void amba_report_uncaught(void) {
+    if (amba_frame_top != NULL) {
+        fputs("Jejak tumpukan:", stderr);
+        for (AmbaFrame *frame = amba_frame_top; frame != NULL; frame = frame->prev) {
+            fprintf(stderr, "\n  ing %s (%s:%d)", frame->function, frame->file, frame->line);
+        }
+        fputc('\n', stderr);
+    }
     fputs("Kesalahan ora ketangkep: ", stderr);
     amba_print_value(stderr, amba_pending_error);
     fputc('\n', stderr);

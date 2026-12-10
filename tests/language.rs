@@ -1050,4 +1050,27 @@ uji();
 "#,
     );
     assert_eq!(out, "ketangkep gagal\n");
+
+    let out = ok(
+        "muwani asil = cangkeman { { balek 1; } { balek 2; } };\nomong(asil[0] + asil[1]);\n",
+    );
+    assert_eq!(out, "3\n");
+}
+
+#[test]
+fn debug_stack_trace_lists_function_frames() {
+    let path = source_file(
+        "gawe jero(): angka {\n    ambyar(\"boom\");\n}\ngawe njaba(): angka {\n    balek jero();\n}\nnjaba();\n",
+    );
+    let out = Command::new(bin())
+        .args(["run", "--debug"])
+        .arg(&path)
+        .current_dir(path.parent().expect("direktori sumber"))
+        .output()
+        .expect("jalankan debug");
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("Jejak tumpukan"), "{stderr}");
+    assert!(stderr.contains("ing jero"), "{stderr}");
+    assert!(stderr.contains("ing njaba"), "{stderr}");
 }

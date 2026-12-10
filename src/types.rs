@@ -996,15 +996,6 @@ impl<'a> Checker<'a> {
                 self.unsafe_depth -= 1;
                 r
             }
-            StmtKind::Cangkeman(body) => {
-                for branch in body {
-                    self.push_scope();
-                    let result = self.check_stmt(branch);
-                    self.pop_scope();
-                    result?;
-                }
-                Ok(())
-            }
             StmtKind::If {
                 cond,
                 then_branch,
@@ -1870,6 +1861,20 @@ impl<'a> Checker<'a> {
             ExprKind::Cast { expr, target, .. } => {
                 self.check_expr(expr)?;
                 self.resolve_annotation(self.module, target, expr.span)
+            }
+            ExprKind::Cangkeman(body) => {
+                for branch in body {
+                    let lambda = Expr {
+                        kind: ExprKind::Lambda {
+                            params: Vec::new(),
+                            ret_type: None,
+                            body: vec![branch.clone()],
+                        },
+                        span: branch.span,
+                    };
+                    self.check_expr(&lambda)?;
+                }
+                Ok(Ty::Larik(Box::new(Ty::Unknown)))
             }
             ExprKind::Lambda {
                 params,

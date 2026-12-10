@@ -116,6 +116,11 @@
           "type": "boolean",
           "default": true,
           "description": "Check documents while typing, not only on save."
+        },
+        "ambalang.format.onSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Format dokumen nganggo ambalang fmt nalika disimpen."
         }
       }
     },

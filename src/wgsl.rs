@@ -789,10 +789,6 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 }
                 _ => Err(self.err(e.span, "statement iki ora didhukung backend WGSL")),
             },
-            StmtKind::Cangkeman(_) => Err(self.err(
-                stmt.span,
-                "cangkeman ora didhukung backend WGSL",
-            )),
             other => Err(self.err(
                 stmt.span,
                 format!("statement {:?} ora didhukung backend WGSL", std::mem::discriminant(other)),
@@ -906,6 +902,10 @@ impl<'a, 'b> FnGen<'a, 'b> {
                 let (code, ty) = self.expr(expr)?;
                 Ok((convert(&code, ty, want), want))
             }
+            ExprKind::Cangkeman(_) => Err(self.err(
+                expr.span,
+                "cangkeman ora didhukung backend WGSL",
+            )),
             _ => Err(self.err(expr.span, "ekspresi iki ora didhukung backend WGSL")),
         }
     }

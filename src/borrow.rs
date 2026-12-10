@@ -353,15 +353,6 @@ impl<'a> BorrowChecker<'a> {
                 Ok(())
             }
             StmtKind::Block(body) | StmtKind::Baku(body) => self.block(body),
-            StmtKind::Cangkeman(body) => {
-                for branch in body {
-                    self.push_scope();
-                    let result = self.stmt(branch);
-                    self.pop_scope();
-                    result?;
-                }
-                Ok(())
-            }
             StmtKind::If {
                 cond,
                 then_branch,
@@ -689,6 +680,20 @@ impl<'a> BorrowChecker<'a> {
                 }
                 self.pop_scope();
                 result
+            }
+            ExprKind::Cangkeman(body) => {
+                for branch in body {
+                    let lambda = Expr {
+                        kind: ExprKind::Lambda {
+                            params: Vec::new(),
+                            ret_type: None,
+                            body: vec![branch.clone()],
+                        },
+                        span: branch.span,
+                    };
+                    self.check_expr(&lambda)?;
+                }
+                Ok(())
             }
             ExprKind::Lambda { params, body, .. } => {
                 // Capture by value: saben variabel sing katon disalin menyang

@@ -1142,7 +1142,7 @@ conto("x");
 ```
 
 - `kecirit expr;` ndaftarake ekspresi supaya dieksekusi nalika scope metu. Urutane LIFO (pungkasan didaftar, pisanan mlaku). Mlaku ing dalan normal, `balek`, `mandek`, `skip`, lan error sing di-unwind. Variabel dijupuk kanthi nilai nalika `kecirit` didaftarake, dudu nalika eksekusi pungkasan.
-- `cangkeman { ... }` ngeksekusi saben statement tingkat ndhuwur ing thread kapisah, banjur nunggu kabeh rampung. Kesalahan pisanan dibalekake sawise kabeh thread digabung. Variabel lokal njaba dijupuk kanthi nilai; variabel global modul tetep bareng, mula aja ngowahi data bareng saka cabang tanpa sinkronisasi.
+- `cangkeman { ... }` ngeksekusi saben statement tingkat ndhuwur ing thread kapisah, banjur nunggu kabeh rampung. Asil saben cabang diklumpukake dadi larik; bisa dipakai minangka statement utawa ekspresi. Kesalahan pisanan dibalekake sawise kabeh thread digabung. Variabel lokal njaba dijupuk kanthi nilai; variabel global modul tetep bareng, mula aja ngowahi data bareng saka cabang tanpa sinkronisasi.
 - `celeng(x)` mbalekake `x` yen dudu `kosong`; yen `kosong`, ngasilake error sing bisa ditangkep. `celeng(x, fallback)` mbalekake `fallback` tinimbang error. `0`, `""`, `ora`, lan nilai liyane ora dianggep kosong.
 
 ## 12. Built-in functions

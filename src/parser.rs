@@ -824,15 +824,6 @@ impl Parser {
                         span: start,
                     });
                 }
-                "cangkeman" => {
-                    self.advance();
-                    let body = self.parse_block()?;
-                    self.eat(&TokKind::Semicolon);
-                    return Ok(Stmt {
-                        kind: StmtKind::Cangkeman(body),
-                        span: start,
-                    });
-                }
                 "wis" => {
                     self.advance();
                     let expr = self.parse_optional_stmt_expr(start)?;
@@ -2027,6 +2018,14 @@ impl Parser {
                                 span,
                             })
                         }
+                    }
+                    "cangkeman" => {
+                        self.advance();
+                        let body = self.parse_block()?;
+                        Ok(Expr {
+                            kind: ExprKind::Cangkeman(body),
+                            span,
+                        })
                     }
                     "nek" => {
                         self.advance();

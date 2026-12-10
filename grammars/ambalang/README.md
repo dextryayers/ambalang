@@ -24,7 +24,8 @@ Syntax highlighting and editor configuration for the
 - Document outline for classes, members, enums, type aliases, functions, and
   top-level variables.
 - Folding ranges for brace blocks, block comments, and line comment runs.
-- Go-to-definition, reference highlighting, and document links for import paths.
+- Go-to-definition, reference highlighting, import document links, and conservative symbol rename.
+- Optional format-on-save through `ambalang.format.onSave`.
 - Compiler-backed diagnostics for invalid syntax, types, and borrow errors.
   Errors are mapped back to the original file, including unsaved buffers and
   imported modules.

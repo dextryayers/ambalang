@@ -77,7 +77,7 @@ optimize.rs     constant folding, cabang mati, identitas aman
 
 ## Ekstensi editor
 
-Ekstensi VS Code nyedhiyakake grammar, completion, hover, signature help, outline, folding, go-to-definition, document highlight, document link impor, quick fix, formatter liwat `ambalang fmt`, diagnostics saka compiler, lan DAP debugger.
+Ekstensi VS Code nyedhiyakake grammar, completion, hover, signature help, outline, folding, go-to-definition, document highlight, document link impor, rename konservatif, quick fix, formatter liwat `ambalang fmt` (uga format-on-save), diagnostics saka compiler, lan DAP debugger.
 
 ## Invarian
 

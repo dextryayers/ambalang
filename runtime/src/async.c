@@ -157,6 +157,10 @@ static void amba_parallel_join(AmbaParallel *task) {
     }
 }
 
+static AmbaValue amba_parallel_result(AmbaParallel *task) {
+    return task->result;
+}
+
 static void amba_parallel_finish(void) {
     if (amba_parallel_pending) {
         AmbaValue error = amba_parallel_error;

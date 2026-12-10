@@ -312,31 +312,35 @@ function runFormatter(document) {
   });
 }
 
+async function formatDocumentEdits(document) {
+  if (!isAmbalangDocument(document)) return [];
+  try {
+    const result = await runFormatter(document);
+    if (result.code !== 0) {
+      const message = result.stderr.trim() || 'formatter Ambalang gagal';
+      void vscode.window.showErrorMessage(message);
+      return [];
+    }
+    const source = document.getText();
+    if (result.stdout === source) return [];
+    return [
+      vscode.TextEdit.replace(
+        new vscode.Range(document.positionAt(0), document.positionAt(source.length)),
+        result.stdout,
+      ),
+    ];
+  } catch (error) {
+    void vscode.window.showErrorMessage(
+      `Formatter Ambalang gagal: ${error && error.message ? error.message : error}`,
+    );
+    return [];
+  }
+}
+
 function formattingProvider() {
   return {
-    async provideDocumentFormattingEdits(document) {
-      if (!isAmbalangDocument(document)) return [];
-      try {
-        const result = await runFormatter(document);
-        if (result.code !== 0) {
-          const message = result.stderr.trim() || 'formatter Ambalang gagal';
-          void vscode.window.showErrorMessage(message);
-          return [];
-        }
-        const source = document.getText();
-        if (result.stdout === source) return [];
-        return [
-          vscode.TextEdit.replace(
-            new vscode.Range(document.positionAt(0), document.positionAt(source.length)),
-            result.stdout,
-          ),
-        ];
-      } catch (error) {
-        void vscode.window.showErrorMessage(
-          `Formatter Ambalang gagal: ${error && error.message ? error.message : error}`,
-        );
-        return [];
-      }
+    provideDocumentFormattingEdits(document) {
+      return formatDocumentEdits(document);
     },
   };
 }
@@ -441,6 +445,38 @@ function documentLinkProvider() {
         links.push(link);
       }
       return links;
+    },
+  };
+}
+
+function renameProvider() {
+  return {
+    prepareRename(document, position) {
+      if (!isAmbalangDocument(document)) return undefined;
+      const text = document.getText();
+      const offset = document.offsetAt(position);
+      const word = core.wordAtOffset(text, offset);
+      if (!word) throw new Error('ora ana simbol ing posisi iki');
+      const check = core.renameAt(text, offset, word.word);
+      if (check.error) throw new Error(check.error);
+      return {
+        range: new vscode.Range(document.positionAt(word.start), document.positionAt(word.end)),
+        placeholder: word.word,
+      };
+    },
+    provideRenameEdits(document, position, newName) {
+      if (!isAmbalangDocument(document)) return undefined;
+      const result = core.renameAt(document.getText(), document.offsetAt(position), newName);
+      if (result.error) throw new Error(result.error);
+      const edit = new vscode.WorkspaceEdit();
+      for (const change of result.edits) {
+        edit.replace(
+          document.uri,
+          new vscode.Range(document.positionAt(change.start), document.positionAt(change.end)),
+          change.newText,
+        );
+      }
+      return edit;
     },
   };
 }
@@ -706,6 +742,10 @@ function activate(context) {
       { language: LANGUAGE_ID, scheme: 'file' },
       documentLinkProvider(),
     ),
+    vscode.languages.registerRenameProvider(
+      { language: LANGUAGE_ID, scheme: 'file' },
+      renameProvider(),
+    ),
     vscode.languages.registerCodeActionsProvider(
       { language: LANGUAGE_ID, scheme: 'file' },
       codeActionProvider(),
@@ -758,6 +798,11 @@ function activate(context) {
       if (diagnosticsOnType()) scheduleCheck(event.document, diagnosticCollection, documentState);
     }),
     vscode.workspace.onDidSaveTextDocument((document) => scheduleCheck(document, diagnosticCollection, documentState, 0)),
+    vscode.workspace.onWillSaveTextDocument((event) => {
+      if (!isAmbalangDocument(event.document)) return;
+      if (!configuration().get('format.onSave', false)) return;
+      event.waitUntil(formatDocumentEdits(event.document));
+    }),
     vscode.workspace.onDidCloseTextDocument((document) => closeDocument(document, diagnosticCollection, documentState)),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!event.affectsConfiguration('ambalang')) return;

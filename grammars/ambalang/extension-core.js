@@ -1151,6 +1151,64 @@ function documentHighlights(text, offset) {
   return codeOccurrences(text, target.word);
 }
 
+function renameAt(text, offset, newName) {
+  const source = String(text || '');
+  const target = wordAtOffset(source, offset);
+  if (!target) return { error: 'ora ana simbol ing posisi iki' };
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(newName)) {
+    return { error: `jeneng '${newName}' ora valid` };
+  }
+  if (KEYWORDS.has(newName)) {
+    return { error: `jeneng '${newName}' iku keyword` };
+  }
+
+  const definitions = symbolDefinitions(source).filter((item) => item.name === target.word);
+  if (definitions.length === 0) {
+    return { error: `simbol '${target.word}' ora ditemokake ing dokumen` };
+  }
+  if (definitions.length > 1) {
+    return {
+      error: `jeneng '${target.word}' duwe luwih saka siji deklarasi; rename ora aman`,
+    };
+  }
+  if (newName !== target.word && codeOccurrences(source, newName).length > 0) {
+    return { error: `jeneng '${newName}' wis dipakai ing dokumen` };
+  }
+
+  const escaped = target.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rawDeclarations = (
+    maskCommentsAndStrings(source).match(
+      new RegExp(`\\b(?:muwani|saklek|gawe|golongan|pilihan|tipe)\\s+${escaped}\\b`, 'g'),
+    ) || []
+  ).length;
+  if (rawDeclarations > 1) {
+    return { error: `jeneng '${target.word}' dideklarasikake ing luwih saka siji scope` };
+  }
+
+  const occurrences = codeOccurrences(source, target.word);
+  const definitionStart = definitions[0].start;
+  for (const occurrence of occurrences) {
+    if (occurrence.start === definitionStart) continue;
+    const before = source.slice(0, occurrence.start).trimEnd().slice(-1);
+    const after = source.slice(occurrence.end).trimStart()[0] || '';
+    if (before === '.') {
+      return { error: `rename ora aman: '${target.word}' dipakai minangka anggota` };
+    }
+    if (after === ':' && ['{', ',', '('].includes(before)) {
+      return { error: `rename ora aman: '${target.word}' dipakai minangka kunci utawa label argumen` };
+    }
+  }
+
+  return {
+    placeholder: target.word,
+    edits: occurrences.map((occurrence) => ({
+      start: occurrence.start,
+      end: occurrence.end,
+      newText: newName,
+    })),
+  };
+}
+
 function importSpecs(text) {
   const source = String(text || '');
   const out = [];
@@ -1277,6 +1335,8 @@ module.exports = {
   documentSymbols,
   findDefinition,
   documentHighlights,
+  renameAt,
+  wordAtOffset,
   importSpecs,
   quickFixes,
   parseDiagnostics,

@@ -454,6 +454,27 @@ test('import specs expose quoted module paths with exact offsets', () => {
   assert.equal(source.slice(specs[1].start, specs[1].end), 'std/json.amb');
 });
 
+test('rename is conservative and refuses unsafe occurrences', () => {
+  const source = 'muwani total = 1;\nomong(total);\n';
+  const offset = source.indexOf('total');
+  const result = core.renameAt(source, offset, 'jumlah');
+  assert(!result.error, result.error);
+  assert.equal(result.placeholder, 'total');
+  assert.equal(result.edits.length, 2);
+  assert(result.edits.every((edit) => edit.newText === 'jumlah'));
+
+  assert(core.renameAt(source, offset, 'nek').error);
+
+  const objectKey = 'muwani x = 1;\nmuwani o = {x: 2};\nomong(x);\n';
+  assert(core.renameAt(objectKey, objectKey.indexOf('x'), 'y').error.includes('kunci'));
+
+  const member = 'muwani x = 1;\nmuwani o = {};\no.x = 2;\nomong(x);\n';
+  assert(core.renameAt(member, member.indexOf('x'), 'y').error.includes('anggota'));
+
+  const shadowed = 'muwani x = 1;\n{\n  muwani x = 2;\n  omong(x);\n}\n';
+  assert(core.renameAt(shadowed, shadowed.indexOf('x'), 'y').error.includes('scope'));
+});
+
 test('diagnostic ranges prefer the quoted offending token and stay inside the line', () => {
   const diag = { line: 2, column: 5, message: "variabel 'jeneng' ora ditemokake" };
   const lineText = '  muwani jeneng = 1;';

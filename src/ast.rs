@@ -177,7 +177,6 @@ pub enum StmtKind {
         default: Option<Vec<Stmt>>,
     },
     Gas(Expr),
-    Cangkeman(Vec<Stmt>),
     Exit(Option<Expr>),
     Baku(Vec<Stmt>),
     Expr(Expr),
@@ -318,6 +317,8 @@ pub enum ExprKind {
         target: String,
         checked: bool,
     },
+    /// `cangkeman { ... }` minangka ekspresi: asil saben cabang dadi larik.
+    Cangkeman(Vec<Stmt>),
     /// `gawe (param) : tipe { ... }` minangka ekspresi.
     Lambda {
         params: Vec<Param>,

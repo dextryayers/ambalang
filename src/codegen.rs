@@ -703,6 +703,7 @@ impl<'a> Gen<'a> {
         f.is_constructor = is_method && func.name == "anyar";
         f.indent = 1;
         f.debug_function = label.clone();
+        f.debug_frame(span);
         if let Some(rt) = &func.ret_type {
             f.ret_type = Some(f.type_ref(rt, span)?);
             f.ret_span = span;
@@ -828,6 +829,7 @@ impl<'a> Gen<'a> {
         let mut f = FnGen::new(self, module, None, true, has_try);
         f.indent = 1;
         f.debug_function = "lambda".to_string();
+        f.debug_frame(span);
         if let Some(rt) = &ret_type {
             f.ret_type = Some(f.type_ref(rt, span)?);
             f.ret_span = span;
@@ -1190,6 +1192,28 @@ impl<'g, 'p> FnGen<'g, 'p> {
         r
     }
 
+    fn debug_frame(&mut self, span: Span) {
+        let file = self.g.program.modules[self.module]
+            .path
+            .to_string_lossy()
+            .to_string();
+        let function = self.debug_function.clone();
+        let frame = self.temp();
+        self.line("#ifdef AMBALANG_DEBUG".to_string());
+        self.line(format!(
+            "AmbaFrame {} __attribute__((cleanup(amba_frame_leave))) = {{0}};",
+            frame
+        ));
+        self.line(format!(
+            "amba_frame_enter(&{}, {}, {}, {});",
+            frame,
+            c_string(&function),
+            c_string(&file),
+            span.line
+        ));
+        self.line("#endif".to_string());
+    }
+
     fn debug_hook(&mut self, span: Span) {
         let file = self.g.program.modules[self.module]
             .path
@@ -1331,45 +1355,6 @@ impl<'g, 'p> FnGen<'g, 'p> {
             } => self.match_stmt(value, arms, default.as_deref()),
             StmtKind::Gas(expr) => {
                 self.expr(expr)?;
-                Ok(())
-            }
-            StmtKind::Cangkeman(body) => {
-                if body.len() == 1 {
-                    let branch = &body[0];
-                    let lambda = Expr {
-                        kind: ExprKind::Lambda {
-                            params: Vec::new(),
-                            ret_type: None,
-                            body: vec![branch.clone()],
-                        },
-                        span: branch.span,
-                    };
-                    let value = self.expr(&lambda)?;
-                    self.line(format!("amba_panggil_fungsi({}, 0, NULL);", value));
-                    return Ok(());
-                }
-                let mut branches = Vec::new();
-                for branch in body {
-                    let lambda = Expr {
-                        kind: ExprKind::Lambda {
-                            params: Vec::new(),
-                            ret_type: None,
-                            body: vec![branch.clone()],
-                        },
-                        span: branch.span,
-                    };
-                    let value = self.expr(&lambda)?;
-                    let slot = self.temp();
-                    self.line(format!("AmbaParallel {};", slot));
-                    self.line(format!("amba_parallel_start(&{}, {});", slot, value));
-                    branches.push(slot);
-                }
-                for slot in &branches {
-                    self.line(format!("amba_parallel_join(&{});", slot));
-                }
-                if !branches.is_empty() {
-                    self.line("amba_parallel_finish();".to_string());
-                }
                 Ok(())
             }
             StmtKind::Exit(expr) => {
@@ -2193,6 +2178,47 @@ impl<'g, 'p> FnGen<'g, 'p> {
                         Ok(t)
                     }
                 }
+            }
+            ExprKind::Cangkeman(body) => {
+                let result_array = self.temp_value("amba_new_array()");
+                if body.len() == 1 {
+                    let branch = &body[0];
+                    let lambda = Expr {
+                        kind: ExprKind::Lambda {
+                            params: Vec::new(),
+                            ret_type: None,
+                            body: vec![branch.clone()],
+                        },
+                        span: branch.span,
+                    };
+                    let value = self.expr(&lambda)?;
+                    let result = self.temp_value(&format!("amba_panggil_fungsi({}, 0, NULL)", value));
+                    self.line(format!("amba_push({}, {});", result_array, result));
+                } else if !body.is_empty() {
+                    let mut branches = Vec::new();
+                    for branch in body {
+                        let lambda = Expr {
+                            kind: ExprKind::Lambda {
+                                params: Vec::new(),
+                                ret_type: None,
+                                body: vec![branch.clone()],
+                            },
+                            span: branch.span,
+                        };
+                        let value = self.expr(&lambda)?;
+                        let slot = self.temp();
+                        self.line(format!("AmbaParallel {};", slot));
+                        self.line(format!("amba_parallel_start(&{}, {});", slot, value));
+                        branches.push(slot);
+                    }
+                    for slot in &branches {
+                        self.line(format!("amba_parallel_join(&{});", slot));
+                        let result = self.temp_value(&format!("amba_parallel_result(&{})", slot));
+                        self.line(format!("amba_push({}, {});", result_array, result));
+                    }
+                    self.line("amba_parallel_finish();".to_string());
+                }
+                Ok(result_array)
             }
             ExprKind::Lambda {
                 params,
