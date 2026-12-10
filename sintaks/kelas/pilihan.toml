@@ -1,0 +1,7 @@
+[fitur]
+nama = "pilihan"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "deklarasi enum"
+conto = "pilihan Warna { Abang, Ijo }"

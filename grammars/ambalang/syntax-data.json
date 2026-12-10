@@ -491,6 +491,16 @@
       "path": "sintaks/kelas/iki.toml"
     },
     {
+      "nama": "pilihan",
+      "kategori": "kelas",
+      "jenis": "keyword",
+      "status": "implemented",
+      "fungsi": "deklarasi enum",
+      "conto": "pilihan Warna { Abang, Ijo }",
+      "kanonik": null,
+      "path": "sintaks/kelas/pilihan.toml"
+    },
+    {
       "nama": "pribadi",
       "kategori": "kelas",
       "jenis": "keyword",
@@ -509,6 +519,16 @@
       "conto": "terlindungi gawe bantu() { }",
       "kanonik": null,
       "path": "sintaks/kelas/terlindungi.toml"
+    },
+    {
+      "nama": "tipe",
+      "kategori": "kelas",
+      "jenis": "keyword",
+      "status": "implemented",
+      "fungsi": "alias tipe",
+      "conto": "tipe Id = angka;",
+      "kanonik": null,
+      "path": "sintaks/kelas/tipe.toml"
     },
     {
       "nama": "turunan",

@@ -567,6 +567,26 @@ fn sintaks_branches_are_unique_and_valid() {
             );
         }
     }
+    let words: HashSet<String> = seen
+        .iter()
+        .flat_map(|name| {
+            name.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .filter(|word| !word.is_empty())
+                .map(str::to_string)
+        })
+        .collect();
+    let keyword_block = &lang[lang
+        .find("pub fn is_keyword")
+        .expect("is_keyword")
+        ..lang
+        .find("pub fn is_builtin_function")
+        .expect("is_builtin_function")];
+    for word in quoted_words(keyword_block) {
+        assert!(
+            words.contains(&word),
+            "keyword '{word}' ora ana ing katalog sintaks"
+        );
+    }
     for status in ["implemented", "proposed", "duplikat", "rejected"] {
         assert!(statuses.contains(status), "status '{status}' ora dipakai");
     }

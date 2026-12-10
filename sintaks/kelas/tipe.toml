@@ -1,0 +1,7 @@
+[fitur]
+nama = "tipe"
+kategori = "kelas"
+jenis = "keyword"
+status = "implemented"
+fungsi = "alias tipe"
+conto = "tipe Id = angka;"

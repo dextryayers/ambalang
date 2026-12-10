@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="SYNTAX.md">Full syntax guide</a> ·
   <a href="#syntax-reference">Syntax</a> ·
   <a href="#type-system">Types</a> ·
   <a href="#memory-and-borrowing">Memory</a> ·
@@ -377,6 +378,10 @@ disables color explicitly.
 
 Ringkasan saben unsur sintaks. Referensi rinci ana ing
 [Syntax Reference](#syntax-reference) ing ngisor iki.
+
+> **Panduan lengkap:** [SYNTAX.md](SYNTAX.md) - kabeh 118 cabang sintaks,
+> level Awal nganti Extreme, tabel per syntax, operator, tipe, built-in,
+> pola, modul, memori, async, Python bridge, WGSL, lan tooling.
 
 ### Variabel lan nilai
 
