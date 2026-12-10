@@ -1,11 +1,90 @@
 # Panduan Lengkap Sintaks Ambalang
 
-**Versi:** 0.1.27  
-**Cakupan:** bahasa, tipe, pola, modul, memori, async, Python bridge, WGSL, paket, formatter, debugger, lan ekstensi editor.
+| Item | Nilai |
+| --- | --- |
+| Versi bahasa | 0.1.27 |
+| Versi dokumen | 1.0 |
+| Status | Dokumen lengkap kanggo 0.1.27 |
+| Cakupan | **118 cabang sintaks**, 74 built-in, 10 tipe bawaan, pola, modul, memori, async, Python bridge, WGSL, tooling, lan perbandingan basa |
+| Sumber kebenaran | `src/lexer.rs`, `src/parser.rs`, `src/ast.rs`, `src/types.rs`, `src/borrow.rs`, `src/lang.rs`, `sintaks/**/*.toml` |
+| Penonton | Pemula sing arep sinau, kontributor compiler, lan pangguna sing butuh referensi cepet |
+| Lisensi | MIT (padha karo repositori) |
 
-Dokumen iki disusun saka sumber sing dipakai compiler: `src/lexer.rs`, `src/parser.rs`, `src/types.rs`, `src/borrow.rs`, `src/lang.rs`, lan cabang TOML ing `sintaks/**/*.toml`. Katalog sintaks nduweni **118 entri**.
+Dokumen iki disusun saka sumber sing dipakai compiler. Katalog sintaks nduweni **118 entri** sing unik.
 
 > **Penting babagan status.** `implemented` tegese compiler ndhukung. `proposed`, `duplikat`, lan `rejected` minangka metadata usulan desain; conto ing baris kasebut **ora njamin** bisa dikompilasi. Saben jeneng tetep unik, lan alias duplikat nuduhake `kanonik`.
+
+## Daftar Isi
+
+- [1. Cara maca panduan](#1-cara-maca-panduan)
+  - [Cakupan lan non-cakupan](#cakupan-lan-non-cakupan)
+- [2. Konvensi sumber](#2-konvensi-sumber)
+  - [2.1 Literal](#21-literal)
+  - [2.2 Escape ing teks](#22-escape-ing-teks)
+  - [2.3 Prioritas operator](#23-prioritas-operator)
+  - [2.4 Bentuk statement](#24-bentuk-statement)
+  - [2.5 Jeneng tipe bawaan](#25-jeneng-tipe-bawaan)
+  - [2.6 Kelompok keyword](#26-kelompok-keyword)
+- [3. Level Awal](#3-level-awal)
+  - [Tabel syntax level Awal](#tabel-syntax-level-awal)
+- [4. Level Mid](#4-level-mid)
+  - [Tabel syntax level Mid](#tabel-syntax-level-mid)
+- [5. Level Mid High](#5-level-mid-high)
+  - [Tabel syntax level Mid High](#tabel-syntax-level-mid-high)
+- [6. Level High](#6-level-high)
+  - [Tabel syntax level High](#tabel-syntax-level-high)
+- [7. Level XHigh](#7-level-xhigh)
+  - [Tabel syntax level XHigh](#tabel-syntax-level-xhigh)
+- [8. Level Extreme](#8-level-extreme)
+  - [Tabel syntax level Extreme](#tabel-syntax-level-extreme)
+- [9. Indeks alfabetis kabeh syntax](#9-indeks-alfabetis-kabeh-syntax)
+- [10. Ringkasan per cabang](#10-ringkasan-per-cabang)
+  - [Katalog per cabang](#katalog-per-cabang)
+  - [10.1 Cabang `data`](#101-cabang-data)
+  - [10.2 Cabang `fungsi`](#102-cabang-fungsi)
+  - [10.3 Cabang `kelas`](#103-cabang-kelas)
+  - [10.4 Cabang `kesalahan`](#104-cabang-kesalahan)
+  - [10.5 Cabang `kontrol`](#105-cabang-kontrol)
+  - [10.6 Cabang `memori`](#106-cabang-memori)
+  - [10.7 Cabang `modul`](#107-cabang-modul)
+  - [10.8 Cabang `operator`](#108-cabang-operator)
+  - [10.9 Cabang `variabel`](#109-cabang-variabel)
+- [11. Referensi topik mendalam](#11-referensi-topik-mendalam)
+  - [11.1 Variabel lan scope](#111-variabel-lan-scope)
+  - [11.2 Fungsi, parameter, lan pemanggilan](#112-fungsi-parameter-lan-pemanggilan)
+  - [11.3 Kelas, enum, lan tipe](#113-kelas-enum-lan-tipe)
+  - [11.4 Kontrol lan pola](#114-kontrol-lan-pola)
+  - [11.5 Error handling](#115-error-handling)
+  - [11.6 Modul lan paket](#116-modul-lan-paket)
+  - [11.7 Teks, larik, objek, lan potongan](#117-teks-larik-objek-lan-potongan)
+  - [11.8 Async lan eksekusi](#118-async-lan-eksekusi)
+  - [11.9 Memori, borrow, lan pointer](#119-memori-borrow-lan-pointer)
+  - [11.10 Python bridge](#1110-python-bridge)
+  - [11.11 WGSL](#1111-wgsl)
+  - [11.12 Tooling](#1112-tooling)
+- [12. Built-in functions](#12-built-in-functions)
+  - [Inti lan I/O](#inti-lan-io)
+  - [Teks](#teks)
+  - [Numerik](#numerik)
+  - [Koleksi](#koleksi)
+  - [Berkas, lingkungan, proses](#berkas-lingkungan-proses)
+  - [Waktu lan acak](#waktu-lan-acak)
+  - [Jembatan Python](#jembatan-python)
+- [13. Ambalang versus basa liya](#13-ambalang-versus-basa-liya)
+  - [13.1 Ringkasan model](#131-ringkasan-model)
+  - [13.2 Python versus Ambalang](#132-python-versus-ambalang)
+  - [13.3 C versus Ambalang](#133-c-versus-ambalang)
+  - [13.4 C++ versus Ambalang](#134-c-versus-ambalang)
+  - [13.5 Go versus Ambalang](#135-go-versus-ambalang)
+  - [13.6 Ruby versus Ambalang](#136-ruby-versus-ambalang)
+  - [13.7 Lua versus Ambalang](#137-lua-versus-ambalang)
+  - [13.8 JavaScript versus Ambalang](#138-javascript-versus-ambalang)
+  - [13.9 Tabel kecepatan sing jujur](#139-tabel-kecepatan-sing-jujur)
+  - [13.10 Kekuatan lan kekurangan Ambalang](#1310-kekuatan-lan-kekurangan-ambalang)
+- [14. Kesalahan umum lan kebiasaan sing becik](#14-kesalahan-umum-lan-kebiasaan-sing-becik)
+- [15. Ringkasan cepet](#15-ringkasan-cepet)
+- [16. Glosarium](#16-glosarium)
+- [17. Penutup](#17-penutup)
 
 ## 1. Cara maca panduan
 
@@ -28,6 +107,12 @@ Status ing tabel:
 | `proposed` | Usulan; durung ana implementasi. |
 | `alias / duplikat` | Jeneng liya kanggo fitur sing wis ana; deleng `kanonik`. |
 | `rejected` | Ditampik kanthi sengaja, biasane amarga safety utawa desain. |
+
+### Cakupan lan non-cakupan
+
+Sing dicakup: kabeh cabang katalog, aturan leksikal, wujud statement, prioritas operator, jeneng tipe, kelompok keyword, 74 built-in, level pembelajaran, indeks alfabetis, peta cabang, topik semantik, tooling, lan perbandingan basa.
+
+Sing ora dicakup kanthi rinci: implementasi internal codegen C, ABI runtime, format biner installer, proses release Marketplace, lan angka benchmark pembanding. Kanggo bab kasebut deleng `README.md`, `CONTRIBUTING.md`, lan `packaging/README.md`.
 
 ## 2. Konvensi sumber
 
@@ -641,6 +726,174 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `operator` | 17 | 13 | 1 | 3 | 0 |
 | `variabel` | 15 | 11 | 1 | 3 | 0 |
 
+### Katalog per cabang
+
+Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Iki minangka tampilan lengkap kapindho sawise indeks alfabetis.
+
+### 10.1 Cabang `data`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `${...}` | Awal | implemented | interpolasi teks | `"Halo, ${jeneng}"` |
+| `..` | Awal | implemented | range eksklusif lan inklusif (..=) | `0..=5` |
+| `[...]` | Awal | implemented | literal larik | `muwani xs = [1, 2, 3]` |
+| `o.k` | Awal | implemented | akses anggota | `o.jeneng` |
+| `xs[i]` | Awal | implemented | akses indeks | `xs[0]` |
+| `{k: v}` | Awal | implemented | literal objek | `muwani o = {a: 1}` |
+| `xs[a..b]` | Mid | implemented | potongan larik/teks | `xs[1..3]` |
+| `mblegedes` | Extreme | alias / duplikat | hapus elemen koleksi | `mblegedes(data, 0)` |
+| `memek` | Extreme | alias / duplikat | literal larik | `memek["Rust", "C", "WGSL"]` |
+| `ndower` | Extreme | alias / duplikat | gabung koleksi | `ndower(data, ["Ambalang"])` |
+| `plonga-plongo` | Extreme | alias / duplikat | cek kosong | `plonga-plongo(x)` |
+
+### 10.2 Cabang `fungsi`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `...xs` | Mid High | implemented | parameter variadic | `gawe f(...xs: angka)` |
+| `= nilai` | Mid High | implemented | parameter default | `gawe f(a: angka = 10)` |
+| `gawe` | Mid High | implemented | deklarasi fungsi | `gawe f(a: angka): angka { balek a }` |
+| `gawe (...) { ... }` | Mid High | implemented | fungsi anonim | `muwani f = gawe (x) { balek x }` |
+| `nama: nilai` | Mid High | implemented | argumen bernama | `f(a: 1)` |
+| `barengan gawe` | High | implemented | fungsi async | `barengan gawe kerja() { balek 1 }` |
+| `enteni` | High | implemented | await promise | `enteni p` |
+| `janji` | High | implemented | bungkus promise | `janji(5)` |
+| `bengek` | Extreme | proposed | warning/log | `bengek("ati-ati")` |
+| `cengengesan` | Extreme | alias / duplikat | debug log | `cengengesan("x")` |
+| `gibah` | Extreme | alias / duplikat | activity log | `gibah("x")` |
+| `kemproh` | Extreme | alias / duplikat | trim teks | `kemproh(s)` |
+| `kicep` | Extreme | rejected | jeda output | `kicep()` |
+| `mager` | Extreme | proposed | evaluasi lazy | `mager(100 * 200)` |
+| `mbadut` | Extreme | proposed | dummy object | `mbadut(User)` |
+| `ndang` | Extreme | alias / duplikat | eksekusi langsung | `ndang tugas()` |
+| `ngawi` | Extreme | alias / duplikat | konversi teks | `ngawi(angka)` |
+| `ngibul` | Extreme | proposed | mock data | `ngibul(User)` |
+| `nguwawur` | Extreme | alias / duplikat | acak rentang | `nguwawur(1, 100)` |
+| `semlohay` | Extreme | proposed | formatter output | `semlohay(data)` |
+
+### 10.3 Cabang `kelas`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `anyar` | High | implemented | instansiasi | `anyar Kucing("Tom")` |
+| `gawe anyar` | High | implemented | konstruktor | `umum gawe anyar(n: teks) { iki.jeneng = n }` |
+| `golongan` | High | implemented | deklarasi kelas | `golongan Kewan { }` |
+| `iki` | High | implemented | objek saiki (this) | `iki.jeneng` |
+| `pilihan` | High | implemented | deklarasi enum | `pilihan Warna { Abang, Ijo }` |
+| `pribadi` | High | implemented | akses privat | `pribadi muwani kunci = 1` |
+| `terlindungi` | High | implemented | akses terlindungi | `terlindungi gawe bantu() { }` |
+| `tipe` | High | implemented | alias tipe | `tipe Id = angka;` |
+| `turunan` | High | implemented | parent / super | `turunan(jeneng)` |
+| `umum` | High | implemented | akses publik | `umum muwani jeneng = ""` |
+| `warisan` | High | implemented | inheritance | `golongan Kucing warisan Kewan { }` |
+
+### 10.4 Cabang `kesalahan`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `akhir` | High | implemented | finally | `akhir { omong(1) }` |
+| `ambyar` | High | implemented | lempar error | `ambyar("rusak")` |
+| `coba` | High | implemented | blok try | `coba { }` |
+| `mumet` | High | implemented | error fatal | `mumet("mandheg")` |
+| `tangkep` | High | implemented | catch | `tangkep e { omong(e) }` |
+| `asu` | Extreme | alias / duplikat | penanganan error | `asu { } tangkep (e) { omong(e) }` |
+| `cok` | Extreme | alias / duplikat | assertion | `cok(x > 0)` |
+| `ndableg` | Extreme | rejected | suppress error | `ndableg { }` |
+| `ngamuk` | Extreme | alias / duplikat | fatal panic | `ngamuk("x")` |
+
+### 10.5 Cabang `kontrol`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `mandek` | Awal | implemented | break | `mandek` |
+| `muter` | Awal | implemented | loop while | `muter i < 5 { i += 1 }` |
+| `nek` | Awal | implemented | percabangan if | `nek x > 0 { omong(x) }` |
+| `skip` | Awal | implemented | continue | `skip` |
+| `balek` | Mid | implemented | return | `balek nilai` |
+| `coli` | Mid | implemented | for-each | `coli x ing xs { omong(x) }` |
+| `lekora` | Mid | implemented | else if | `lekora x == 0 { omong(0) }` |
+| `nekora` | Mid | implemented | else / default match | `nekora { omong(1) }` |
+| `nganti` | Mid | implemented | loop do-until | `nganti i >= 3 { i += 1 }` |
+| `cocok` | Mid High | implemented | match | `cocok x { nalika 1 { omong(1) } }` |
+| `gas` | Mid High | implemented | fire-and-forget | `gas kerja(21)` |
+| `label:` | Mid High | implemented | label loop | `luar: coli i ing 0..3 { mandek ing luar }` |
+| `nalika` | Mid High | implemented | case match | `nalika 1 { omong(1) }` |
+| `nek ... { } nekora { }` | Mid High | implemented | ternary ekspresi | `nek x > 0 { 1 } nekora { 2 }` |
+| `nganggo` | Mid High | implemented | with / scope guard (mlebu-metu) | `nganggo r = buka() { omong(r) }` |
+| `wis` | Mid High | implemented | exit program | `wis 1` |
+| `colmek` | Extreme | alias / duplikat | foreach | `colmek (item in bahasa) { omong(item) }` |
+| `kanggo` | Extreme | alias / duplikat | iterator loop | `kanggo x ing xs { }` |
+| `pecicilan` | Extreme | alias / duplikat | eksekusi paralel | `pecicilan { }` |
+
+### 10.6 Cabang `memori`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `alamat` | XHigh | implemented | alamat mentah | `alamat x` |
+| `alokasi` | XHigh | implemented | alokasi mentah | `alokasi(16)` |
+| `baku` | XHigh | implemented | blok pointer mentah | `baku { }` |
+| `bebas` | XHigh | implemented | bebas memori | `bebas(p)` |
+| `pinjam` | XHigh | implemented | pinjaman biasa | `pinjam x` |
+| `pinjam muwani` | XHigh | implemented | pinjaman mutable | `pinjam muwani x` |
+| `referensi` | XHigh | implemented | dereferensi | `referensi p` |
+| `tulis` | XHigh | implemented | tulis liwat pointer | `tulis(p, 20)` |
+| `jembot` | Extreme | rejected | pemicu GC | `jembot()` |
+| `ndasmu` | Extreme | alias / duplikat | introspeksi runtime | `ndasmu(x)` |
+
+### 10.7 Cabang `modul`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `ekspor` | High | implemented | ekspor simbol | `ekspor gawe f() { }` |
+| `gawe "path"` | High | implemented | impor modul | `gawe "std/json.amb" minangka j` |
+| `impor` | High | implemented | ejaan impor lama | `impor "std/json.amb" minangka j` |
+| `minangka` | High | implemented | alias impor | `gawe "x.amb" minangka x` |
+| `paket` | High | implemented | deklarasi paket | `paket math` |
+| `rodok` | XHigh | implemented | impor modul Python | `rodok json minangka j` |
+
+### 10.8 Cabang `operator`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `%` | Awal | implemented | sisa bagi | `7 % 2` |
+| `&& \|\| !` | Awal | implemented | operator logika | `aktif && siap` |
+| `*` | Awal | implemented | kali | `3 * 4` |
+| `**` | Awal | implemented | perpangkatan | `2 ** 8` |
+| `+` | Awal | implemented | tambah angka / gabung teks / gabung larik | `1 + 2` |
+| `-` | Awal | implemented | kurang | `5 - 2` |
+| `/` | Awal | implemented | bagi (integer memotong) | `7 / 2` |
+| `== != < <= > >=` | Awal | implemented | perbandingan | `x >= 10` |
+| `& \| ^ << >> ~` | Mid | implemented | operator bit | `n & 0xFF` |
+| `as` | Mid | implemented | cast eksplisit | `"42" as angka` |
+| `ing` | Mid | implemented | uji keanggotaan | `2 ing xs` |
+| `opo` | Mid | implemented | jenis nilai | `opo 42` |
+| `\|>` | Mid | implemented | pipe menyang panggilan | `x \|> trim` |
+| `jomok` | Extreme | alias / duplikat | cek kesamaan | `jomok(a, b)` |
+| `ndlosor` | Extreme | proposed | default fallback | `x ndlosor y` |
+| `ngaceng` | Extreme | alias / duplikat | perpangkatan | `ngaceng(2, 3)` |
+| `sange` | Extreme | alias / duplikat | evaluasi langsung | `sange(100 * 200)` |
+
+### 10.9 Cabang `variabel`
+
+| Syntax | Level | Status | Peran | Penulisan / contoh |
+| --- | --- | --- | --- | --- |
+| `+=` | Awal | implemented | assignment gabungan (+= -= *= /= %=) | `x += 1` |
+| `:` | Awal | implemented | anotasi tipe | `muwani n: angka = 1` |
+| `:=` | Awal | implemented | deklarasi singkat | `y := 2` |
+| `=` | Awal | implemented | assignment | `x = 2` |
+| `iyo` | Awal | implemented | literal bener | `muwani aktif = iyo` |
+| `kosong` | Awal | implemented | nilai null/unit | `muwani data = kosong` |
+| `muwani` | Awal | implemented | variabel mutable | `muwani x = 1` |
+| `ora` | Awal | implemented | literal salah | `muwani batal = ora` |
+| `saklek` | Awal | implemented | variabel immutable | `saklek pi = 3.14` |
+| `muwani [a, b]` | Mid | implemented | destrukturisasi larik | `muwani [a, b] = [1, 2]` |
+| `muwani {k: v}` | Mid | implemented | destrukturisasi objek | `muwani {jeneng: j} = user` |
+| `bedes` | Extreme | alias / duplikat | destrukturisasi | `bedes (a, b) = data` |
+| `kerek` | Extreme | alias / duplikat | increment | `kerek x` |
+| `kontol` | Extreme | alias / duplikat | paksa ganti nilai variabel | `kontol umur = 21` |
+| `mleyot` | Extreme | proposed | nullify nilai | `mleyot(x)` |
+
+
 ## 11. Referensi topik mendalam
 
 ### 11.1 Variabel lan scope
@@ -972,7 +1225,100 @@ Built-in dudu keyword; deklarasi pangguna menang. Tabel ing ngisor iki kabeh jen
 | `py_ukur` | Ukuran. |
 
 
-## 13. Kesalahan umum lan kebiasaan sing becik
+## 13. Ambalang versus basa liya
+
+Perbandingan iki babagan desain basa, ekosistem, lan ekspektasi kecepatan. Ambalang isih **0.1.27 lan tahap awal**; dudu produk produksi. Angka benchmark lintas basa ora dikarang ing dokumen iki.
+
+### 13.1 Ringkasan model
+
+| Basa | Model eksekusi | Memori | Tipe | Kematangan |
+| --- | --- | --- | --- | --- |
+| Ambalang | AOT menyang C, banjur compiler C native | Heap urip sajrone proses; borrow checker kanggo referensi normal; `baku` kanggo pointer mentah | Statis kanthi inferensi lokal | Awal / eksperimen |
+| Python | Interpreter bytecode | GC (reference counting + cycle collector) | Dinamis | Sangat matang |
+| C | Kompilasi native | Manual (malloc/free) | Statis, lemah | Sangat matang |
+| C++ | Kompilasi native | Manual, RAII, smart pointer | Statis, kompleks | Sangat matang |
+| Go | Kompilasi native | GC | Statis | Matang |
+| Ruby | Interpreter / VM | GC | Dinamis | Matang |
+| Lua | Interpreter cilik (LuaJIT opsional) | GC | Dinamis | Matang, embeddable |
+| JavaScript | JIT (V8 lan liya-liyane) | GC | Dinamis | Sangat matang |
+
+### 13.2 Python versus Ambalang
+
+**Ambalang luwih apik kanggo:** validasi statis sadurunge mlaku, binary native, borrow-checked reference, anotasi tipe opsional, backend WGSL, lan kontrol eksplisit babagan memori mentah.
+
+**Python luwih apik kanggo:** ekosistem data/ML/web/otomasi, pustaka, tooling, pengalaman runtime, async, debugging, lan portabilitas praktis. PyPI lan komunitas Python ora bisa dibandhingake karo Ambalang sing isih cilik.
+
+**Kecepatan:** kanggo loop numerik murni, Ambalang sing dikompilasi native bisa luwih cepet tinimbang Python murni. Nanging Python kanthi NumPy/ekstensi C asring luwih cepet kanggo beban data. Kanggo skrip cendhak, wektu kompilasi Ambalang bisa nggawe Python luwih cepet end-to-end. Iki penilaian arsitektur, dudu pangukuran.
+
+### 13.3 C versus Ambalang
+
+**Ambalang luwih apik kanggo:** keamanan referensi sing luwih dhuwur, koleksi/teks/kelas/pola sing luwih gampang, error handling, lan backend WGSL. Ambalang ora mbutuhake `free` manual kanggo mayoritas nilai normal.
+
+**C luwih apik kanggo:** kontrol memori lan ABI, embedded/sistem operasi, portabilitas toolchain, ukuran lan prediktabilitas, performa maksimal, lan akses langsung menyang kabeh pustaka C.
+
+**Kecepatan:** C umume menang lan luwih prediktabel. Ambalang ngasilake C, nanging runtime `AmbaValue`, pengecekan dinamis, lan manajemen heap bisa nambah overhead. Kanggo ekspresi aritmetika sing prasaja, compiler C isih bisa ngoptimalake; kanggo program gedhe, C tetap luwih cepet.
+
+### 13.4 C++ versus Ambalang
+
+**Ambalang luwih apik kanggo:** ukuran basa sing cilik, kompilasi konsep sing luwih gampang, safety referensi, lan sinau basa. Ora ana template metaprogramming sing rumit.
+
+**C++ luwih apik kanggo:** performa, zero-cost abstraction, generik/template, RAII, ekosistem pustaka, kontrol ABI, lan aplikasi produksi gedhe. C++ uga duwe alat lan debugger sing luwih matang.
+
+**Kecepatan:** C++ umume luwih cepet kanggo kode sing dioptimalke, sanajan Ambalang bisa cukup cepet kanggo tugas cilik. Ora ana bukti benchmark yen Ambalang ngalahake C++.
+
+### 13.5 Go versus Ambalang
+
+**Ambalang luwih apik kanggo:** borrow checking, ora ana GC kanggo nilai normal, model heap sing prasaja, lan eksperimen backend GPU. Sintaks Ambalang luwih cilik lan luwih ekspresif kanggo pola.
+
+**Go luwih apik kanggo:** kompilasi cepet, goroutine, concurrency produksi, stdlib, tooling, format resmi, testing, cross-compilation sing gampang, lan ekosistem server. Go luwih matang kanggo layanan.
+
+**Kecepatan:** Go umume luwih cepet kanggo beban concurrent lan layanan nyata. Kanggo loop numerik prasaja, asil bisa beda-beda lan durung diukur. Ambalang durung duwe scheduler async sing setara goroutine.
+
+### 13.6 Ruby versus Ambalang
+
+**Ambalang luwih apik kanggo:** pengecekan statis, binary native, lan prediksi performa kanggo komputasi. Ruby luwih ekspresif kanggo metaprogramming lan DSL.
+
+**Ruby luwih apik kanggo:** ekosistem web (Rails), permata (gems), metaprogramming, komunitas, lan prototipe cepet.
+
+**Kecepatan:** Ambalang bisa luwih cepet kanggo komputasi abot amarga native; Ruby asring luwih cepet kanggo pangembangan lan I/O-bound kanthi ekosistem sing siap.
+
+### 13.7 Lua versus Ambalang
+
+**Ambalang luwih apik kanggo:** statis, native binary, struktur kelas/pola, lan GPU WGSL. Lua luwih apik kanggo embedding ing aplikasi, konfigurasi, game scripting, ukuran cilik, lan startup cepet.
+
+**Kecepatan:** LuaJIT bisa banget cepet; Lua standar cilik lan cepet diwiwiti. Ambalang bisa luwih cepet kanggo komputasi native abot, nanging ora dirancang kanggo embedding.
+
+### 13.8 JavaScript versus Ambalang
+
+**Ambalang luwih apik kanggo:** tipe statis, kompilasi AOT, kontrol memori sing luwih jelas, lan backend WGSL. Ora ana event loop sing ndhelikake urutan eksekusi.
+
+**JavaScript luwih apik kanggo:** web, ekosistem npm, async/event loop, JIT sing canggih, tooling, lan komunitas. V8 asring ngeksekusi JavaScript dinamis kanthi cepet banget.
+
+**Kecepatan:** V8 asring ngalahake implementasi basa dinamis liyane kanggo beban dinamis. Ambalang bisa luwih cepet kanggo kode numerik statis tartamtu, nanging durung ana pangukuran pembanding.
+
+### 13.9 Tabel kecepatan sing jujur
+
+| Basa | Relatif marang Ambalang | Keyakinan | Alasan |
+| --- | --- | --- | --- |
+| Python | Campuran: Ambalang bisa luwih cepet ing loop murni; Python+ekstensi C asring luwih cepet | Sedang | Interpreter vs native, nanging ekosistem C Python gedhe |
+| C | C umume luwih cepet lan luwih prediktabel | Tinggi | Native langsung, tanpa runtime nilai dinamis |
+| C++ | C++ umume luwih cepet kanggo kode optimized | Tinggi | Optimizer lan abstraksi zero-cost |
+| Go | Go luwih cepet kanggo concurrency/layanan; loop prasaja durung diukur | Sedang | Goroutine, GC, lan tooling produksi |
+| Ruby | Ambalang bisa luwih cepet kanggo komputasi; Ruby luwih cepet kanggo pangembangan | Sedang | Interpreter Ruby vs native Ambalang |
+| Lua | Lua luwih cepet diwiwiti lan luwih cilik; Ambalang bisa luwih cepet kanggo komputasi abot | Sedang | Embedding vs native |
+| JavaScript | V8 asring luwih cepet kanggo beban dinamis; durung diukur | Sedang | JIT V8 sing matang |
+
+**Ora ana angka benchmark lintas basa sing dijalankan kanggo dokumen iki.** Tabel ndhuwur minangka penilaian arsitektur, dudu asil pangukuran.
+
+### 13.10 Kekuatan lan kekurangan Ambalang
+
+**Kekuatan:** sintaks khas Jawa, grammar cilik, inferensi tipe lokal, borrow checker, backend C mandiri, backend WGSL, tooling inti (formatter, paket path, DAP dhasar, ekstensi VS Code), lan katalog sintaks deklaratif.
+
+**Kekurangan:** ekosistem cilik, durung produksi, ora ana registry paket publik, LSP lengkap, generik, GC, move semantics, utawa GPU runtime; heap urip sajrone proses; installer durung ditandatangani; lan akeh fitur eksperimental mung katalog.
+
+**Yen butuh produksi saiki:** pilih Python/JS/Go/C/C++ miturut domain. **Yen butuh eksperimen basa, GPU numerik cilik, utawa compiler sing bisa diwaca:** Ambalang cocog.
+
+## 14. Kesalahan umum lan kebiasaan sing becik
 
 - `=` assignment, `==` perbandingan.
 - `saklek` ora bisa diowahi; gunakake `muwani` utawa `:=`.
@@ -986,7 +1332,7 @@ Built-in dudu keyword; deklarasi pangguna menang. Tabel ing ngisor iki kabeh jen
 - Aja nganggep entri katalog `proposed` minangka fitur compiler.
 - Versi extension lan compiler dijaga padha karo `Cargo.toml`.
 
-## 14. Ringkasan cepet
+## 15. Ringkasan cepet
 
 ```amb
 paket app;
@@ -1015,5 +1361,29 @@ nek total > 3 {
     omong("sithik");
 }
 ```
+
+## 16. Glosarium
+
+| Istilah | Arti |
+| --- | --- |
+| `AmbaValue` | Representasi nilai runtime C sing dipakai compiler asil. |
+| Alias | Jeneng liya kanggo sintaks utawa tipe; asring `duplikat`. |
+| Borrow | Referensi sementara menyang nilai; diwatesi borrow checker. |
+| Cabang | Folder/entri TOML ing `sintaks/` sing nyathet sawijining fitur. |
+| DAP | Debug Adapter Protocol; protokol antarane editor lan debugger. |
+| Kanonik | Bentuk utama sing dirujuk dening alias. |
+| LSP | Language Server Protocol; standar layanan basa antarane editor lan server. |
+| SemVer | Skema versi `major.minor.patch`. |
+| Span | Posisi baris/kolom ing sumber kanggo diagnostik. |
+| VSIX | Paket instalasi ekstensi VS Code. |
+| WGSL | WebGPU Shading Language; backend GPU numerik Ambalang. |
+
+## 17. Penutup
+
+Ambalang minangka basa eksperimen sing nyoba nggabungake kosakata Jawa, grammar cilik, pengecekan statis, borrow checking, backend C, lan WGSL. Dokumen iki nyathet kabeh cabang sintaks sing ana ing katalog 0.1.27: sing wis diimplementasi, sing isih usulan, alias, lan ide sing ditolak.
+
+Yen ana bedane antarane dokumen iki lan compiler, **compiler lan test minangka sumber kebenaran**. Kontribusi kudu nganyari `sintaks/**/*.toml`, `grammars/ambalang/syntax-data.json`, lan dokumen iki bebarengan; test katalog lan test ekstensi bakal nyekel data sing basi. Priksa `CONTRIBUTING.md` kanggo alur kerja, `SECURITY.md` kanggo pelaporan keamanan, lan `packaging/README.md` kanggo installer.
+
+Matur nuwun sampun nggunakake lan njaga Ambalang.
 
 **Ambalang - Different Syntax. Different Perspective. One Language.**
