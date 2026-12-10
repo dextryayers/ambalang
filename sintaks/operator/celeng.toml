@@ -1,0 +1,7 @@
+[fitur]
+nama = "celeng"
+kategori = "operator"
+jenis = "builtin"
+status = "proposed"
+fungsi = "paksa nilai ora kosong"
+conto = "muwani jeneng = celeng(data.jeneng);"

@@ -1,0 +1,7 @@
+[fitur]
+nama = "kecirit"
+kategori = "kontrol"
+jenis = "keyword"
+status = "proposed"
+fungsi = "jadwalake statement ing pungkasan scope"
+conto = "kecirit tutup(berkas);"

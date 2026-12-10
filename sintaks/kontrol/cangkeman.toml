@@ -1,0 +1,7 @@
+[fitur]
+nama = "cangkeman"
+kategori = "kontrol"
+jenis = "konstruk"
+status = "proposed"
+fungsi = "cabang paralel banjur gabung"
+conto = "cangkeman { kerja(); }"

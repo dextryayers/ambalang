@@ -379,7 +379,7 @@ disables color explicitly.
 Ringkasan saben unsur sintaks. Referensi rinci ana ing
 [Syntax Reference](#syntax-reference) ing ngisor iki.
 
-> **Panduan lengkap:** [SYNTAX.md](SYNTAX.md) - kabeh 118 cabang sintaks,
+> **Panduan lengkap:** [SYNTAX.md](SYNTAX.md) - kabeh cabang sintaks,
 > level Awal nganti Extreme, tabel per syntax, operator, tipe, built-in,
 > pola, modul, memori, async, Python bridge, WGSL, lan tooling.
 

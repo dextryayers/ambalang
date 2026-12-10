@@ -5,12 +5,12 @@
 | Versi bahasa | 0.1.27 |
 | Versi dokumen | 1.0 |
 | Status | Dokumen lengkap kanggo 0.1.27 |
-| Cakupan | **118 cabang sintaks**, 74 built-in, 10 tipe bawaan, pola, modul, memori, async, Python bridge, WGSL, tooling, lan perbandingan basa |
+| Cakupan | **121 cabang sintaks**, 74 built-in, 10 tipe bawaan, pola, modul, memori, async, Python bridge, WGSL, tooling, lan perbandingan basa |
 | Sumber kebenaran | `src/lexer.rs`, `src/parser.rs`, `src/ast.rs`, `src/types.rs`, `src/borrow.rs`, `src/lang.rs`, `sintaks/**/*.toml` |
 | Penonton | Pemula sing arep sinau, kontributor compiler, lan pangguna sing butuh referensi cepet |
 | Lisensi | MIT (padha karo repositori) |
 
-Dokumen iki disusun saka sumber sing dipakai compiler. Katalog sintaks nduweni **118 entri** sing unik.
+Dokumen iki disusun saka sumber sing dipakai compiler. Katalog sintaks nduweni **121 entri** sing unik.
 
 > **Penting babagan status.** `implemented` tegese compiler ndhukung. `proposed`, `duplikat`, lan `rejected` minangka metadata usulan desain; conto ing baris kasebut **ora njamin** bisa dikompilasi. Saben jeneng tetep unik, lan alias duplikat nuduhake `kanonik`.
 
@@ -573,11 +573,14 @@ omong("asil: ${enteni p}");
 | `cok` | `kesalahan` | keyword | alias / duplikat | assertion | `cok(x > 0)` |
 | `ndableg` | `kesalahan` | konstruk | rejected | suppress error | `ndableg { }` |
 | `ngamuk` | `kesalahan` | keyword | alias / duplikat | fatal panic | `ngamuk("x")` |
+| `cangkeman` | `kontrol` | konstruk | proposed | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
 | `colmek` | `kontrol` | keyword | alias / duplikat | foreach | `colmek (item in bahasa) { omong(item) }` |
 | `kanggo` | `kontrol` | keyword | alias / duplikat | iterator loop | `kanggo x ing xs { }` |
+| `kecirit` | `kontrol` | keyword | proposed | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `pecicilan` | `kontrol` | keyword | alias / duplikat | eksekusi paralel | `pecicilan { }` |
 | `jembot` | `memori` | konstruk | rejected | pemicu GC | `jembot()` |
 | `ndasmu` | `memori` | builtin | alias / duplikat | introspeksi runtime | `ndasmu(x)` |
+| `celeng` | `operator` | builtin | proposed | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `jomok` | `operator` | builtin | alias / duplikat | cek kesamaan | `jomok(a, b)` |
 | `ndlosor` | `operator` | konstruk | proposed | default fallback | `x ndlosor y` |
 | `ngaceng` | `operator` | builtin | alias / duplikat | perpangkatan | `ngaceng(2, 3)` |
@@ -624,6 +627,8 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `bebas` | XHigh | `memori` | implemented | bebas memori |
 | `bedes` | Extreme | `variabel` | alias / duplikat | destrukturisasi |
 | `bengek` | Extreme | `fungsi` | proposed | warning/log |
+| `cangkeman` | Extreme | `kontrol` | proposed | cabang paralel banjur gabung |
+| `celeng` | Extreme | `operator` | proposed | paksa nilai ora kosong |
 | `cengengesan` | Extreme | `fungsi` | alias / duplikat | debug log |
 | `coba` | High | `kesalahan` | implemented | blok try |
 | `cocok` | Mid High | `kontrol` | implemented | match |
@@ -647,6 +652,7 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `jembot` | Extreme | `memori` | rejected | pemicu GC |
 | `jomok` | Extreme | `operator` | alias / duplikat | cek kesamaan |
 | `kanggo` | Extreme | `kontrol` | alias / duplikat | iterator loop |
+| `kecirit` | Extreme | `kontrol` | proposed | jadwalake statement ing pungkasan scope |
 | `kemproh` | Extreme | `fungsi` | alias / duplikat | trim teks |
 | `kerek` | Extreme | `variabel` | alias / duplikat | increment |
 | `kicep` | Extreme | `fungsi` | rejected | jeda output |
@@ -720,10 +726,10 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `fungsi` | 20 | 8 | 5 | 6 | 1 |
 | `kelas` | 11 | 11 | 0 | 0 | 0 |
 | `kesalahan` | 9 | 5 | 0 | 3 | 1 |
-| `kontrol` | 19 | 16 | 0 | 3 | 0 |
+| `kontrol` | 21 | 16 | 2 | 3 | 0 |
 | `memori` | 10 | 8 | 0 | 1 | 1 |
 | `modul` | 6 | 6 | 0 | 0 | 0 |
-| `operator` | 17 | 13 | 1 | 3 | 0 |
+| `operator` | 18 | 13 | 2 | 3 | 0 |
 | `variabel` | 15 | 11 | 1 | 3 | 0 |
 
 ### Katalog per cabang
@@ -821,8 +827,10 @@ Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Ik
 | `nek ... { } nekora { }` | Mid High | implemented | ternary ekspresi | `nek x > 0 { 1 } nekora { 2 }` |
 | `nganggo` | Mid High | implemented | with / scope guard (mlebu-metu) | `nganggo r = buka() { omong(r) }` |
 | `wis` | Mid High | implemented | exit program | `wis 1` |
+| `cangkeman` | Extreme | proposed | cabang paralel banjur gabung | `cangkeman { kerja(); }` |
 | `colmek` | Extreme | alias / duplikat | foreach | `colmek (item in bahasa) { omong(item) }` |
 | `kanggo` | Extreme | alias / duplikat | iterator loop | `kanggo x ing xs { }` |
+| `kecirit` | Extreme | proposed | jadwalake statement ing pungkasan scope | `kecirit tutup(berkas);` |
 | `pecicilan` | Extreme | alias / duplikat | eksekusi paralel | `pecicilan { }` |
 
 ### 10.6 Cabang `memori`
@@ -868,6 +876,7 @@ Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Ik
 | `ing` | Mid | implemented | uji keanggotaan | `2 ing xs` |
 | `opo` | Mid | implemented | jenis nilai | `opo 42` |
 | `\|>` | Mid | implemented | pipe menyang panggilan | `x \|> trim` |
+| `celeng` | Extreme | proposed | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
 | `jomok` | Extreme | alias / duplikat | cek kesamaan | `jomok(a, b)` |
 | `ndlosor` | Extreme | proposed | default fallback | `x ndlosor y` |
 | `ngaceng` | Extreme | alias / duplikat | perpangkatan | `ngaceng(2, 3)` |

@@ -661,6 +661,16 @@
       "path": "sintaks/kontrol/balek.toml"
     },
     {
+      "nama": "cangkeman",
+      "kategori": "kontrol",
+      "jenis": "konstruk",
+      "status": "proposed",
+      "fungsi": "cabang paralel banjur gabung",
+      "conto": "cangkeman { kerja(); }",
+      "kanonik": null,
+      "path": "sintaks/kontrol/cangkeman.toml"
+    },
+    {
       "nama": "cocok",
       "kategori": "kontrol",
       "jenis": "keyword",
@@ -709,6 +719,16 @@
       "conto": "kanggo x ing xs { }",
       "kanonik": "coli x ing xs { }",
       "path": "sintaks/kontrol/kanggo.toml"
+    },
+    {
+      "nama": "kecirit",
+      "kategori": "kontrol",
+      "jenis": "keyword",
+      "status": "proposed",
+      "fungsi": "jadwalake statement ing pungkasan scope",
+      "conto": "kecirit tutup(berkas);",
+      "kanonik": null,
+      "path": "sintaks/kontrol/kecirit.toml"
     },
     {
       "nama": "label:",
@@ -1039,6 +1059,16 @@
       "conto": "\"42\" as angka",
       "kanonik": null,
       "path": "sintaks/operator/cast.toml"
+    },
+    {
+      "nama": "celeng",
+      "kategori": "operator",
+      "jenis": "builtin",
+      "status": "proposed",
+      "fungsi": "paksa nilai ora kosong",
+      "conto": "muwani jeneng = celeng(data.jeneng);",
+      "kanonik": null,
+      "path": "sintaks/operator/celeng.toml"
     },
     {
       "nama": "jomok",
