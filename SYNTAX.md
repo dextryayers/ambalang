@@ -334,7 +334,7 @@ omong(label(7));
 | `nganti` | `kontrol` | keyword | implemented | loop do-until | `nganti i >= 3 { i += 1 }` |
 | `& \| ^ << >> ~` | `operator` | operator | implemented | operator bit | `n & 0xFF` |
 | `as` | `operator` | keyword | implemented | cast eksplisit | `"42" as angka` |
-| `celeng` | `operator` | builtin | implemented | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
+| `celeng` | `operator` | builtin | implemented | paksa nilai ora kosong utawa fallback | `muwani jeneng = celeng(data.jeneng, "?");` |
 | `ing` | `operator` | keyword | implemented | uji keanggotaan | `2 ing xs` |
 | `opo` | `operator` | keyword | implemented | jenis nilai | `opo 42` |
 | `\|>` | `operator` | operator | implemented | pipe menyang panggilan | `x \|> trim` |
@@ -629,7 +629,7 @@ Tabel iki minangka daftar lengkap. Saben jeneng mung muncul sepisan.
 | `bedes` | Extreme | `variabel` | alias / duplikat | destrukturisasi |
 | `bengek` | Extreme | `fungsi` | proposed | warning/log |
 | `cangkeman` | High | `kontrol` | implemented | cabang paralel banjur gabung |
-| `celeng` | Mid | `operator` | implemented | paksa nilai ora kosong |
+| `celeng` | Mid | `operator` | implemented | paksa nilai ora kosong utawa fallback |
 | `cengengesan` | Extreme | `fungsi` | alias / duplikat | debug log |
 | `coba` | High | `kesalahan` | implemented | blok try |
 | `cocok` | Mid High | `kontrol` | implemented | match |
@@ -874,7 +874,7 @@ Saben cabang ditampilake maneh miturut domain, ngurutake level banjur jeneng. Ik
 | `== != < <= > >=` | Awal | implemented | perbandingan | `x >= 10` |
 | `& \| ^ << >> ~` | Mid | implemented | operator bit | `n & 0xFF` |
 | `as` | Mid | implemented | cast eksplisit | `"42" as angka` |
-| `celeng` | Mid | implemented | paksa nilai ora kosong | `muwani jeneng = celeng(data.jeneng);` |
+| `celeng` | Mid | implemented | paksa nilai ora kosong utawa fallback | `muwani jeneng = celeng(data.jeneng, "?");` |
 | `ing` | Mid | implemented | uji keanggotaan | `2 ing xs` |
 | `opo` | Mid | implemented | jenis nilai | `opo 42` |
 | `\|>` | Mid | implemented | pipe menyang panggilan | `x \|> trim` |
@@ -1143,7 +1143,7 @@ conto("x");
 
 - `kecirit expr;` ndaftarake ekspresi supaya dieksekusi nalika scope metu. Urutane LIFO (pungkasan didaftar, pisanan mlaku). Mlaku ing dalan normal, `balek`, `mandek`, `skip`, lan error sing di-unwind. Variabel dijupuk kanthi nilai nalika `kecirit` didaftarake, dudu nalika eksekusi pungkasan.
 - `cangkeman { ... }` ngeksekusi saben statement tingkat ndhuwur ing thread kapisah, banjur nunggu kabeh rampung. Kesalahan pisanan dibalekake sawise kabeh thread digabung. Variabel lokal njaba dijupuk kanthi nilai; variabel global modul tetep bareng, mula aja ngowahi data bareng saka cabang tanpa sinkronisasi.
-- `celeng(x)` mbalekake `x` yen dudu `kosong`; yen `kosong`, ngasilake error sing bisa ditangkep. `0`, `""`, `ora`, lan nilai liyane ora dianggep kosong.
+- `celeng(x)` mbalekake `x` yen dudu `kosong`; yen `kosong`, ngasilake error sing bisa ditangkep. `celeng(x, fallback)` mbalekake `fallback` tinimbang error. `0`, `""`, `ora`, lan nilai liyane ora dianggep kosong.
 
 ## 12. Built-in functions
 

@@ -1097,6 +1097,75 @@ function quickFixes(source, diagnostic) {
   return fixes;
 }
 
+function wordAtOffset(text, offset) {
+  const source = String(text || '');
+  const position = Math.min(Math.max(0, offset), source.length);
+  const left = (source.slice(0, position).match(/[A-Za-z0-9_]*$/) || [''])[0];
+  const right = (source.slice(position).match(/^[A-Za-z0-9_]*/) || [''])[0];
+  const word = left + right;
+  if (!word || !/^[A-Za-z_]/.test(word)) return null;
+  return { word, start: position - left.length, end: position + right.length };
+}
+
+function symbolDefinitions(text) {
+  return documentSymbols(text).map((symbol) => ({
+    name: symbol.name,
+    kind: symbol.kind,
+    start: offsetAtLineColumn(text, symbol.line + 1, symbol.character + 1),
+    end: offsetAtLineColumn(text, symbol.endLine + 1, symbol.endCharacter + 1),
+  }));
+}
+
+function findDefinition(text, offset) {
+  const target = wordAtOffset(text, offset);
+  if (!target) return [];
+  const definitions = symbolDefinitions(text).filter((item) => item.name === target.word);
+  if (definitions.length === 0) return [];
+  const before = definitions.filter((item) => item.start <= offset);
+  if (before.length > 0) {
+    return [before.reduce((a, b) => (a.start > b.start ? a : b))];
+  }
+  return [definitions[0]];
+}
+
+function codeOccurrences(text, word) {
+  if (!word) return [];
+  const masked = maskCommentsAndStrings(text);
+  const out = [];
+  const isWord = (c) => Boolean(c) && /[A-Za-z0-9_]/.test(c);
+  let index = masked.indexOf(word);
+  while (index !== -1) {
+    const before = index > 0 ? masked[index - 1] : '';
+    const after = masked[index + word.length] || '';
+    if (!isWord(before) && !isWord(after)) {
+      out.push({ start: index, end: index + word.length });
+    }
+    index = masked.indexOf(word, index + 1);
+  }
+  return out;
+}
+
+function documentHighlights(text, offset) {
+  const target = wordAtOffset(text, offset);
+  if (!target) return [];
+  return codeOccurrences(text, target.word);
+}
+
+function importSpecs(text) {
+  const source = String(text || '');
+  const out = [];
+  const regex = /\b(?:impor|gawe)\s+("([^"]*)"|'([^']*)')/g;
+  let match;
+  while ((match = regex.exec(source)) !== null) {
+    if (syntaxContextAt(source.slice(0, match.index)) !== 'code') continue;
+    const modulePath = match[2] !== undefined ? match[2] : match[3];
+    const quoteIndex = match[0].search(/["']/);
+    const start = match.index + quoteIndex + 1;
+    out.push({ path: modulePath, start, end: start + modulePath.length });
+  }
+  return out;
+}
+
 function stripAnsi(text) {
   return text.replace(/\u001b\[[0-9;]*m/g, '').replace(/\r/g, '');
 }
@@ -1206,6 +1275,9 @@ module.exports = {
   provideSignatureHelp,
   foldingRanges,
   documentSymbols,
+  findDefinition,
+  documentHighlights,
+  importSpecs,
   quickFixes,
   parseDiagnostics,
   diagnosticRange,

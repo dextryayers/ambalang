@@ -81,6 +81,8 @@ npx @vscode/vsce package --allow-missing-repository
 code --install-extension ambalang-javanese-0.1.27.vsix
 ```
 
+Fitur editor: completion, hover, signature help, outline, folding, go-to-definition, highlight referensi, link path impor, quick fix, formatting, diagnostics, lan DAP debugger.
+
 Manifest:
 - publisher `HanifAbdur`
 - name `ambalang-javanese`

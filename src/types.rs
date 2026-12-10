@@ -3075,8 +3075,22 @@ impl<'a> Checker<'a> {
                 Ty::Angka
             }
             "celeng" => {
-                arity(1, self)?;
-                tys[0].clone()
+                match args.len() {
+                    1 => tys[0].clone(),
+                    2 => {
+                        if matches!(tys[0], Ty::Kosong | Ty::Null) {
+                            tys[1].clone()
+                        } else {
+                            tys[0].clone()
+                        }
+                    }
+                    _ => {
+                        return Err(self.err(
+                            span,
+                            format!("celeng() butuh 1 utawa 2 argumen, diwenehi {}", args.len()),
+                        ))
+                    }
+                }
             }
             _ => return Ok(None),
         };

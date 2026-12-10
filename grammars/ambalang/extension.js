@@ -379,6 +379,72 @@ function documentSymbolProvider() {
   };
 }
 
+function definitionProvider() {
+  return {
+    provideDefinition(document, position) {
+      if (!isAmbalangDocument(document)) return undefined;
+      const definitions = core.findDefinition(document.getText(), document.offsetAt(position));
+      if (definitions.length === 0) return undefined;
+      return definitions.map(
+        (definition) =>
+          new vscode.Location(
+            document.uri,
+            new vscode.Range(
+              document.positionAt(definition.start),
+              document.positionAt(definition.end),
+            ),
+          ),
+      );
+    },
+  };
+}
+
+function highlightProvider() {
+  return {
+    provideDocumentHighlights(document, position) {
+      if (!isAmbalangDocument(document)) return [];
+      return core
+        .documentHighlights(document.getText(), document.offsetAt(position))
+        .map(
+          (highlight) =>
+            new vscode.DocumentHighlight(
+              new vscode.Range(
+                document.positionAt(highlight.start),
+                document.positionAt(highlight.end),
+              ),
+              vscode.DocumentHighlightKind.Text,
+            ),
+        );
+    },
+  };
+}
+
+function documentLinkProvider() {
+  return {
+    provideDocumentLinks(document) {
+      if (!isAmbalangDocument(document)) return [];
+      const source = document.getText();
+      const directory = path.dirname(document.uri.fsPath);
+      const links = [];
+      for (const spec of core.importSpecs(source)) {
+        if (spec.path.startsWith('std/')) continue;
+        let target = path.isAbsolute(spec.path) ? spec.path : path.resolve(directory, spec.path);
+        if (!path.extname(target)) {
+          target = fs.existsSync(`${target}.sirah`) ? `${target}.sirah` : `${target}.amb`;
+        }
+        if (!fs.existsSync(target)) continue;
+        const link = new vscode.DocumentLink(
+          new vscode.Range(document.positionAt(spec.start), document.positionAt(spec.end)),
+          vscode.Uri.file(target),
+        );
+        link.tooltip = target;
+        links.push(link);
+      }
+      return links;
+    },
+  };
+}
+
 function normalizeFile(value) {
   const resolved = path.resolve(String(value)).replace(/\\/g, '/');
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
@@ -627,6 +693,18 @@ function activate(context) {
     vscode.languages.registerDocumentSymbolProvider(
       { language: LANGUAGE_ID, scheme: 'file' },
       documentSymbolProvider(),
+    ),
+    vscode.languages.registerDefinitionProvider(
+      { language: LANGUAGE_ID, scheme: 'file' },
+      definitionProvider(),
+    ),
+    vscode.languages.registerDocumentHighlightProvider(
+      { language: LANGUAGE_ID, scheme: 'file' },
+      highlightProvider(),
+    ),
+    vscode.languages.registerDocumentLinkProvider(
+      { language: LANGUAGE_ID, scheme: 'file' },
+      documentLinkProvider(),
     ),
     vscode.languages.registerCodeActionsProvider(
       { language: LANGUAGE_ID, scheme: 'file' },

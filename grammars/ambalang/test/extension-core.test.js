@@ -417,6 +417,43 @@ test('quick fixes repair unclosed blocks and comments, and stay quiet otherwise'
   );
 });
 
+test('definitions and highlights resolve document symbols and skip strings/comments', () => {
+  const source = [
+    'gawe tambah(a: angka): angka {',
+    '  balek a + 1;',
+    '}',
+    'muwani hasil = tambah(2);',
+    '// tambah(99)',
+    'omong("tambah");',
+  ].join('\n');
+  const call = source.indexOf('tambah', source.indexOf('= tambah') + 2);
+  const definitions = core.findDefinition(source, call);
+  assert.equal(definitions.length, 1);
+  assert.equal(definitions[0].name, 'tambah');
+  assert.equal(definitions[0].start, source.indexOf('tambah'));
+  const highlights = core.documentHighlights(source, call);
+  assert.equal(highlights.length, 2);
+  assert.deepEqual(
+    highlights.map((item) => source.slice(item.start, item.end)),
+    ['tambah', 'tambah'],
+  );
+});
+
+test('import specs expose quoted module paths with exact offsets', () => {
+  const source = [
+    'impor "lib/kotak.amb" minangka kotak;',
+    '// impor "palsu.amb"',
+    'gawe "std/json.amb" minangka json;',
+  ].join('\n');
+  const specs = core.importSpecs(source);
+  assert.deepEqual(
+    specs.map((item) => item.path),
+    ['lib/kotak.amb', 'std/json.amb'],
+  );
+  assert.equal(source.slice(specs[0].start, specs[0].end), 'lib/kotak.amb');
+  assert.equal(source.slice(specs[1].start, specs[1].end), 'std/json.amb');
+});
+
 test('diagnostic ranges prefer the quoted offending token and stay inside the line', () => {
   const diag = { line: 2, column: 5, message: "variabel 'jeneng' ora ditemokake" };
   const lineText = '  muwani jeneng = 1;';

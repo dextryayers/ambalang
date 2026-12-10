@@ -1003,8 +1003,10 @@ fn destructuring_checks_the_source_type() {
 
 #[test]
 fn celeng_unwraps_non_null_and_rejects_null() {
-    let out = ok("muwani x: teks = \"isi\";\nomong(celeng(x));\n");
-    assert_eq!(out, "isi\n");
+    let out = ok(
+        "muwani x: teks = \"isi\";\nomong(celeng(x));\nomong(celeng(kosong, \"ganti\"));\n",
+    );
+    assert_eq!(out, "isi\nganti\n");
     let err = fail("celeng(kosong);");
     assert!(err.contains("celeng"), "{err}");
 }

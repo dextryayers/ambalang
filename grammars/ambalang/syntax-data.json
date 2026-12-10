@@ -1068,8 +1068,8 @@
       "kategori": "operator",
       "jenis": "builtin",
       "status": "implemented",
-      "fungsi": "paksa nilai ora kosong",
-      "conto": "muwani jeneng = celeng(data.jeneng);",
+      "fungsi": "paksa nilai ora kosong utawa fallback",
+      "conto": "muwani jeneng = celeng(data.jeneng, \"?\");",
       "kanonik": null,
       "path": "sintaks/operator/celeng.toml"
     },

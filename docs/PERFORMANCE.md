@@ -46,6 +46,7 @@ Optimasi iki ditindakake sawise type check lan borrow check, sadurunge codegen. 
 - Pointer mentah mung ing `baku`; pangguna tanggung jawab `bebas`.
 - Borrow checker nyuda aliasing sing ora aman kanggo referensi normal.
 - `cangkeman` ngethok lambda kanthi nilai; cabang sing ngowahi nilai bareng bisa nggawe race. Gunakake cabang independen utawa data sing ora dienggo bareng.
+- `cangkeman` kanthi siji statement nganggo fast path: lambda dipanggil langsung tanpa thread, kanthi semantik capture-by-value sing padha.
 
 ## Cara ngukur sing bener
 

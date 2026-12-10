@@ -1334,6 +1334,20 @@ impl<'g, 'p> FnGen<'g, 'p> {
                 Ok(())
             }
             StmtKind::Cangkeman(body) => {
+                if body.len() == 1 {
+                    let branch = &body[0];
+                    let lambda = Expr {
+                        kind: ExprKind::Lambda {
+                            params: Vec::new(),
+                            ret_type: None,
+                            body: vec![branch.clone()],
+                        },
+                        span: branch.span,
+                    };
+                    let value = self.expr(&lambda)?;
+                    self.line(format!("amba_panggil_fungsi({}, 0, NULL);", value));
+                    return Ok(());
+                }
                 let mut branches = Vec::new();
                 for branch in body {
                     let lambda = Expr {
@@ -2687,7 +2701,6 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "kode_karakter" => Some("amba_text_kode_karakter"),
             "karakter_dari" => Some("amba_text_karakter_dari"),
             "byte_dari" => Some("amba_text_byte_dari"),
-            "celeng" => Some("amba_force_unwrap"),
             "akar" => Some("amba_num_akar"),
             "mutlak" => Some("amba_num_mutlak"),
             "lantai" => Some("amba_num_lantai"),
@@ -2719,6 +2732,24 @@ impl<'g, 'p> FnGen<'g, 'p> {
             "py_dir" => Some("amba_py_dir"),
             _ => None,
         };
+        if name == "celeng" {
+            match argc {
+                1 => return Ok(Some(self.temp_value(&format!("amba_force_unwrap({})", argv[0])))),
+                2 => {
+                    return Ok(Some(self.temp_value(&format!(
+                        "amba_force_unwrap_or({}, {})",
+                        argv[0], argv[1]
+                    ))))
+                }
+                _ => {
+                    return Err(self.err(
+                        span,
+                        format!("celeng() butuh 1 utawa 2 argumen, diwenehi {}", argc),
+                    ))
+                }
+            }
+        }
+
         if let Some(f) = call1 {
             arity(1)?;
             return Ok(Some(self.temp_value(&format!("{}({})", f, argv[0]))));

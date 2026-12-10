@@ -68,6 +68,10 @@ static AmbaValue amba_force_unwrap(AmbaValue v) {
     return v;
 }
 
+static AmbaValue amba_force_unwrap_or(AmbaValue v, AmbaValue fallback) {
+    return v.kind == AMBA_KOSONG ? fallback : v;
+}
+
 static _Noreturn void amba_fatal(AmbaValue v) {
     fputs("Kesalahan fatal: ", stderr);
     amba_print_value(stderr, v);
