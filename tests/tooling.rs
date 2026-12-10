@@ -763,3 +763,31 @@ fn paket_path_dependency_resolves_and_is_usable_from_imports() {
 
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn fmt_command_formats_files_and_reports_check_mode() {
+    let dir = temp_dir("fmt");
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let file = dir.join("conto.amb");
+    std::fs::write(&file, "golongan K{\nmuwani x=1+2;\n}\n").expect("tulis sumber");
+
+    let out = cli().args(["fmt", file.to_str().unwrap()]).output().expect("fmt");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let formatted = std::fs::read_to_string(&file).expect("baca hasil");
+    assert!(formatted.contains("golongan K {\n    muwani x = 1 + 2;\n}"), "{formatted}");
+
+    let out = cli()
+        .args(["fmt", "--check", file.to_str().unwrap()])
+        .output()
+        .expect("fmt check");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+
+    std::fs::write(&file, "muwani  x=1;\n").expect("tulis ulang");
+    let out = cli()
+        .args(["fmt", "--check", file.to_str().unwrap()])
+        .output()
+        .expect("fmt check gagal");
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stdout).contains("conto.amb"));
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -192,6 +192,15 @@ static void amba_debug_stmt(
                 amba_dbg_eval(vars, count, argument);
                 continue;
             }
+            if (strcmp(command, "breakpoints") == 0 && argument) {
+                size_t len = strlen(argument);
+                if (len >= sizeof(amba_dbg_breakpoints)) {
+                    len = sizeof(amba_dbg_breakpoints) - 1;
+                }
+                memcpy(amba_dbg_breakpoints, argument, len);
+                amba_dbg_breakpoints[len] = '\0';
+                continue;
+            }
             if (strcmp(command, "quit") == 0 || strcmp(command, "q") == 0) {
                 exit(0);
             }

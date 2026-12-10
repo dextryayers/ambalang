@@ -78,6 +78,9 @@ has to happen on the target OS or in CI.
 | `src/wgsl.rs` | WGSL backend |
 | `src/lang.rs` | Keyword and built-in vocabulary |
 | `src/pustaka.rs` | Embedded standard library registry |
+| `src/paket.rs` | Path-dependency manifests, resolution, lockfiles |
+| `src/fmt.rs` | Source formatter (`ambalang fmt`) |
+| `src/optimize.rs` | Semantics-preserving AST optimizations |
 | `src/error.rs` | Diagnostics and source snippets |
 | `src/main.rs`, `src/cli.rs` | CLI commands and output |
 | `runtime/include/ambalang/` | Runtime headers |

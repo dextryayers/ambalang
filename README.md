@@ -327,6 +327,7 @@ ambalang emit-ast <berkas.amb>
 ambalang repl
 ambalang new <direktori>
 ambalang test [berkas-utawa-direktori...]
+ambalang paket <init|tambah|busak|pasang|dhaptar|wit> ...
 ambalang doctor
 ambalang version
 ambalang help
@@ -344,12 +345,24 @@ ambalang help
 | `repl` | Interactive session; declarations persist, expressions print their value. |
 | `new` | Scaffolds a runnable project directory with `main.amb`. |
 | `test` | Runs every `*_test.amb` under the given paths (or the working directory). |
+| `paket` | Manages path dependencies, resolves the dependency graph, and writes `ambalang.lock`. |
 | `doctor` | Reports platform, C compiler, Python library, std module count, and executable path. |
 | `version` | Prints the compiler version. |
 | `help` | Prints command help. |
 
 `--debug` (or `-g`) compiles the generated C with `-O0 -g
--fno-omit-frame-pointer` instead of `-O2`.
+-fno-omit-frame-pointer` and debugger hooks instead of `-O2`.
+
+`ambalang paket` keeps local path dependencies in `ambalang.toml` and writes
+the resolved graph to `ambalang.lock`. Import resolution searches dependency
+roots, so a module can import `"lib/kotak.amb"` without copying files:
+
+```sh
+ambalang paket init
+ambalang paket tambah lib ../lib
+ambalang paket pasang
+ambalang paket wit
+```
 
 The C backend honors `CC`:
 
@@ -2010,8 +2023,11 @@ done
   decimal/hex/binary/float numbers, booleans, null, every keyword group, every
   built-in function group, primitive types, operators, and bracket punctuation.
 - **VS Code extension manifest:** `grammars/ambalang/package.json` registers
-  `.amb` and `.sirah`, the grammar, and `language-configuration.json`
-  (comments, brackets, auto-closing/surrounding pairs, indentation rules).
+  `.amb` and `.sirah`, the grammar, `language-configuration.json` (comments,
+  brackets, auto-closing/surrounding pairs, indentation rules), smart
+  completion, hover, signature help, document outline, folding, quick fixes,
+  formatting, compiler-backed diagnostics, and a DAP debugger for the
+  instrumented `--debug` runtime.
 - **Try it:** open `grammars/ambalang` in VS Code and press `F5` to launch the
   extension host, then open any `.amb` file. Other editors can load the
   TextMate grammar directly.

@@ -1,13 +1,14 @@
 {
-  "name": "ambalang-language",
-  "displayName": "Ambalang Javanese Language Support",
+  "name": "ambalang-javanese",
+  "displayName": "Ambalang Javanese Language Support by HanifAbdur",
   "description": "Smart Ambalang syntax, completion, diagnostics, and hover for VS Code",
   "version": "0.1.27",
   "main": "./extension.js",
   "activationEvents": [
     "onLanguage:ambalang",
     "onCommand:ambalang.checkDocument",
-    "onCommand:ambalang.clearDiagnostics"
+    "onCommand:ambalang.clearDiagnostics",
+    "onDebugResolve:ambalang"
   ],
   "publisher": "HanifAbdur",
   "license": "MIT",
@@ -36,6 +37,66 @@
       {
         "command": "ambalang.clearDiagnostics",
         "title": "Ambalang: Clear Diagnostics"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "ambalang",
+        "label": "Ambalang Debug",
+        "languages": [
+          "ambalang"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Berkas .amb sing arep di-debug.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Mandheg ing statement pisanan.",
+                "default": false
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Argumen kanggo program.",
+                "default": []
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "ambalang",
+            "request": "launch",
+            "name": "Debug Ambalang",
+            "program": "${file}",
+            "stopOnEntry": false,
+            "args": []
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Ambalang: Debug berkas saiki",
+            "description": "Debug berkas .amb sing lagi dibukak.",
+            "body": {
+              "type": "ambalang",
+              "request": "launch",
+              "name": "Debug Ambalang",
+              "program": "${file}",
+              "stopOnEntry": false,
+              "args": []
+            }
+          }
+        ]
       }
     ],
     "configuration": {

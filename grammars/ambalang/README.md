@@ -27,6 +27,11 @@ Syntax highlighting and editor configuration for the
 - Compiler-backed diagnostics for invalid syntax, types, and borrow errors.
   Errors are mapped back to the original file, including unsaved buffers and
   imported modules.
+- Quick fixes for missing braces/comments, similar symbol names, and duplicate
+  declarations.
+- Document formatting through `ambalang fmt`.
+- Source-level debugging through DAP: breakpoints, step/continue, local
+  variables, and variable evaluation on the instrumented `--debug` runtime.
 - Language configuration: comments, brackets, auto-closing and surrounding
   pairs, and indentation rules.
 

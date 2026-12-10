@@ -8,6 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const core = require('./extension-core');
+const { AmbalangDebugSession } = require('./debug-adapter');
 
 const LANGUAGE_ID = 'ambalang';
 const CHECK_DEBOUNCE_MS = 300;
@@ -646,6 +647,30 @@ function activate(context) {
     vscode.commands.registerCommand('ambalang.clearDiagnostics', () => {
       diagnosticCollection.clear();
       for (const state of documentState.values()) state.published = [];
+    }),
+  );
+
+  context.subscriptions.push(
+    vscode.debug.registerDebugConfigurationProvider('ambalang', {
+      resolveDebugConfiguration(_folder, config) {
+        const resolved = config || {};
+        if (!resolved.program) {
+          const editor = vscode.window.activeTextEditor;
+          if (editor) resolved.program = editor.document.uri.fsPath;
+        }
+        if (!resolved.program) {
+          void vscode.window.showErrorMessage('Pilih berkas .amb sing arep di-debug.');
+          return undefined;
+        }
+        return resolved;
+      },
+    }),
+    vscode.debug.registerDebugAdapterDescriptorFactory('ambalang', {
+      createDebugAdapterDescriptor() {
+        return new vscode.DebugAdapterInlineImplementation(
+          new AmbalangDebugSession({ compilerPath: compilerPath() }),
+        );
+      },
     }),
   );
 
